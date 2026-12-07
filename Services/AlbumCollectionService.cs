@@ -113,7 +113,8 @@ public class AlbumCollectionService : IAlbumCollectionService
         "happy幕城",
         "小火-Aioser的个人仓库",
         "不是给佬的厕所",
-        "小鸟的鸟窝"
+        "小鸟的鸟窝",
+        "Akrswoop的烧心早点铺"
     };
 
     public static readonly HashSet<string> PersonalRepositoryNames = new(PersonalRepositoryDisplayOrder, StringComparer.OrdinalIgnoreCase);

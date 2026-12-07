@@ -28,7 +28,7 @@ public class ConfigService : IConfigService
         _configFolderPath = Path.Combine(appData, "MdModManager");
         _configFilePath = Path.Combine(_configFolderPath, "config.json");
         // 初始化默认配置的版本号
-        Config.LastRunVersion = typeof(AppConfig).Assembly.GetName().Version?.ToString() ?? "1.5.6";
+        Config.LastRunVersion = typeof(AppConfig).Assembly.GetName().Version?.ToString() ?? "1.5.7";
     }
 
     public void Load()

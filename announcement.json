@@ -12,8 +12,20 @@
         "cancel_button_text_en": "Don't Remind Again"
     },
     {
-        "id": "1.5.6",
+        "id": "1.5.7",
         "is_enabled": true,
+        "title": "喵斯兔v1.5.7更新!",
+        "title_en": "MuseDashTOOL 1.5.7 Update",
+        "content": "谱面管理新增“迁移非mdm谱面”按键\n谱师仓库新增Akrswoop的烧心早点铺",
+        "content_en": "Chart Manager now has a ‘Migrate non-MDM charts’ button.\nAkrswoop的烧心早点铺 has been added to Charter Repositories.",
+        "action_button_text": "进入新版喵斯兔",
+        "action_button_text_en": "Enter New MuseDashTOOL",
+        "cancel_button_text": "不再显示该弹窗",
+        "cancel_button_text_en": "Don't Show Again"
+    },
+    {
+        "id": "1.5.6",
+        "is_enabled": false,
         "title": "喵斯兔v1.5.6更新!",
         "title_en": "MuseDashTOOL 1.5.6 Update",
         "content": "1、新增回放管理界面。\n2、现在会询问你对 Euterpe 文件夹的处理。\n3、修复了部分已知问题。",

@@ -7,6 +7,7 @@ public sealed class CustomChartMigrationResult
 {
     public int RemovedModCount { get; set; }
     public int MigratedChartCount { get; set; }
+    public int DeferredChartCount { get; set; }
     public List<string> Errors { get; } = new();
 }
 
@@ -15,10 +16,11 @@ public static class CustomChartMigrationService
     private const string EuterpeChartsFolderName = "Euterpe_Charts";
     private const string EuterpeTempFolderName = "Euterpe_Temp";
     private static readonly string[] ChartFolderNames = ["Online", "Offline"];
+    private static readonly object MigrationLock = new();
 
     public static Task<CustomChartMigrationResult> MigrateAsync(string gamePath)
     {
-        return Task.Run(() => Migrate(gamePath, cleanLegacyEnvironment: true));
+        return RunMigrationAsync(() => Migrate(gamePath, cleanLegacyEnvironment: true));
     }
 
     public static bool HasLegacyChartDirectories(string gamePath)
@@ -29,7 +31,74 @@ public static class CustomChartMigrationService
 
     public static Task<CustomChartMigrationResult> ConvertLegacyChartsAsync(string gamePath)
     {
-        return Task.Run(() => Migrate(gamePath, cleanLegacyEnvironment: false));
+        return RunMigrationAsync(() => Migrate(gamePath, cleanLegacyEnvironment: false));
+    }
+
+    public static Task<CustomChartMigrationResult> MigrateLooseChartsAsync(string gamePath, bool isGameRunning = false)
+        => RunMigrationAsync(() => MigrateLooseCharts(gamePath, isGameRunning));
+
+    private static Task<CustomChartMigrationResult> RunMigrationAsync(Func<CustomChartMigrationResult> migrate)
+        => Task.Run(() =>
+        {
+            lock (MigrationLock)
+                return migrate();
+        });
+
+    private static CustomChartMigrationResult MigrateLooseCharts(string gamePath, bool isGameRunning)
+    {
+        gamePath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(gamePath));
+        var result = new CustomChartMigrationResult();
+        var targetDirectory = Path.Combine(gamePath, "Custom_Albums");
+        var options = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            AttributesToSkip = FileAttributes.ReparsePoint,
+            IgnoreInaccessible = false
+        };
+        var candidates = Directory.EnumerateFiles(gamePath, "*.bms", options)
+            .Select(file => Path.GetDirectoryName(file)!)
+            .Where(directory => !directory.Equals(gamePath, StringComparison.OrdinalIgnoreCase) &&
+                                !directory.Equals(targetDirectory, StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (candidates.Count == 0)
+            return result;
+
+        Directory.CreateDirectory(targetDirectory);
+        EnsureNotReparsePoint(new DirectoryInfo(targetDirectory));
+
+        var candidatePaths = candidates.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var parentCharts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var candidate in candidates)
+        {
+            for (var parent = Path.GetDirectoryName(candidate); parent != null && IsInsideDirectory(parent, gamePath);
+                 parent = Path.GetDirectoryName(parent))
+            {
+                if (candidatePaths.Contains(parent))
+                    parentCharts.Add(parent);
+            }
+        }
+
+        foreach (var candidate in candidates)
+        {
+            // BetterMD loads loose directories at startup but only watches *.mdm for changes.
+            if (isGameRunning && IsInsideDirectory(candidate, targetDirectory))
+            {
+                result.DeferredChartCount++;
+                continue;
+            }
+
+            if (parentCharts.Contains(candidate))
+            {
+                result.Errors.Add($"{candidate}: 包含其他谱面目录，请先将各谱面分到独立目录。");
+                continue;
+            }
+
+            MigrateUnpackedChart(candidate, targetDirectory, result, looseChart: true);
+        }
+
+        return result;
     }
 
     private static CustomChartMigrationResult Migrate(string gamePath, bool cleanLegacyEnvironment)
@@ -221,18 +290,34 @@ public static class CustomChartMigrationService
     private static void MigrateUnpackedChart(
         string sourceDirectory,
         string targetDirectory,
-        CustomChartMigrationResult result)
+        CustomChartMigrationResult result,
+        bool looseChart = false)
     {
         var destinationPath = GetUniqueDestinationPath(targetDirectory, Path.GetFileName(sourceDirectory));
         var temporaryPath = destinationPath + ".migrating";
 
         try
         {
+            if (looseChart)
+            {
+                var source = new DirectoryInfo(sourceDirectory);
+                EnsureLooseChartContents(source);
+                if (!HasDirectChartMetadata(sourceDirectory))
+                    throw new InvalidDataException("缺少 info.json 或 EPK 谱面元数据");
+            }
+
             ZipFile.CreateFromDirectory(sourceDirectory, temporaryPath, CompressionLevel.Optimal, includeBaseDirectory: false);
             ChartService.ConvertEpkToInfoJsonInPlace(temporaryPath);
-            EnsureConvertedChart(temporaryPath);
+            EnsureConvertedChart(temporaryPath, requireRootEntries: looseChart);
             File.Move(temporaryPath, destinationPath);
-            DeleteDirectory(sourceDirectory);
+            try
+            {
+                DeleteDirectory(sourceDirectory);
+            }
+            catch (Exception ex) when (looseChart)
+            {
+                result.Errors.Add($"已保存 {destinationPath}，清理原目录 {sourceDirectory} 失败：{ex.Message}");
+            }
             result.MigratedChartCount++;
         }
         catch (Exception ex)
@@ -242,11 +327,31 @@ public static class CustomChartMigrationService
         }
     }
 
-    private static void EnsureConvertedChart(string filePath)
+    private static void EnsureLooseChartContents(DirectoryInfo directory)
+    {
+        EnsureNotReparsePoint(directory);
+        foreach (var entry in directory.EnumerateFileSystemInfos())
+        {
+            EnsureNotReparsePoint(entry);
+            if (entry is DirectoryInfo childDirectory)
+                EnsureLooseChartContents(childDirectory);
+            else if (entry.Extension.Equals(".mdm", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("含有已打包的 MDM，请先将它移出该目录");
+        }
+    }
+
+    private static void EnsureNotReparsePoint(FileSystemInfo entry)
+    {
+        if ((entry.Attributes & FileAttributes.ReparsePoint) != 0)
+            throw new IOException($"无法安全迁移包含符号链接或目录联接的路径：{entry.FullName}");
+    }
+
+    private static void EnsureConvertedChart(string filePath, bool requireRootEntries = false)
     {
         using var archive = ZipFile.OpenRead(filePath);
-        var infoEntry = archive.Entries.FirstOrDefault(entry =>
-            entry.Name.Equals("info.json", StringComparison.OrdinalIgnoreCase));
+        var infoEntry = requireRootEntries
+            ? archive.GetEntry("info.json")
+            : archive.Entries.FirstOrDefault(entry => entry.Name.Equals("info.json", StringComparison.OrdinalIgnoreCase));
         if (infoEntry == null)
             throw new InvalidDataException("未能生成 info.json");
 
@@ -257,7 +362,7 @@ public static class CustomChartMigrationService
                 throw new InvalidDataException("info.json 格式无效");
         }
 
-        if (!archive.Entries.Any(entry => IsChartMapFile(entry.Name)))
+        if (!archive.Entries.Any(entry => (!requireRootEntries || entry.FullName == entry.Name) && IsChartMapFile(entry.Name)))
             throw new InvalidDataException("未找到 BMS 谱面文件");
     }
 

@@ -10,9 +10,9 @@
     <RootNamespace>MdModManager</RootNamespace>
     <AssemblyName>MuseDashTOOL</AssemblyName>
     <ApplicationIcon>Assets\MuseDashTOOL.ico</ApplicationIcon>
-    <Version>1.5.6.1</Version>
-    <AssemblyVersion>1.5.6.1</AssemblyVersion>
-    <FileVersion>1.5.6.1</FileVersion>
+    <Version>1.5.7</Version>
+    <AssemblyVersion>1.5.7</AssemblyVersion>
+    <FileVersion>1.5.7</FileVersion>
     <PublishSingleFile>true</PublishSingleFile>
     <PublishTrimmed>false</PublishTrimmed>
     <SelfContained>true</SelfContained>
@@ -69,4 +69,4 @@
   </ItemGroup>
 </Project>
 
-<!-- v1.5.6.1 -->
+<!-- v1.5.7 -->

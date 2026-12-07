@@ -53,6 +53,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanLoadNext))]
     [NotifyPropertyChangedFor(nameof(CanLoadPrev))]
+    [NotifyCanExecuteChangedFor(nameof(MigrateLooseChartsCommand))]
     private bool _isLoading;
 
     [ObservableProperty]
@@ -342,6 +343,66 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private async Task RefreshAsync() => await Task.Run(() => Reload());
+
+    private bool CanMigrateLooseCharts() => !IsLoading;
+
+    [RelayCommand(CanExecute = nameof(CanMigrateLooseCharts))]
+    private async Task MigrateLooseChartsAsync()
+    {
+        var i18n = I18nService.Instance;
+        var gamePath = _configService.Config.GamePath;
+        if (string.IsNullOrWhiteSpace(gamePath) || !System.IO.Directory.Exists(gamePath))
+        {
+            StatusMessage = i18n["ChartMigration_InvalidPath"];
+            return;
+        }
+
+        var window = (Avalonia.Application.Current?.ApplicationLifetime as
+            Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+
+        StatusMessage = i18n["ChartMigration_Working"];
+        CustomChartMigrationResult result;
+        try
+        {
+            result = await CustomChartMigrationService.MigrateLooseChartsAsync(gamePath, IsGameRunning());
+        }
+        catch (Exception ex)
+        {
+            RuntimeLog.Write("ChartManager", $"Loose chart scan failed: {ex}");
+            StatusMessage = i18n["ChartMigration_ScanFailed"];
+            if (window != null)
+                await MessageBox.ShowDialogAsync(window, $"{StatusMessage}\n\n{ex.Message}");
+            return;
+        }
+
+        var summary = result.MigratedChartCount == 0 && result.Errors.Count == 0 && result.DeferredChartCount == 0
+            ? i18n["ChartMigration_NoCharts"]
+            : string.Format(i18n["ChartMigration_Result"], result.MigratedChartCount, result.Errors.Count);
+        if (result.DeferredChartCount > 0)
+            summary += " " + string.Format(i18n["ChartMigration_Deferred"], result.DeferredChartCount);
+
+        if (result.MigratedChartCount > 0 && gamePath == _configService.Config.GamePath)
+        {
+            var page = CurrentPage;
+            await Task.Run(() => Reload(page));
+        }
+
+        // Reload queues its own status updates. Queue the result after them.
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => StatusMessage = summary);
+        if (result.Errors.Count > 0)
+        {
+            foreach (var error in result.Errors)
+                RuntimeLog.Write("ChartManager", error);
+
+            if (window != null)
+            {
+                var details = string.Join("\n", result.Errors.Take(3));
+                if (result.Errors.Count > 3)
+                    details += "\n" + i18n["ChartMigration_MoreDetails"];
+                await MessageBox.ShowDialogAsync(window, $"{summary}\n\n{details}");
+            }
+        }
+    }
 
     [RelayCommand]
     private void ClearSearch() => SearchText = string.Empty;
