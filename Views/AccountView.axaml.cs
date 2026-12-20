@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Threading;
 using MdModManager.ViewModels;
@@ -13,11 +12,6 @@ public partial class AccountView : UserControl
     public AccountView()
     {
         InitializeComponent();
-    }
-
-    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
-    {
-        base.OnApplyTemplate(e);
     }
 
     protected override void OnDataContextChanged(System.EventArgs e)
@@ -67,47 +61,12 @@ public partial class AccountView : UserControl
         }
     }
 
-    // 滚动到指定项
     private void OnScrollToItem(int itemIndex)
     {
-        // 使用 Background 优先级确保在渲染之后执行，此时容器已生成
         Dispatcher.UIThread.Post(() =>
         {
-            var itemsControl = this.FindControl<ItemsControl>("RecordsItemsControl");
-            if (itemsControl == null) return;
-
-            // 获取对应索引的 UI 容器
-            var container = itemsControl.ContainerFromIndex(itemIndex);
-            if (container != null)
-            {
-                // 让该容器滚动到可视区域
-                container.BringIntoView();
-            }
-            else
-            {
-                // 如果容器尚未生成（理论上非虚化列表不应出现），则使用估算值兜底
-                var scroller = this.FindControl<ScrollViewer>("RecordScroller");
-                if (scroller != null)
-                {
-                    double estimatedOffset = itemIndex * 90.0;
-                    double maxOffset = Math.Max(0, scroller.Extent.Height - scroller.Viewport.Height);
-                    scroller.Offset = new Avalonia.Vector(0, Math.Min(estimatedOffset, maxOffset));
-                }
-            }
+            if (itemIndex >= 0 && itemIndex < RecordsList.ItemCount)
+                RecordsList.ScrollIntoView(itemIndex);
         }, DispatcherPriority.Background);
-    }
-
-    // Called by the ScrollViewer via x:Name reference in XAML
-    private void OnScrollChanged(object? sender, ScrollChangedEventArgs e)
-    {
-        if (sender is not ScrollViewer sv) return;
-        if (DataContext is not AccountViewModel vm) return;
-
-        // 当滚动到距底部 200px 以内时，触发加载更多
-        double remaining = sv.Extent.Height - sv.Offset.Y - sv.Viewport.Height;
-        if (remaining < 200)
-        {
-            vm.LoadMore();
-        }
     }
 }

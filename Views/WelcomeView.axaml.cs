@@ -13,8 +13,8 @@ public partial class WelcomeView : UserControl
         {
             InitializeComponent();
             SponsorMotion.Highlight(SupportLink);
-            SponsorMotion.DropBanner(SupportBanner, 0, "#CE363B", "#AD228C");
-            SponsorMotion.DropBanner(StarBanner, 70, "#365BD1", "#007580");
+            SponsorMotion.DropBanner(SupportBanner, 0, "#792E55", "#74274C");
+            SponsorMotion.DropBanner(StarBanner, 70, "#432842", "#4E2D50");
             RuntimeLog.Write("WelcomeView", "欢迎页视图已创建。");
         }
         catch (Exception ex)

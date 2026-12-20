@@ -10,37 +10,6 @@
              x:DataType="vm:AlbumCollectionViewModel">
 
     <UserControl.Resources>
-        <!-- 通用按钮主题 (带圆角和基本的悬浮缩放效果) -->
-        <ControlTheme x:Key="SmallRoundBtn" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="10,5"/>
-            <Setter Property="CornerRadius" Value="12"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="IsTabStop" Value="False"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Name="RootBg"
-                            Background="Transparent"
-                            CornerRadius="{TemplateBinding CornerRadius}"
-                            Padding="{TemplateBinding Padding}">
-                        <ContentPresenter Content="{TemplateBinding Content}"
-                                          HorizontalAlignment="Center"
-                                          VerticalAlignment="Center"/>
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-            <Style Selector="^:pointerover /template/ Border#RootBg">
-                <Setter Property="Opacity" Value="0.8"/>
-            </Style>
-            <Style Selector="^:pressed /template/ Border#RootBg">
-                <Setter Property="Opacity" Value="0.6"/>
-                <Setter Property="RenderTransform" Value="scale(0.96)"/>
-            </Style>
-        </ControlTheme>
-
         <!-- 纯图标按钮主题 (无边距、无背景、彻底隔离系统悬停灰色背景) -->
         <!-- 注意：此处不使用 PART_ContentPresenter 以避免 Avalonia 默认样式的干扰 -->
         <ControlTheme x:Key="RobustPlainIconBtn" TargetType="Button">
@@ -65,46 +34,27 @@
             </Style>
         </ControlTheme>
 
-        <DataTemplate x:Key="DesignerCategoryListRowTemplate"
-                      x:DataType="vm:DesignerCategoryItemViewModel">
-            <Button Classes="ListRow"
-                    Command="{Binding $parent[UserControl].((vm:AlbumCollectionViewModel)DataContext).OpenCategoryCommand}"
-                    CommandParameter="{Binding}"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    Padding="0"
-                    HorizontalAlignment="Stretch"
-                    Margin="8,0,8,10"
-                    Cursor="Hand">
-                <ToolTip.Tip>
-                    <TextBlock Text="{Binding Category.Description}"
-                               IsVisible="{Binding Category.Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                               FontFamily="Segoe UI, Microsoft YaHei, sans-serif"
-                               FontSize="13"/>
-                </ToolTip.Tip>
-                <Border Classes="ListRowBorder"
-                        Background="{DynamicResource CardBgBrush}"
-                        CornerRadius="10"
-                        Padding="14,12">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="{Binding Category.Name}"
-                                       FontSize="15"
-                                       FontWeight="Bold"
-                                       Foreground="{DynamicResource ThemeTextMainBrush}"
-                                       TextWrapping="Wrap"/>
-                            <TextBlock Text="{Binding Category.Description}"
-                                       IsVisible="{Binding Category.Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                       FontSize="12"
-                                       Foreground="{DynamicResource ThemeTextSubBrush}"
-                                       TextWrapping="Wrap"/>
+        <DataTemplate x:Key="FolderTemplate" x:DataType="vm:IAlbumFolder">
+            <Button Classes="Folder" Command="{Binding $parent[UserControl].((vm:AlbumCollectionViewModel)DataContext).OpenFolderCommand}"
+                    CommandParameter="{Binding}" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                <Border Classes="Card" CornerRadius="14" ClipToBounds="True">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <Border Width="106" Height="88" ClipToBounds="True" CornerRadius="13,0,0,13"
+                                IsVisible="{Binding !$parent[UserControl].((vm:AlbumCollectionViewModel)DataContext).IsListMode}">
+                            <Panel Classes="CoverArt">
+                                <controls:AlbumSleeve Title="{Binding Name}" IsVisible="{Binding UseGeneratedCover}"/>
+                                <Image Source="{Binding CoverImage}" Stretch="UniformToFill" IsVisible="{Binding !UseGeneratedCover}"/>
+                            </Panel>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="14,10,4,10" Spacing="5" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ThemeTextMainBrush}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Description}" IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                       FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding Description}"/>
                         </StackPanel>
-                        <PathIcon Grid.Column="1"
-                                  Data="M288 944c10.88 0 22.4-3.84 31.36-11.52l448-384c10.88-8.96 16.64-22.4 16.64-36.48s-6.4-27.52-16.64-36.48l-448-384c-19.84-17.28-50.56-14.72-67.84 5.12s-14.72 50.56 5.12 67.84L662.4 512l-405.76 347.52c-19.84 17.28-22.4 47.36-5.12 67.84 9.6 10.88 23.04 16.64 36.48 16.64z"
-                                  Width="16"
-                                  Height="16"
-                                  VerticalAlignment="Center"
-                                  Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
+                        <PathIcon Grid.Column="2" Data="M1 0L8 7L1 14L0 13L6 7L0 1Z" Width="7" Height="12"
+                                  VerticalAlignment="Center" Margin="4,0,14,0" Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
                     </Grid>
                 </Border>
             </Button>
@@ -112,239 +62,161 @@
     </UserControl.Resources>
 
     <UserControl.Styles>
-        <!-- 谱面卡片样式升级 -->
-        <Style Selector="Border.Card">
-            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
-            <Setter Property="BorderBrush" Value="#15FF8EBE"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="RenderTransform" Value="scale(1.0)"/>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut"/>
-                    <BrushTransition Property="BorderBrush" Duration="0:0:0.25"/>
-                </Transitions>
+        <StyleInclude Source="/Views/Controls/ChartCardStyles.axaml"/>
+        <Style Selector="Button.Folder">
+            <Setter Property="Margin" Value="6,5,6,7"/>
+            <Setter Property="MinHeight" Value="48"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Content="{TemplateBinding Content}" HorizontalContentAlignment="Stretch"/>
+                </ControlTemplate>
             </Setter>
         </Style>
-        <Style Selector="Border.Card:pointerover">
-            <Setter Property="RenderTransform" Value="scale(1.015)"/>
-            <Setter Property="BorderBrush" Value="#CCFF8EBE"/>
+        <Style Selector="Button.Folder:focus-visible Border.Card">
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
         </Style>
-
-        <!-- 文件夹/曲包分类卡片样式 (无悬浮缩放，仅有发光轮廓细线) -->
-        <Style Selector="Border.FolderCard">
-            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
-            <Setter Property="BorderBrush" Value="#15FF8EBE"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="BorderBrush" Duration="0:0:0.25"/>
-                </Transitions>
-            </Setter>
+        <Style Selector="Button.Tool">
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="13,0"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
         </Style>
-        <Style Selector="Border.FolderCard:pointerover">
-            <Setter Property="BorderBrush" Value="#CCFF8EBE"/>
+        <Style Selector="Button.Tool TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="13"/>
         </Style>
-
-        <!-- 列表行卡片样式 -->
-        <Style Selector="Border.ListRowBorder">
-            <Setter Property="BorderBrush" Value="#15FF8EBE"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="BorderBrush" Duration="0:0:0.25"/>
-                </Transitions>
-            </Setter>
+        <Style Selector="Button.Tool PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="Width" Value="16"/>
+            <Setter Property="Height" Value="16"/>
         </Style>
-        <Style Selector="Button.ListRow:pointerover Border.ListRowBorder">
-            <Setter Property="BorderBrush" Value="#CCFF8EBE"/>
-        </Style>
-
-        <Style Selector="Button.ListRow:pointerover /template/ ContentPresenter">
+        <Style Selector="ListBox.Sections">
             <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.Sections ListBoxItem">
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.Sections ListBoxItem:pointerover, ListBox.Sections ListBoxItem:focus-visible">
+            <Setter Property="Background" Value="{DynamicResource NavHoverBrush}"/>
+        </Style>
+        <Style Selector="ListBox.Sections ListBoxItem:selected">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+        <Style Selector="ListBox.Sections TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{Binding $parent[ListBoxItem].Foreground}"/>
+        </Style>
+        <Style Selector="UniformGrid.Folders">
+            <Setter Property="Columns" Value="3"/>
+        </Style>
+        <Style Selector="ItemsControl.compact UniformGrid.Folders">
+            <Setter Property="Columns" Value="2"/>
         </Style>
     </UserControl.Styles>
 
     <Panel>
-        <Grid RowDefinitions="Auto,*" PointerPressed="OnBackgroundPointerPressed" Background="Transparent">
-        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto" Margin="10,10,10,14">
-            <Panel Grid.Column="0" VerticalAlignment="Center">
-                <Button Command="{Binding ClearSearchCommand}"
-                        IsVisible="{Binding IsSearching}"
-                        Theme="{StaticResource SmallRoundBtn}"
-                        ToolTip.Tip="{Binding [Str_011], Source={x:Static i18n:I18nService.Instance}}">
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                        <Path Data="M732.794579 1020.867765a58.608941 58.608941 0 0 1-41.803294-17.558589L247.478814 553.984a60.446118 60.446118 0 0 1 0-84.720941L690.991285 19.847529a58.578824 58.578824 0 0 1 83.606588 0 60.446118 60.446118 0 0 1 0 84.720942L372.979049 511.638588 774.597873 918.588235a60.446118 60.446118 0 0 1 0 84.720941 58.608941 58.608941 0 0 1-41.803294 17.558589z"
-                              Fill="{DynamicResource SvgIconBrush}"
-                              Stretch="Uniform"
-                              Width="22"
-                              Height="22"
-                              VerticalAlignment="Center"/>
+    <Grid RowDefinitions="Auto,Auto,*" PointerPressed="OnBackgroundPointerPressed" Background="Transparent">
+        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,18">
+            <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="11">
+                <PathIcon Classes="PageMark"/>
+                <TextBlock Grid.Column="1" Text="{Binding [Str_012], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold"
+                           VerticalAlignment="Center" Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                <TextBlock Grid.Column="2" Text="{Binding StatusMessage}" FontSize="13" ToolTip.Tip="{Binding StatusMessage}" Margin="0,0,10,0" TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center" Foreground="{DynamicResource ThemeTextSubBrush}"/>
+            </Grid>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="9">
+                <Button Classes="Tool" Click="OnBlindBoxClick">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <PathIcon Data="M2 7H22V13H21V22H3V13H2ZM4 9V11H11V9ZM13 9V11H20V9ZM5 13V20H11V13ZM13 13V20H19V13ZM11 7C2 7 4 -2 10 2L12 5L14 2C20 -2 22 7 13 7ZM10 5C8 1 5 5 10 5ZM14 5C19 5 16 1 14 5Z"/>
+                        <TextBlock Text="{Binding [Str_017], Source={x:Static i18n:I18nService.Instance}}"/>
                     </StackPanel>
                 </Button>
-            </Panel>
-            <StackPanel Grid.Column="0"
-                        Grid.ColumnSpan="2"
-                        VerticalAlignment="Center"
-                        Margin="15,0,0,0"
-                        Spacing="2"
-                        IsVisible="{Binding !IsSearching}">
-                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding [Str_012], Source={x:Static i18n:I18nService.Instance}}"
-                               FontSize="22"
-                               FontWeight="Bold"
-                               VerticalAlignment="Center">
-                        <TextBlock.Foreground>
-                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
-                                <GradientStop Color="#FF00FF" Offset="0"/>
-                                <GradientStop Color="#FF69B4" Offset="1"/>
-                            </LinearGradientBrush>
-                        </TextBlock.Foreground>
-                    </TextBlock>
-                    <Button Theme="{StaticResource SmallRoundBtn}"
-                            ToolTip.Tip="{Binding [Str_013], Source={x:Static i18n:I18nService.Instance}}"
-                            VerticalAlignment="Center"
-                            Padding="8,5">
-                        <Button.Flyout>
-                            <Flyout Placement="Bottom">
-                                <StackPanel Spacing="8" Margin="4">
-                                    <Button Theme="{StaticResource SmallRoundBtn}" Click="OnJumpToCategoryClick" Tag="pack">
-                                        <TextBlock Text="{Binding [Str_014], Source={x:Static i18n:I18nService.Instance}}"/>
-                                    </Button>
-                                    <Button Theme="{StaticResource SmallRoundBtn}" Click="OnJumpToCategoryClick" Tag="personal">
-                                        <TextBlock Text="{Binding [Str_015], Source={x:Static i18n:I18nService.Instance}}"/>
-                                    </Button>
-                                    <Button Theme="{StaticResource SmallRoundBtn}" Click="OnJumpToCategoryClick" Tag="community">
-                                        <TextBlock Text="{Binding [Str_016], Source={x:Static i18n:I18nService.Instance}}"/>
-                                    </Button>
-                                </StackPanel>
-                            </Flyout>
-                        </Button.Flyout>
-                        <PathIcon Data="M128 213.333333h170.666667a42.666667 42.666667 0 1 0 0-85.333333H128a42.666667 42.666667 0 1 0 0 85.333333zM128 554.666667h213.333333a42.666667 42.666667 0 0 0 0-85.333334H128a42.666667 42.666667 0 0 0 0 85.333334zM938.666667 304.768C938.666667 157.269333 824.064 42.666667 676.565333 42.666667 539.050667 42.666667 426.666667 159.573333 426.666667 304.768 426.666667 440.021333 541.269333 554.666667 676.565333 554.666667 821.76 554.666667 938.666667 442.282667 938.666667 304.768z m-426.666667 0C512 205.952 586.965333 128 676.565333 128 776.96 128 853.333333 204.373333 853.333333 304.768 853.333333 394.368 775.381333 469.333333 676.565333 469.333333 588.416 469.333333 512 392.96 512 304.768zM128 896h597.333333a42.666667 42.666667 0 0 0 0-85.333333H128a42.666667 42.666667 0 0 0 0 85.333333zM728.746667 528.810667l128 298.666666a42.666667 42.666667 0 1 0 78.506666-33.621333l-128-298.666667a42.666667 42.666667 0 1 0-78.506666 33.621334z"
-                                  Foreground="{DynamicResource SvgIconBrush}"
-                                  Width="20"
-                                  Height="20"/>
-                    </Button>
-                    <Button Theme="{StaticResource SmallRoundBtn}"
-                            ToolTip.Tip="{Binding [Str_017], Source={x:Static i18n:I18nService.Instance}}"
-                            VerticalAlignment="Center"
-                            Padding="8"
-                            Click="OnBlindBoxClick"
-                            Margin="5,0,0,0">
-                        <PathIcon Data="M20,6H17.62A3,3,0,0,0,12,4.68,3,3,0,0,0,6.38,6H4A2,2,0,0,0,2,8V20a2,2,0,0,0,2,2H20a2,2,0,0,0,2-2V8A2,2,0,0,0,20,6ZM11,13H4V11h7Zm9,0H13V11h7ZM10.5,6A1.5,1.5,0,1,1,12,7.5,1.5,1.5,0,0,1,10.5,6ZM13.5,6A1.5,1.5,0,1,1,12,4.5,1.5,1.5,0,0,1,13.5,6ZM4,8H20v2H4ZM20,20H13V15h7Zm-9,0H4V15h7Z"
-                                  Foreground="{DynamicResource SvgIconBrush}"
-                                  Width="18"
-                                  Height="18"/>
-                    </Button>
-                </StackPanel>
-                <!-- 搜索结果计数或下载/试听状态 -->
-                <TextBlock Text="{Binding StatusMessage}" 
-                           IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" 
-                           FontSize="12" 
-                           FontWeight="Medium"
-                           Foreground="{DynamicResource ThemeTextTertiaryBrush}" 
-                           Margin="0,2,0,0"/>
-            </StackPanel>
-            <StackPanel Grid.Column="1"
-                        VerticalAlignment="Center"
-                        Margin="15,0,0,0"
-                        Spacing="2"
-                        IsVisible="{Binding IsSearching}">
-                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding [Str_012], Source={x:Static i18n:I18nService.Instance}}"
-                               FontSize="22"
-                               FontWeight="Bold"
-                               VerticalAlignment="Center">
-                        <TextBlock.Foreground>
-                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
-                                <GradientStop Color="#FF00FF" Offset="0"/>
-                                <GradientStop Color="#FF69B4" Offset="1"/>
-                            </LinearGradientBrush>
-                        </TextBlock.Foreground>
-                    </TextBlock>
-                </StackPanel>
-                <!-- 搜索结果计数或下载/试听状态 -->
-                <TextBlock Text="{Binding StatusMessage}" 
-                           IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" 
-                           FontSize="12" 
-                           FontWeight="Medium"
-                           Foreground="{DynamicResource ThemeTextTertiaryBrush}" 
-                           Margin="0,2,0,0"/>
-            </StackPanel>
-
-            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,15,0">
-                <Canvas Width="22" Height="22" Margin="110,0,15,0" ClipToBounds="False">
-                    <Border IsVisible="{Binding ShowViewModeGuide}"
-                            Background="#FFF6D76B"
-                            CornerRadius="10"
-                            Padding="8,3"
-                            Canvas.Left="-88"
-                            Canvas.Top="-2">
-                        <TextBlock Text="{Binding [Str_018], Source={x:Static i18n:I18nService.Instance}}"
-                                   FontSize="11"
-                                   FontWeight="Bold"
-                                   Foreground="#5A4200"/>
-                    </Border>
-                    <Button Command="{Binding ToggleListModeCommand}"
-                            Theme="{StaticResource RobustPlainIconBtn}"
-                            ToolTip.Tip="{Binding ViewModeToolTip}"
-                            Canvas.Left="0"
-                            Canvas.Top="0">
-                        <Grid ClipToBounds="False">
-                            <PathIcon Data="{Binding ViewModeIconData}"
-                                      Foreground="{DynamicResource SvgIconBrush}"
-                                      Width="22"
-                                      Height="22"/>
-                            <Border IsVisible="{Binding ShowViewModeGuide}"
-                                    Width="10"
-                                    Height="10"
-                                    CornerRadius="5"
-                                    Background="#FF5AC8FA"
-                                    BorderBrush="#FFFDF3C9"
-                                    BorderThickness="2"
-                                    HorizontalAlignment="Right"
-                                    VerticalAlignment="Top"
-                                    Margin="0,-2,-4,0"/>
-                        </Grid>
-                    </Button>
-                </Canvas>
-
-                <!-- 下载 Pictures 按钮 -->
-                <Button Command="{Binding DownloadPicturesCommand}"
-                        Theme="{StaticResource RobustPlainIconBtn}"
-                        Margin="0,0,15,0"
-                        ToolTip.Tip="{Binding [Str_019], Source={x:Static i18n:I18nService.Instance}}">
-                    <PathIcon Data="M1133.095385 293.809231l0.472615 0.630154-518.774154 411.096615L356.824615 557.686154 94.523077 743.660308v166.439384H630.153846V1008.246154H0V0h1134.276923v293.809231h-1.181538zM1039.753846 248.201846V98.146462h-945.230769V627.790769l256.866461-182.114461L606.286769 591.556923l433.467077-343.433846zM354.461538 393.846154a118.153846 118.153846 0 1 1 0-236.307692 118.153846 118.153846 0 0 1 0 236.307692z m0-78.769231a39.384615 39.384615 0 1 0 0-78.769231 39.384615 39.384615 0 0 0 0 78.769231z m661.110154 511.763692l139.657846-139.657846 66.481231 66.481231-253.636923 253.636923h-0.787692L714.436923 754.215385l66.166154-66.166154 141.233231 141.312-6.537846-288.689231 93.735384 0.236308 6.616616 285.932307z" 
-                              Foreground="{DynamicResource SvgIconBrush}" 
-                              Width="22" Height="22"/>
+                <Button Classes="Tool" Command="{Binding DownloadPicturesCommand}" ToolTip.Tip="{Binding [Str_019], Source={x:Static i18n:I18nService.Instance}}">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <PathIcon Data="M2 3H22V14H20V5H4V17L9 11L13 15L16 12V15L13 18H4V19H12V21H2ZM8 7A2 2 0 1 0 8 11A2 2 0 1 0 8 7ZM18 14V19L16 17L14.5 18.5L19 23L23.5 18.5L22 17L20 19V14Z"/>
+                        <TextBlock Text="{Binding [Album_Covers], Source={x:Static i18n:I18nService.Instance}}"/>
+                    </StackPanel>
+                </Button>
+                <Button Classes="Tool" Command="{Binding ToggleListModeCommand}" ToolTip.Tip="{Binding ViewModeToolTip}">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <PathIcon Data="{Binding ViewModeIconData}"/>
+                        <TextBlock Text="{Binding [Album_List], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding !IsListMode}"/>
+                        <TextBlock Text="{Binding [Album_Grid], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding IsListMode}"/>
+                        <Ellipse Width="6" Height="6" Fill="{DynamicResource ThemeAccentBrush}" IsVisible="{Binding ShowViewModeGuide}"/>
+                    </StackPanel>
                 </Button>
             </StackPanel>
-            
-            <!-- 搜索框 (样式同步自谱面下载界面) -->
-            <TextBox Grid.Column="3" 
-                     Width="300"
-                     Text="{Binding SearchDraftText}"
+        </Grid>
+
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="20" Margin="0,0,0,18">
+            <ListBox Classes="Sections" SelectedIndex="{Binding SelectedSection, Mode=TwoWay}" SelectionMode="AlwaysSelected">
+                <ListBoxItem Tag="All">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <TextBlock Text="{Binding [Album_All], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <TextBlock Text="{Binding FolderCount}" FontSize="12" Opacity="0.86"/>
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem Tag="Packs">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <TextBlock Text="{Binding [Str_014], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <TextBlock Text="{Binding Categories.Count}" FontSize="12" Opacity="0.86"/>
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem Tag="Personal">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <TextBlock Text="{Binding [Str_015], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <TextBlock Text="{Binding PersonalRepositoryCategories.Count}" FontSize="12" Opacity="0.86"/>
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem Tag="Community">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <TextBlock Text="{Binding [Str_016], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <TextBlock Text="{Binding CommunityCategories.Count}" FontSize="12" Opacity="0.86"/>
+                    </StackPanel>
+                </ListBoxItem>
+            </ListBox>
+            <TextBox Grid.Column="1" Text="{Binding SearchDraftText}" VerticalContentAlignment="Center" Height="42"
                      Watermark="{Binding [Str_020], Source={x:Static i18n:I18nService.Instance}}"
-                     VerticalAlignment="Center"
-                     Padding="10,8"
-                     LostFocus="OnSearchBoxLostFocus"
-                     KeyDown="OnSearchBoxKeyDown">
+                     Padding="10,8" LostFocus="OnSearchBoxLostFocus" KeyDown="OnSearchBoxKeyDown">
                 <TextBox.InnerLeftContent>
-                    <PathIcon Data="M909.6 854.5L649.9 594.8C690.2 542.7 712 479 712 412c0-80.2-31.3-155.4-87.9-212.1C567.2 143.9 492.3 112 413 112s-154.2 31.9-211.1 88.9C145.5 257.5 114 332.7 114 412c0 79.3 31.3 154.5 88 211.4C259.3 680.3 334.4 712 413 712c67 0 130.6-21.8 182.7-62l259.7 259.6a8.2 8.2 0 0 0 11.6 0l42.6-42.6a8.2 8.2 0 0 0 0-11.5zM570.4 570.4C528 612.7 471.8 636 412 636s-116-23.3-158.4-65.6C211.3 528 188 471.8 188 412s23.3-116.1 65.6-158.4C296 211.3 352.2 188 412 188s116.1 23.2 158.4 65.6S636 352.2 636 412s-23.3 116.1-65.6 158.4z"
-                               Foreground="#888888" Width="16" Height="16" Margin="4,0,0,0"/>
+                    <PathIcon Data="M10 2A8 8 0 1 0 14.9 16.3L21 22.4L22.4 21L16.3 14.9A8 8 0 0 0 10 2ZM10 4A6 6 0 1 1 10 16A6 6 0 1 1 10 4Z"
+                              Foreground="{DynamicResource ThemeTextTertiaryBrush}" Width="16" Height="16" Margin="12,0,0,0"/>
                 </TextBox.InnerLeftContent>
                 <TextBox.InnerRightContent>
-                    <!-- 这里的 Theme 已改为 StaticResource RobustPlainIconBtn 以消除悬停灰色背景 -->
-                    <Button Command="{Binding ClearSearchCommand}"
-                            IsVisible="{Binding SearchDraftText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                            Theme="{StaticResource RobustPlainIconBtn}" 
-                            Margin="0,0,10,0">
-                        <TextBlock Text="{Binding [Str_021], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource SvgIconBrush}"/>
+                    <Button Command="{Binding ClearSearchCommand}" IsVisible="{Binding SearchDraftText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                            Theme="{StaticResource RobustPlainIconBtn}" Margin="0,0,12,0">
+                        <TextBlock Text="{Binding [Str_021], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" Foreground="{DynamicResource SvgIconBrush}"/>
                     </Button>
                 </TextBox.InnerRightContent>
             </TextBox>
         </Grid>
-
-        <Grid Grid.Row="1" RowDefinitions="Auto,*">
+        <Grid Grid.Row="2" RowDefinitions="Auto,*">
             <!-- 搜索结果固定分页栏 -->
             <Border Grid.Row="0"
                     Background="Transparent"
@@ -387,30 +259,30 @@
                         Spacing="16">
                 <TextBlock Text="{Binding [Str_028], Source={x:Static i18n:I18nService.Instance}}"
                            FontSize="18"
-                           Foreground="#888888"
+                           Foreground="{DynamicResource ThemeTextSubBrush}"
                            HorizontalAlignment="Center"/>
             </StackPanel>
 
             <!-- 空列表提示 -->
             <StackPanel Grid.Row="1"
-                        IsVisible="{Binding IsEmpty}"
+                        IsVisible="{Binding ShowEmptySection}"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         Spacing="15">
-                <TextBlock Text="{Binding [Str_029], Source={x:Static i18n:I18nService.Instance}}"
+                <controls:ChartEmptyArt HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding [Album_Empty], Source={x:Static i18n:I18nService.Instance}}"
                            FontSize="18"
-                           Foreground="Gray"
+                           Foreground="{DynamicResource ThemeTextSubBrush}"
                            HorizontalAlignment="Center"/>
             </StackPanel>
 
-            <!-- 这里移除了 IsVisible="{Binding !IsSearching}"，确保搜索时文件夹列表依然可见 -->
             <ScrollViewer Grid.Row="1"
                            x:Name="AlbumScrollViewer"
                            HorizontalScrollBarVisibility="Disabled"
                            VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="0,0,0,20">
                     <!-- 搜索出来的谱面列表 (仅在搜索且有结果时显示) -->
-                    <StackPanel x:Name="SearchResultsAnchor" IsVisible="{Binding HasSearchResults}" Margin="10,16,10,20">
+                    <StackPanel x:Name="SearchResultsAnchor" IsVisible="{Binding HasSearchResults}" Margin="-6,0,0,20">
                         <ItemsControl ItemsSource="{Binding SearchResults}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -419,55 +291,69 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="models:MdmcChart">
-                                    <Border Classes="Card" CornerRadius="10" Margin="8,4,8,12" VerticalAlignment="Top" ClipToBounds="True">
+                                    <Border Classes="Card" Margin="6,4,6,12" VerticalAlignment="Top" ClipToBounds="True">
                                         <Grid RowDefinitions="Auto,*">
-                                            <Border Grid.Row="0" Height="170" ClipToBounds="True" CornerRadius="10,10,0,0">
+                                            <Border Grid.Row="0" Height="151" Margin="7,7,7,0" ClipToBounds="True" CornerRadius="11" Background="{DynamicResource ControlBgBrush}">
                                                 <Panel>
-                                                    <Border Background="#333333" CornerRadius="10,10,0,0" IsVisible="{Binding !HasDisplayCoverSource}"><TextBlock Text="🎵" FontSize="56" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#555555"/></Border>
-                                                    <Image IsVisible="{Binding HasAnimatedDisplayCoverSource}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" animated:ImageBehavior.AnimatedSource="{Binding AnimatedDisplayCoverSource}" />
-                                                    <asyncImageLoader:AdvancedImage Loader="{Binding CoverLoader}" Source="{Binding StaticDisplayCoverSource}" IsVisible="{Binding HasStaticDisplayCoverSource}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                    <Border IsVisible="{Binding IsPlaying}" Background="#80000000" CornerRadius="10,10,0,0"><TextBlock Text="{Binding [Str_030], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
-                                                    <!-- 来源标签 -->
-                                                    <Border Background="#CC1F151E" BorderBrush="#80FF8EBE" BorderThickness="1" CornerRadius="4" Padding="5,1.5" Margin="6,6,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding SourceCategoryName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                                        <TextBlock Text="{Binding SourceCategoryName}" FontSize="9.5" Foreground="#FF8EBE" FontWeight="SemiBold" MaxWidth="120" TextTrimming="CharacterEllipsis"/>
+                                                    <Panel Classes="CoverArt">
+                                                        <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="11">
+                                                        <PathIcon Data="M9 3L21 1V16A4 4 0 1 1 19 12.54V6L9 8V19A4 4 0 1 1 7 15.54V3.4Z"
+                                                                  Width="42" Height="42" Foreground="{DynamicResource ThemeAccentBrush}" Opacity="0.55"/>
+                                                    </Border>
+                                                        <Image IsVisible="{Binding HasAnimatedDisplayCoverSource}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" animated:ImageBehavior.AnimatedSource="{Binding AnimatedDisplayCoverSource}"/>
+                                                        <asyncImageLoader:AdvancedImage Loader="{Binding CoverLoader}" Source="{Binding StaticDisplayCoverSource}" IsVisible="{Binding HasStaticDisplayCoverSource}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Panel>
+                                                    <Border Background="#D212101C" CornerRadius="8" Padding="8,3" Margin="6" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                                        <TextBlock Text="{Binding SourceCategoryName}" MaxWidth="159" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SourceCategoryName}" FontSize="11" FontWeight="SemiBold" Foreground="White"/>
+                                                    </Border>
+                                                    <Border IsVisible="{Binding IsPlaying}" Background="#A512101C" CornerRadius="11">
+                                                        <TextBlock Text="{Binding [Str_030], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                 </Panel>
                                             </Border>
-                                            <StackPanel Grid.Row="1" Margin="12,10,12,10" Spacing="4">
-                                                <controls:MarqueeText Text="{Binding Title}" HighlightText="{Binding Title}" SearchText="{Binding SearchText}" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}" Height="20" ToolTip.Tip="{Binding Title}"/>
-                                                
-                                                 <!-- 曲师 -->
-                                                 <TextBlock helpers:TextBlockHelper.HighlightText="{Binding DisplayArtist}" 
-                                                            helpers:TextBlockHelper.SearchText="{Binding SearchText}" 
-                                                            IsVisible="{Binding DisplayArtist, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                                            FontSize="11" 
-                                                            Foreground="{DynamicResource ThemeTextSubBrush}" 
-                                                            TextWrapping="NoWrap" 
-                                                            TextTrimming="CharacterEllipsis"
-                                                            ToolTip.Tip="{Binding DisplayArtist}"/>
-                                                 <!-- 谱师 -->
-                                                 <TextBlock helpers:TextBlockHelper.HighlightText="{Binding DisplayCharter}" 
-                                                            helpers:TextBlockHelper.SearchText="{Binding SearchText}" 
-                                                            IsVisible="{Binding DisplayCharter, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                                            FontSize="11" 
-                                                            Foreground="{DynamicResource ThemeTextSubBrush}" 
-                                                            TextWrapping="NoWrap" 
-                                                            TextTrimming="CharacterEllipsis"
-                                                            ToolTip.Tip="{Binding DisplayCharter}"/>
-
-                                                <!-- BPM & 难度标签 -->
-                                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0" Spacing="8" MinHeight="16">
-                                                    <TextBlock Text="{Binding Bpm, StringFormat='BPM: \{0\}'}" IsVisible="{Binding Bpm, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" FontSize="11" Foreground="{DynamicResource ThemeTextTertiaryBrush}" VerticalAlignment="Center"/>
-                                                    <ItemsControl ItemsSource="{Binding DifficultyLabels}" VerticalAlignment="Center">
-                                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                                         <ItemsControl.ItemTemplate><DataTemplate><Border Background="#26F25D9C" BorderBrush="#80F25D9C" BorderThickness="1" CornerRadius="4" Padding="5,1"><TextBlock Text="{Binding}" FontSize="10" Foreground="#FF8EBE" FontWeight="SemiBold"/></Border></DataTemplate></ItemsControl.ItemTemplate>
-                                                    </ItemsControl>
+                                            <StackPanel Grid.Row="1" Margin="13,10,13,12" Spacing="4">
+                                                <controls:MarqueeText Text="{Binding Title}" HighlightText="{Binding Title}" SearchText="{Binding SearchText}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource CardTextMainBrush}" Height="24" ToolTip.Tip="{Binding Title}"/>
+                                                <StackPanel MinHeight="39" Spacing="3">
+                                                    <TextBlock Text="{Binding DisplayArtist}" helpers:TextBlockHelper.HighlightText="{Binding DisplayArtist}" helpers:TextBlockHelper.SearchText="{Binding SearchText}" IsVisible="{Binding DisplayArtist, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" FontSize="12" Foreground="{DynamicResource CardTextSubBrush}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DisplayArtist}"/>
+                                                    <TextBlock Text="{Binding DisplayCharter}" helpers:TextBlockHelper.HighlightText="{Binding DisplayCharter}" helpers:TextBlockHelper.SearchText="{Binding SearchText}" IsVisible="{Binding DisplayCharter, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" FontSize="12" Foreground="{DynamicResource CardTextSubBrush}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DisplayCharter}"/>
                                                 </StackPanel>
-
-                                                <Grid ColumnDefinitions="*,*,*" Margin="0,4,0,0">
-                                                    <Button Grid.Column="0" Theme="{StaticResource RobustPlainIconBtn}" HorizontalAlignment="Center" Command="{Binding $parent[UserControl].((vm:AlbumCollectionViewModel)DataContext).TogglePreviewCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding [Str_031], Source={x:Static i18n:I18nService.Instance}}"><Panel><PathIcon IsVisible="{Binding !IsPlaying}" Data="M896 512L128 1024V0z" Foreground="{DynamicResource SvgIconBrush}" Width="20" Height="20"/><PathIcon IsVisible="{Binding IsPlaying}" Data="M722.9375 933.875H301.0625a210.9375 210.9375 0 0 1-210.9375-210.9375V301.0625a210.9375 210.9375 0 0 1 210.9375-210.9375h421.875a210.9375 210.9375 0 0 1 210.9375 210.9375v421.875a210.9375 210.9375 0 0 1-210.9375 210.9375z" Foreground="{DynamicResource SvgIconBrush}" Width="20" Height="20"/></Panel></Button>
-                                                    <Button Grid.Column="1" Theme="{StaticResource RobustPlainIconBtn}" HorizontalAlignment="Center" Command="{Binding $parent[UserControl].((vm:AlbumCollectionViewModel)DataContext).OpenSearchResultCategoryCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding [Str_032], Source={x:Static i18n:I18nService.Instance}}"><PathIcon Width="24" Height="24" Foreground="{DynamicResource SvgIconBrush}" Data="M730.624 685.568c-142.25-8.107-278.357 14.848-408.49 72.277A773.803 773.803 0 0 0 0 1024c1.707-10.41 3.243-20.736 5.12-31.147a782.507 782.507 0 0 1 5.803-31.146C38.4 834.133 82.432 713.3 151.296 602.88c70.656-113.067 161.28-203.776 280.576-261.973a645.973 645.973 0 0 1 243.456-62.976c18.005-1.28 36.096-1.707 54.784-2.646V5.461l3.328-2.645 460.885 477.867-463.701 475.989V685.568z"/></Button>
-                                                    <Button Grid.Column="2" Theme="{StaticResource RobustPlainIconBtn}" HorizontalAlignment="Center" Command="{Binding $parent[UserControl].((vm:AlbumCollectionViewModel)DataContext).DownloadChartCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding [Str_033], Source={x:Static i18n:I18nService.Instance}}"><PathIcon Data="M498.347 824.32l-296.96-296.96c-11.947-11.947-3.414-34.133 13.653-34.133h160.427c11.946 0 20.48-8.534 20.48-20.48V54.613c0-11.946 8.533-20.48 20.48-20.48h189.44c11.946 0 20.48 8.534 20.48 20.48v418.134c0 11.946 8.533 20.48 20.48 20.48h160.426c18.774 0 27.307 22.186 13.654 34.133L525.653 824.32c-6.826 6.827-20.48 6.827-27.306 0zM916.48 989.867H107.52c-18.773 0-35.84-15.36-35.84-35.84 0-18.774 15.36-35.84 35.84-35.84h810.667c18.773 0 35.84 15.36 35.84 35.84-1.707 20.48-17.067 35.84-37.547 35.84z" Foreground="{DynamicResource SvgIconBrush}" Width="20" Height="20"/></Button>
+                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="5" MinHeight="22" Margin="0,1,0,4">
+                                                    <TextBlock Text="{Binding Bpm, StringFormat='BPM: \{0\}'}" VerticalAlignment="Center" MaxWidth="80"
+                                                               FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource CardTextSubBrush}"
+                                                               IsVisible="{Binding Bpm, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                    <ItemsControl Grid.Column="1" ItemsSource="{Binding DifficultyLabels}" VerticalAlignment="Center">
+                                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Right"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Border CornerRadius="5" Padding="5,2" Margin="3,1,0,1" Background="{DynamicResource AccentSoftBrush}">
+                                                                    <TextBlock Text="{Binding}" Foreground="{DynamicResource ThemeAccentBrush}" FontSize="11" FontWeight="SemiBold"/>
+                                                                </Border>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </Grid>
+                                                <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6" Margin="0,2,0,0">
+                                                    <Button Classes="ChartAction preview" Classes.playing="{Binding IsPlaying}"
+                                                            Command="{Binding $parent[UserControl].((vm:AlbumCollectionViewModel)DataContext).TogglePreviewCommand}" CommandParameter="{Binding}"
+                                                            ToolTip.Tip="{Binding [Str_031], Source={x:Static i18n:I18nService.Instance}}">
+                                                        <Panel>
+                                                            <PathIcon IsVisible="{Binding !IsPlaying}" Data="M2 1 Q2 -1 4 0 L16 7 Q18 8 16 9 L4 16 Q2 17 2 15Z" Width="13" Height="13"/>
+                                                            <PathIcon IsVisible="{Binding IsPlaying}" Data="M2 0H12Q14 0 14 2V12Q14 14 12 14H2Q0 14 0 12V2Q0 0 2 0Z" Width="12" Height="12"/>
+                                                        </Panel>
+                                                    </Button>
+                                                    <Button Grid.Column="1" Classes="ChartAction preview"
+                                                            Command="{Binding $parent[UserControl].((vm:AlbumCollectionViewModel)DataContext).OpenSearchResultCategoryCommand}"
+                                                            CommandParameter="{Binding}" ToolTip.Tip="{Binding [Str_032], Source={x:Static i18n:I18nService.Instance}}">
+                                                        <PathIcon Data="M1 3H9L11 5H21V19H1ZM3 5V17H19V7H10L8 5Z" Width="17" Height="15"/>
+                                                    </Button>
+                                                    <Button Grid.Column="2" Classes="ChartAction download"
+                                                            Command="{Binding $parent[UserControl].((vm:AlbumCollectionViewModel)DataContext).DownloadChartCommand}" CommandParameter="{Binding}"
+                                                            ToolTip.Tip="{Binding [Str_033], Source={x:Static i18n:I18nService.Instance}}">
+                                                        <StackPanel Orientation="Horizontal" Spacing="7">
+                                                            <PathIcon Data="M8 1H10V11L14 7L15.5 8.5L9 15L2.5 8.5L4 7L8 11ZM1 16H17V18H1Z" Width="15" Height="15"/>
+                                                            <TextBlock Text="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                    </Button>
                                                 </Grid>
                                             </StackPanel>
                                         </Grid>
@@ -477,300 +363,43 @@
                         </ItemsControl>
                     </StackPanel>
 
-                    <!-- 分隔符 (仅在搜索且有结果时显示) -->
-                    <StackPanel IsVisible="{Binding HasSearchResults}" Margin="18,0,18,20">
-                        <TextBlock Text="{Binding [Str_034], Source={x:Static i18n:I18nService.Instance}}" 
-                                   FontSize="15" 
-                                   FontWeight="Bold" 
-                                   Foreground="{DynamicResource ThemeTextSubBrush}"/>
-                        <Border Height="1" 
-                                Background="{DynamicResource ThemeTextTertiaryBrush}" 
-                                Opacity="0.15" 
-                                Margin="0,8,0,0"/>
-                    </StackPanel>
-
-                    <!-- 曲包区域 -->
-                    <StackPanel x:Name="PackSectionAnchor" Margin="8,4,8,24" Spacing="14">
-                        <StackPanel IsVisible="{Binding !IsSearching}">
-                            <Border Height="1"
-                                    Background="{DynamicResource ThemeTextTertiaryBrush}"
-                                    Opacity="0.25"/>
-                            <TextBlock Text="{Binding [Str_014], Source={x:Static i18n:I18nService.Instance}}"
-                                       FontSize="18"
-                                       FontWeight="Bold"
-                                       Margin="0,14,0,0"
-                                       HorizontalAlignment="Left"
+                    <StackPanel IsVisible="{Binding ShowPacks}" Margin="0,2,0,19" Spacing="8">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="15">
+                            <TextBlock Text="{Binding [Str_014], Source={x:Static i18n:I18nService.Instance}}" FontSize="17" FontWeight="Bold"
                                        Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                        </StackPanel>
-
-                        <!-- 官方/设计师分类列表 -->
-                        <ItemsControl ItemsSource="{Binding Categories}" IsVisible="{Binding !IsListMode}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <UniformGrid Columns="3" HorizontalAlignment="Stretch"/>
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Button Command="{Binding $parent[UserControl].((vm:AlbumCollectionViewModel)DataContext).OpenCategoryCommand}"
-                                            CommandParameter="{Binding}"
-                                            Background="Transparent"
-                                            BorderThickness="0"
-                                            Padding="0"
-                                            HorizontalAlignment="Stretch"
-                                            VerticalAlignment="Top"
-                                            Margin="8,8,8,16"
-                                            Cursor="Hand">
-                                        <ToolTip.Tip>
-                                            <TextBlock Text="{Binding Category.Description}" 
-                                                       IsVisible="{Binding Category.Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                                       FontFamily="Segoe UI, Microsoft YaHei, sans-serif"
-                                                       FontSize="13"/>
-                                        </ToolTip.Tip>
-                                        <Button.Styles>
-                                            <Style Selector="Button:pointerover /template/ ContentPresenter">
-                                                <Setter Property="Background" Value="Transparent"/>
-                                            </Style>
-                                        </Button.Styles>
-                                        <Border Classes="FolderCard"
-                                                CornerRadius="10"
-                                                ClipToBounds="True">
-                                            <Grid RowDefinitions="180,*">
-                                                <Border Grid.Row="0" ClipToBounds="True" Background="#333333">
-                                                    <Panel>
-                                                        <TextBlock Text="📁"
-                                                                   FontSize="56"
-                                                                   HorizontalAlignment="Center"
-                                                                   VerticalAlignment="Center"
-                                                                   Foreground="#555555"
-                                                                   IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}"/>
-                                                        <Image Source="{Binding CoverImage}"
-                                                               Stretch="UniformToFill"
-                                                               HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center"
-                                                               IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNotNull}}"/>
-                                                    </Panel>
-                                                </Border>
-
-                                                <StackPanel Grid.Row="1" Margin="12,12,12,14" Spacing="6">
-                                                    <TextBlock Text="{Binding Category.Name}"
-                                                               FontSize="16"
-                                                               FontWeight="Bold"
-                                                               Foreground="{DynamicResource ThemeTextMainBrush}"
-                                                               TextWrapping="Wrap"/>
-                                                </StackPanel>
-                                            </Grid>
-                                        </Border>
-                                    </Button>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-
-                        <Grid ColumnDefinitions="*,*" IsVisible="{Binding IsListMode}">
-                            <ItemsControl Grid.Column="0"
-                                          ItemsSource="{Binding CategoryListLeftColumn}"
-                                          ItemTemplate="{StaticResource DesignerCategoryListRowTemplate}"/>
-                            <ItemsControl Grid.Column="1"
-                                          ItemsSource="{Binding CategoryListRightColumn}"
-                                          ItemTemplate="{StaticResource DesignerCategoryListRowTemplate}"/>
+                            <Border Grid.Column="1" Height="1" Background="{DynamicResource ShellDividerBrush}"/>
                         </Grid>
-                    </StackPanel>
-
-                    <!-- 谱师个人仓库区域：搜索时不显示标题和分割线 -->
-                    <StackPanel x:Name="PersonalRepositorySectionAnchor" Margin="8,4,8,24" Spacing="14">
-                        <StackPanel IsVisible="{Binding !IsSearching}">
-                            <Border Height="1"
-                                    Background="{DynamicResource ThemeTextTertiaryBrush}"
-                                    Opacity="0.25"/>
-                            <TextBlock Text="{Binding [Str_015], Source={x:Static i18n:I18nService.Instance}}"
-                                       FontSize="18"
-                                       FontWeight="Bold"
-                                       Margin="0,14,0,0"
-                                       HorizontalAlignment="Left"
-                                       Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                        </StackPanel>
-
-                        <ItemsControl ItemsSource="{Binding PersonalRepositoryCategories}" IsVisible="{Binding !IsListMode}">
+                        <ItemsControl ItemsSource="{Binding Categories}" ItemTemplate="{StaticResource FolderTemplate}"
+                                      Classes.compact="{Binding IsListMode}" Margin="-6,0,0,0">
                             <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <UniformGrid Columns="3" HorizontalAlignment="Stretch"/>
-                                </ItemsPanelTemplate>
+                                <ItemsPanelTemplate><UniformGrid Classes="Folders"/></ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Button Command="{Binding $parent[UserControl].((vm:AlbumCollectionViewModel)DataContext).OpenCategoryCommand}"
-                                            CommandParameter="{Binding}"
-                                            Background="Transparent"
-                                            BorderThickness="0"
-                                            Padding="0"
-                                            HorizontalAlignment="Stretch"
-                                            VerticalAlignment="Top"
-                                            Margin="8,0,8,16"
-                                            Cursor="Hand">
-                                        <ToolTip.Tip>
-                                            <TextBlock Text="{Binding Category.Description}" 
-                                                       IsVisible="{Binding Category.Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                                       FontFamily="Segoe UI, Microsoft YaHei, sans-serif"
-                                                       FontSize="13"/>
-                                        </ToolTip.Tip>
-                                        <Button.Styles>
-                                            <Style Selector="Button:pointerover /template/ ContentPresenter">
-                                                <Setter Property="Background" Value="Transparent"/>
-                                            </Style>
-                                        </Button.Styles>
-                                        <Border Classes="FolderCard"
-                                                CornerRadius="10"
-                                                ClipToBounds="True">
-                                            <Grid RowDefinitions="180,*">
-                                                <Border Grid.Row="0" ClipToBounds="True" Background="#333333">
-                                                    <Panel>
-                                                        <TextBlock Text="📁"
-                                                                   FontSize="56"
-                                                                   HorizontalAlignment="Center"
-                                                                   VerticalAlignment="Center"
-                                                                   Foreground="#555555"
-                                                                   IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}"/>
-                                                        <Image Source="{Binding CoverImage}"
-                                                               Stretch="UniformToFill"
-                                                               HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center"
-                                                               IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNotNull}}"/>
-                                                    </Panel>
-                                                </Border>
-
-                                                <StackPanel Grid.Row="1" Margin="12,12,12,14" Spacing="6">
-                                                    <TextBlock Text="{Binding Category.Name}"
-                                                               FontSize="16"
-                                                               FontWeight="Bold"
-                                                               Foreground="{DynamicResource ThemeTextMainBrush}"
-                                                               TextWrapping="Wrap"/>
-                                                </StackPanel>
-                                            </Grid>
-                                        </Border>
-                                    </Button>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
                         </ItemsControl>
-
-                        <Grid ColumnDefinitions="*,*" IsVisible="{Binding IsListMode}">
-                            <ItemsControl Grid.Column="0"
-                                          ItemsSource="{Binding PersonalRepositoryListLeftColumn}"
-                                          ItemTemplate="{StaticResource DesignerCategoryListRowTemplate}"/>
-                            <ItemsControl Grid.Column="1"
-                                          ItemsSource="{Binding PersonalRepositoryListRightColumn}"
-                                          ItemTemplate="{StaticResource DesignerCategoryListRowTemplate}"/>
+                    </StackPanel>
+                    <StackPanel IsVisible="{Binding ShowPersonal}" Margin="0,2,0,19" Spacing="8">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="15">
+                            <TextBlock Text="{Binding [Str_015], Source={x:Static i18n:I18nService.Instance}}" FontSize="17" FontWeight="Bold"
+                                       Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                            <Border Grid.Column="1" Height="1" Background="{DynamicResource ShellDividerBrush}"/>
                         </Grid>
-                    </StackPanel>
-
-                    <!-- 群友自制谱面区域：搜索时不显示标题和分割线 -->
-                    <StackPanel x:Name="CommunitySectionAnchor" Margin="8,4,8,24" Spacing="14">
-                        <StackPanel IsVisible="{Binding !IsSearching}">
-                            <Border Height="1"
-                                    Background="{DynamicResource ThemeTextTertiaryBrush}"
-                                    Opacity="0.25"/>
-                            <TextBlock Text="{Binding [Str_016], Source={x:Static i18n:I18nService.Instance}}"
-                                       FontSize="18"
-                                       FontWeight="Bold"
-                                       Margin="0,14,0,0"
-                                       HorizontalAlignment="Left"
-                                       Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                        </StackPanel>
-                        
-                        <ItemsControl ItemsSource="{Binding CommunityCategories}" IsVisible="{Binding !IsListMode}">
+                        <ItemsControl ItemsSource="{Binding PersonalRepositoryCategories}" ItemTemplate="{StaticResource FolderTemplate}"
+                                      Classes.compact="{Binding IsListMode}" Margin="-6,0,0,0">
                             <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <UniformGrid Columns="3" HorizontalAlignment="Stretch"/>
-                                </ItemsPanelTemplate>
+                                <ItemsPanelTemplate><UniformGrid Classes="Folders"/></ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Button Command="{Binding $parent[UserControl].((vm:AlbumCollectionViewModel)DataContext).OpenCommunityCategoryCommand}"
-                                            CommandParameter="{Binding}"
-                                            Background="Transparent"
-                                            BorderThickness="0"
-                                            Padding="0"
-                                            HorizontalAlignment="Stretch"
-                                            VerticalAlignment="Top"
-                                            Margin="8,0,8,16"
-                                            Cursor="Hand">
-                                        <Button.Styles>
-                                            <Style Selector="Button:pointerover /template/ ContentPresenter">
-                                                <Setter Property="Background" Value="Transparent"/>
-                                            </Style>
-                                        </Button.Styles>
-                                        <Border Classes="FolderCard"
-                                                CornerRadius="10"
-                                                ClipToBounds="True">
-                                            <Grid RowDefinitions="180,*">
-                                                <Border Grid.Row="0" ClipToBounds="True" Background="#333333">
-                                                    <Panel>
-                                                        <TextBlock Text="📁"
-                                                                   FontSize="56"
-                                                                   HorizontalAlignment="Center"
-                                                                   VerticalAlignment="Center"
-                                                                   Foreground="#555555"
-                                                                   IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}"/>
-                                                        <Image Source="{Binding CoverImage}"
-                                                               Stretch="UniformToFill"
-                                                               HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center"
-                                                               IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNotNull}}"/>
-                                                    </Panel>
-                                                </Border>
-                                                <StackPanel Grid.Row="1" Margin="12,12,12,14" Spacing="6">
-                                                    <TextBlock Text="{Binding Name}"
-                                                               FontSize="16"
-                                                               FontWeight="Bold"
-                                                               Foreground="{DynamicResource ThemeTextMainBrush}"
-                                                               TextWrapping="Wrap"/>
-                                                </StackPanel>
-                                            </Grid>
-                                        </Border>
-                                    </Button>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
                         </ItemsControl>
-
-                        <ItemsControl ItemsSource="{Binding CommunityCategories}" IsVisible="{Binding IsListMode}">
+                    </StackPanel>
+                    <StackPanel IsVisible="{Binding ShowCommunity}" Margin="0,2,0,19" Spacing="8">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="15">
+                            <TextBlock Text="{Binding [Str_016], Source={x:Static i18n:I18nService.Instance}}" FontSize="17" FontWeight="Bold"
+                                       Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                            <Border Grid.Column="1" Height="1" Background="{DynamicResource ShellDividerBrush}"/>
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding CommunityCategories}" ItemTemplate="{StaticResource FolderTemplate}"
+                                      Margin="-6,0,0,0">
                             <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <UniformGrid Columns="2" HorizontalAlignment="Stretch"/>
-                                </ItemsPanelTemplate>
+                                <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Button Classes="ListRow"
-                                            Command="{Binding $parent[UserControl].((vm:AlbumCollectionViewModel)DataContext).OpenCommunityCategoryCommand}"
-                                            CommandParameter="{Binding}"
-                                            Background="Transparent"
-                                            BorderThickness="0"
-                                            Padding="0"
-                                            HorizontalAlignment="Stretch"
-                                            Margin="8,0,8,10"
-                                            Cursor="Hand">
-                                        <Border Classes="ListRowBorder"
-                                                Background="{DynamicResource CardBgBrush}"
-                                                CornerRadius="10"
-                                                Padding="14,12">
-                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                                <TextBlock
-                                                           Text="{Binding Name}"
-                                                           FontSize="15"
-                                                           FontWeight="Bold"
-                                                           Foreground="{DynamicResource ThemeTextMainBrush}"
-                                                           VerticalAlignment="Center"
-                                                           TextWrapping="Wrap"/>
-                                                <PathIcon Grid.Column="1"
-                                                          Data="M288 944c10.88 0 22.4-3.84 31.36-11.52l448-384c10.88-8.96 16.64-22.4 16.64-36.48s-6.4-27.52-16.64-36.48l-448-384c-19.84-17.28-50.56-14.72-67.84 5.12s-14.72 50.56 5.12 67.84L662.4 512l-405.76 347.52c-19.84 17.28-22.4 47.36-5.12 67.84 9.6 10.88 23.04 16.64 36.48 16.64z"
-                                                          Width="16"
-                                                          Height="16"
-                                                          VerticalAlignment="Center"
-                                                          Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
-                                            </Grid>
-                                        </Border>
-                                    </Button>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </StackPanel>
                 </StackPanel>

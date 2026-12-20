@@ -15,7 +15,7 @@ internal static class SponsorMotion
     [DllImport("user32.dll")]
     private static extern bool SystemParametersInfo(uint action, uint param, out int value, uint flags);
 
-    private static bool MotionEnabled => !OperatingSystem.IsWindows() ||
+    internal static bool MotionEnabled => !OperatingSystem.IsWindows() ||
         !SystemParametersInfo(SpiGetClientAreaAnimation, 0, out var enabled, 0) || enabled != 0;
 
     public static void Highlight(Button button)

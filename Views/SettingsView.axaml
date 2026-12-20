@@ -49,7 +49,7 @@
             <Setter Property="Template">
                 <ControlTemplate>
                     <Border Name="RootBg"
-                            Background="Transparent"
+                            Background="{DynamicResource ControlBgBrush}"
                             CornerRadius="{TemplateBinding CornerRadius}"
                             Padding="{TemplateBinding Padding}">
                         <ContentPresenter Content="{TemplateBinding Content}"
@@ -59,7 +59,7 @@
                 </ControlTemplate>
             </Setter>
             <Style Selector="^:pointerover /template/ Border#RootBg">
-                <Setter Property="Opacity" Value="0.8"/>
+                <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
             </Style>
             <Style Selector="^:pressed /template/ Border#RootBg">
                 <Setter Property="Opacity" Value="0.6"/>
@@ -81,7 +81,7 @@
             <Setter Property="Template">
                 <ControlTemplate>
                     <Border Name="RootBg"
-                            Background="Transparent"
+                            Background="{DynamicResource ControlBgBrush}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{TemplateBinding CornerRadius}"
@@ -94,7 +94,7 @@
                 </ControlTemplate>
             </Setter>
             <Style Selector="^:pointerover /template/ Border#RootBg">
-                <Setter Property="Opacity" Value="0.8"/>
+                <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
             </Style>
             <Style Selector="^:pressed /template/ Border#RootBg">
                 <Setter Property="Opacity" Value="0.6"/>
@@ -108,90 +108,164 @@
         <SolidColorBrush x:Key="SliderThumbBackgroundDisabled" Color="#888888"/>
     </UserControl.Resources>
 
+    <UserControl.Styles>
+        <Style Selector="Border.SettingGroup">
+            <Setter Property="Background" Value="{DynamicResource SettingsCardBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="20,16"/>
+        </Style>
+        <Style Selector="TextBlock.SettingName">
+            <Setter Property="Foreground" Value="{DynamicResource CardTextMainBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style Selector="TextBlock.Description">
+            <Setter Property="Foreground" Value="{DynamicResource CardTextSubBrush}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="LineHeight" Value="19"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style Selector="CheckBox.Switch">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="MinWidth" Value="42"/>
+            <Setter Property="MinHeight" Value="34"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid Background="Transparent">
+                        <Border Name="Track" Background="{DynamicResource ControlBgBrush}" CornerRadius="12"
+                                Width="42" Height="24" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <BrushTransition Property="Background" Duration="0:0:0.16"/>
+                                    <BrushTransition Property="BorderBrush" Duration="0:0:0.16"/>
+                                </Transitions>
+                            </Border.Transitions>
+                            <Border Name="Thumb" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                    Width="16" Height="16" CornerRadius="8" Margin="3,0" Background="{DynamicResource CardTextSubBrush}">
+                                <Border.Transitions>
+                                    <Transitions>
+                                        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.17" Easing="CubicEaseOut"/>
+                                        <BrushTransition Property="Background" Duration="0:0:0.16"/>
+                                    </Transitions>
+                                </Border.Transitions>
+                            </Border>
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="CheckBox.Switch /template/ Border#Thumb">
+            <Setter Property="RenderTransform" Value="translateX(0px)"/>
+        </Style>
+        <Style Selector="CheckBox.Switch:checked /template/ Border#Thumb">
+            <Setter Property="Background" Value="{DynamicResource SvgIconContrastBrush}"/>
+            <Setter Property="RenderTransform" Value="translateX(18px)"/>
+        </Style>
+        <Style Selector="CheckBox.Switch:checked /template/ Border#Track">
+            <Setter Property="Background" Value="{DynamicResource ThemeAccentBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
+        </Style>
+        <Style Selector="CheckBox.Switch:pointerover /template/ Border#Track">
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrushPointerOver}"/>
+        </Style>
+        <Style Selector="CheckBox.Switch:focus-visible /template/ Border#Track">
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeTextMainBrush}"/>
+        </Style>
+        <Style Selector="CheckBox.Switch:disabled">
+            <Setter Property="Opacity" Value="0.55"/>
+        </Style>
+        <Style Selector="Button.Install">
+            <Setter Property="Background" Value="{DynamicResource ThemeAccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+            <Setter Property="Padding" Value="16,9"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.Install:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ThemeAccentBrushPointerOver}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+        </Style>
+        <Style Selector="Button.Install:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ThemeAccentBrushPressed}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
     <Panel>
         <!-- ══════════════════════════════════════════════════════
              主设置面板 (IsColorPanelVisible = false 时显示)
              ══════════════════════════════════════════════════════ -->
-        <Grid IsVisible="{Binding IsMainPanelVisible}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Spacing="30" Margin="20">
-
-                    <!-- 标题行：左侧标题 + 右侧功能按钮组 -->
-                    <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Grid.Column="0" Text="{Binding [Str_155], Source={x:Static i18n:I18nService.Instance}}" FontSize="28" FontWeight="Bold"
-                                   VerticalAlignment="Center">
-                            <TextBlock.Foreground>
-                                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
-                                    <GradientStop Color="#FF00FF" Offset="0"/>
-                                    <GradientStop Color="#FF69B4" Offset="1"/>
-                                </LinearGradientBrush>
-                            </TextBlock.Foreground>
-                        </TextBlock>
-                        <Button Grid.Column="1"
-                                Command="{Binding InstallCustomChartsCommand}"
-                                HorizontalAlignment="Right"
-                                VerticalAlignment="Center"
-                                Padding="14,7"
-                                Background="#FF6699"
-                                Foreground="White"
-                                BorderThickness="0"
-                                CornerRadius="6"
-                                Cursor="Hand"
-                                ToolTip.Tip="{Binding [Str_189], Source={x:Static i18n:I18nService.Instance}}">
-                            <TextBlock Text="{Binding [Str_190], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" FontWeight="Bold"/>
-                        </Button>
-                    </Grid>
+        <Grid IsVisible="{Binding IsMainPanelVisible}" RowDefinitions="Auto,*" RowSpacing="20">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="11" VerticalAlignment="Center">
+                    <PathIcon Classes="PageMark"/>
+                    <TextBlock Text="{Binding [Str_155], Source={x:Static i18n:I18nService.Instance}}" FontSize="24"
+                               FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                </StackPanel>
+                <Button Grid.Column="1" Classes="Install" Command="{Binding InstallCustomChartsCommand}"
+                        Content="{Binding [Str_190], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" FontWeight="SemiBold"
+                        ToolTip.Tip="{Binding [Str_189], Source={x:Static i18n:I18nService.Instance}}"/>
+            </Grid>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="22" Margin="0,0,12,16">
 
                     <!-- 运行与启动设置 -->
                     <StackPanel Spacing="8">
-                        <TextBlock Text="{Binding [Str_191], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextSubBrush}" Opacity="0.8" Margin="4,0,0,0"/>
-                        <Border Background="{DynamicResource CardBgBrush}" CornerRadius="10" Padding="20,16">
-                            <StackPanel Spacing="16">
+                        <StackPanel Orientation="Horizontal" Spacing="9" Margin="2,0,0,2">
+                            <PathIcon Data="M6 3L21 12L6 21ZM8 6.6V17.4L17.2 12Z" Width="16" Height="16" Foreground="{DynamicResource ThemeAccentBrush}"/>
+                            <TextBlock Text="{Binding [Str_191], Source={x:Static i18n:I18nService.Instance}}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                        </StackPanel>
+                        <Border Classes="SettingGroup">
+                            <StackPanel Spacing="13">
 
 
                                 <!-- 以原版启动游戏 -->
                                 <Grid ColumnDefinitions="*, Auto">
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,20,0">
-                                        <TextBlock Text="{Binding [Str_192], Source={x:Static i18n:I18nService.Instance}}" FontSize="16" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                        <TextBlock Text="{Binding [Str_193], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" Opacity="0.6"/>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" Margin="0,0,20,0">
+                                        <TextBlock Text="{Binding [Str_192], Source={x:Static i18n:I18nService.Instance}}" Classes="SettingName"/>
+                                        <TextBlock Text="{Binding [Str_193], Source={x:Static i18n:I18nService.Instance}}" Classes="Description"/>
                                     </StackPanel>
-                                    <CheckBox Grid.Column="1" IsChecked="{Binding IsOriginalModeEnabled}" VerticalAlignment="Center"/>
+                                    <CheckBox Grid.Column="1" Classes="Switch" AutomationProperties.Name="{Binding [Str_192], Source={x:Static i18n:I18nService.Instance}}" IsChecked="{Binding IsOriginalModeEnabled}" VerticalAlignment="Center"/>
                                 </Grid>
                                 
-                                <Border Height="1" Background="{DynamicResource ThemeTextSubBrush}" Opacity="0.08"/>
+                                <Border Height="1" Background="{DynamicResource ShellOutlineBrush}" Opacity="0.75"/>
 
                                 <!-- 启动游戏时隐藏控制台 -->
                                 <Grid ColumnDefinitions="*, Auto">
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,20,0">
-                                        <TextBlock Text="{Binding [Str_194], Source={x:Static i18n:I18nService.Instance}}" FontSize="16" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                        <TextBlock Text="{Binding [Str_195], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" Opacity="0.6"/>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" Margin="0,0,20,0">
+                                        <TextBlock Text="{Binding [Str_194], Source={x:Static i18n:I18nService.Instance}}" Classes="SettingName"/>
+                                        <TextBlock Text="{Binding [Str_195], Source={x:Static i18n:I18nService.Instance}}" Classes="Description"/>
                                     </StackPanel>
-                                    <CheckBox Grid.Column="1" IsChecked="{Binding HideConsoleOnLaunch}" VerticalAlignment="Center"/>
+                                    <CheckBox Grid.Column="1" Classes="Switch" AutomationProperties.Name="{Binding [Str_194], Source={x:Static i18n:I18nService.Instance}}" IsChecked="{Binding HideConsoleOnLaunch}" VerticalAlignment="Center"/>
                                 </Grid>
 
-                                <Border Height="1" Background="{DynamicResource ThemeTextSubBrush}" Opacity="0.08"/>
+                                <Border Height="1" Background="{DynamicResource ShellOutlineBrush}" Opacity="0.75"/>
 
                                 <!-- 启动与重启免确认 -->
                                 <Grid ColumnDefinitions="*, Auto">
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,20,0">
-                                        <TextBlock Text="{Binding [Str_196], Source={x:Static i18n:I18nService.Instance}}" FontSize="16" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                        <TextBlock Text="{Binding [Str_197], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" Opacity="0.6"/>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" Margin="0,0,20,0">
+                                        <TextBlock Text="{Binding [Str_196], Source={x:Static i18n:I18nService.Instance}}" Classes="SettingName"/>
+                                        <TextBlock Text="{Binding [Str_197], Source={x:Static i18n:I18nService.Instance}}" Classes="Description"/>
                                     </StackPanel>
-                                    <CheckBox Grid.Column="1" IsChecked="{Binding SuppressLaunchGameConfirmation}" VerticalAlignment="Center"/>
+                                    <CheckBox Grid.Column="1" Classes="Switch" AutomationProperties.Name="{Binding [Str_196], Source={x:Static i18n:I18nService.Instance}}" IsChecked="{Binding SuppressLaunchGameConfirmation}" VerticalAlignment="Center"/>
                                 </Grid>
 
-                                <Border Height="1" Background="{DynamicResource ThemeTextSubBrush}" Opacity="0.08"/>
+                                <Border Height="1" Background="{DynamicResource ShellOutlineBrush}" Opacity="0.75"/>
 
                                 <!-- MelonLoader 管理 -->
                                 <Button Command="{Binding OpenMelonLoaderPanelCommand}"
                                         HorizontalAlignment="Stretch"
                                         Theme="{StaticResource RobustPlainIconBtn}">
                                     <Grid ColumnDefinitions="*, Auto" Background="Transparent">
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" HorizontalAlignment="Left">
-                                            <TextBlock Text="{Binding [Str_198], Source={x:Static i18n:I18nService.Instance}}" FontSize="16" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                            <TextBlock Text="{Binding [Str_199], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" Opacity="0.6"/>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" HorizontalAlignment="Left">
+                                            <TextBlock Text="{Binding [Str_198], Source={x:Static i18n:I18nService.Instance}}" Classes="SettingName"/>
+                                            <TextBlock Text="{Binding [Str_199], Source={x:Static i18n:I18nService.Instance}}" Classes="Description"/>
                                         </StackPanel>
-                                        <PathIcon Grid.Column="1" Data="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" Foreground="{DynamicResource ThemeTextSubBrush}" Width="16" Height="16" VerticalAlignment="Center" Opacity="0.6"/>
+                                        <PathIcon Grid.Column="1" Data="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" Foreground="{DynamicResource ThemeTextSubBrush}" Width="14" Height="14" VerticalAlignment="Center"/>
                                     </Grid>
                                 </Button>
                             </StackPanel>
@@ -200,14 +274,17 @@
 
                     <!-- 下载与搜索设置 -->
                     <StackPanel Spacing="8">
-                        <TextBlock Text="{Binding [Str_200], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextSubBrush}" Opacity="0.8" Margin="4,0,0,0"/>
-                        <Border Background="{DynamicResource CardBgBrush}" CornerRadius="10" Padding="20,16">
-                            <StackPanel Spacing="16">
+                        <StackPanel Orientation="Horizontal" Spacing="9" Margin="2,0,0,2">
+                            <PathIcon Data="M11 2H13V13L17 9L18.5 10.5L12 17L5.5 10.5L7 9L11 13ZM3 16H5V20H19V16H21V22H3Z" Width="16" Height="16" Foreground="{DynamicResource ThemeAccentBrush}"/>
+                            <TextBlock Text="{Binding [Str_200], Source={x:Static i18n:I18nService.Instance}}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                        </StackPanel>
+                        <Border Classes="SettingGroup">
+                            <StackPanel Spacing="13">
                                 <!-- 下载源配置 -->
                                 <Grid ColumnDefinitions="*, Auto">
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,20,0">
-                                        <TextBlock Text="{Binding [Str_201], Source={x:Static i18n:I18nService.Instance}}" FontSize="16" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                        <TextBlock Text="{Binding [Str_202], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" Opacity="0.6"/>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" Margin="0,0,20,0">
+                                        <TextBlock Text="{Binding [Str_201], Source={x:Static i18n:I18nService.Instance}}" Classes="SettingName"/>
+                                        <TextBlock Text="{Binding [Str_202], Source={x:Static i18n:I18nService.Instance}}" Classes="Description"/>
                                     </StackPanel>
                                     <ComboBox Grid.Column="1" ItemsSource="{Binding DownloadSources}"
                                               SelectedItem="{Binding SelectedDownloadSource}"
@@ -216,70 +293,70 @@
                                               VerticalAlignment="Center"/>
                                 </Grid>
 
-                                <Border Height="1" Background="{DynamicResource ThemeTextSubBrush}" Opacity="0.08"/>
+                                <Border Height="1" Background="{DynamicResource ShellOutlineBrush}" Opacity="0.75"/>
 
                                 <!-- 启用搜索模糊匹配 -->
                                 <Grid ColumnDefinitions="*, Auto">
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,20,0">
-                                        <TextBlock Text="{Binding [Str_203], Source={x:Static i18n:I18nService.Instance}}" FontSize="16" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                        <TextBlock Text="{Binding [Str_204], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" Opacity="0.6"/>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" Margin="0,0,20,0">
+                                        <TextBlock Text="{Binding [Str_203], Source={x:Static i18n:I18nService.Instance}}" Classes="SettingName"/>
+                                        <TextBlock Text="{Binding [Str_204], Source={x:Static i18n:I18nService.Instance}}" Classes="Description"/>
                                     </StackPanel>
-                                    <CheckBox Grid.Column="1" IsChecked="{Binding EnableFuzzySearch}" VerticalAlignment="Center"/>
+                                    <CheckBox Grid.Column="1" Classes="Switch" AutomationProperties.Name="{Binding [Str_203], Source={x:Static i18n:I18nService.Instance}}" IsChecked="{Binding EnableFuzzySearch}" VerticalAlignment="Center"/>
                                 </Grid>
 
-                                <Border Height="1" Background="{DynamicResource ThemeTextSubBrush}" Opacity="0.08"/>
+                                <Border Height="1" Background="{DynamicResource ShellOutlineBrush}" Opacity="0.75"/>
 
                                 <!-- 自动翻译 Mod 信息 -->
                                 <Grid ColumnDefinitions="*, Auto">
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,20,0">
-                                        <TextBlock Text="{Binding [Str_205], Source={x:Static i18n:I18nService.Instance}}" FontSize="16" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                        <TextBlock Text="{Binding [Str_206], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" Opacity="0.6"/>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" Margin="0,0,20,0">
+                                        <TextBlock Text="{Binding [Str_205], Source={x:Static i18n:I18nService.Instance}}" Classes="SettingName"/>
+                                        <TextBlock Text="{Binding [Str_206], Source={x:Static i18n:I18nService.Instance}}" Classes="Description"/>
                                     </StackPanel>
-                                    <CheckBox Grid.Column="1" IsChecked="{Binding AutoTranslateDescriptions}" VerticalAlignment="Center"/>
+                                    <CheckBox Grid.Column="1" Classes="Switch" AutomationProperties.Name="{Binding [Str_205], Source={x:Static i18n:I18nService.Instance}}" IsChecked="{Binding AutoTranslateDescriptions}" VerticalAlignment="Center"/>
                                 </Grid>
 
-                                <Border Height="1" Background="{DynamicResource ThemeTextSubBrush}" Opacity="0.08"/>
+                                <Border Height="1" Background="{DynamicResource ShellOutlineBrush}" Opacity="0.75"/>
 
                                 <!-- 下载不兼容 Mod 免提示 -->
                                 <Grid ColumnDefinitions="*, Auto">
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,20,0">
-                                        <TextBlock Text="{Binding [Str_207], Source={x:Static i18n:I18nService.Instance}}" FontSize="16" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                        <TextBlock Text="{Binding [Str_208], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" Opacity="0.6"/>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" Margin="0,0,20,0">
+                                        <TextBlock Text="{Binding [Str_207], Source={x:Static i18n:I18nService.Instance}}" Classes="SettingName"/>
+                                        <TextBlock Text="{Binding [Str_208], Source={x:Static i18n:I18nService.Instance}}" Classes="Description"/>
                                     </StackPanel>
-                                    <CheckBox Grid.Column="1" IsChecked="{Binding SuppressIncompatibleModWarning}" VerticalAlignment="Center"/>
+                                    <CheckBox Grid.Column="1" Classes="Switch" AutomationProperties.Name="{Binding [Str_207], Source={x:Static i18n:I18nService.Instance}}" IsChecked="{Binding SuppressIncompatibleModWarning}" VerticalAlignment="Center"/>
                                 </Grid>
 
-                                <Border Height="1" Background="{DynamicResource ThemeTextSubBrush}" Opacity="0.08"/>
+                                <Border Height="1" Background="{DynamicResource ShellOutlineBrush}" Opacity="0.75"/>
 
                                 <!-- 删除操作免确认 -->
                                 <Grid ColumnDefinitions="*, Auto">
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,20,0">
-                                        <TextBlock Text="{Binding [Str_209], Source={x:Static i18n:I18nService.Instance}}" FontSize="16" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                        <TextBlock Text="{Binding [Str_210], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" Opacity="0.6"/>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" Margin="0,0,20,0">
+                                        <TextBlock Text="{Binding [Str_209], Source={x:Static i18n:I18nService.Instance}}" Classes="SettingName"/>
+                                        <TextBlock Text="{Binding [Str_210], Source={x:Static i18n:I18nService.Instance}}" Classes="Description"/>
                                     </StackPanel>
-                                    <CheckBox Grid.Column="1" IsChecked="{Binding SuppressDeleteConfirmation}" VerticalAlignment="Center"/>
+                                    <CheckBox Grid.Column="1" Classes="Switch" AutomationProperties.Name="{Binding [Str_209], Source={x:Static i18n:I18nService.Instance}}" IsChecked="{Binding SuppressDeleteConfirmation}" VerticalAlignment="Center"/>
                                 </Grid>
 
-                                <Border Height="1" Background="{DynamicResource ThemeTextSubBrush}" Opacity="0.08"/>
+                                <Border Height="1" Background="{DynamicResource ShellOutlineBrush}" Opacity="0.75"/>
 
                                 <!-- 启用下载单谱查重提示 -->
                                 <Grid ColumnDefinitions="*, Auto">
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,20,0">
-                                        <TextBlock Text="{Binding [Str_434], Source={x:Static i18n:I18nService.Instance}}" FontSize="16" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                        <TextBlock Text="{Binding [Str_434_Desc], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" Opacity="0.6"/>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" Margin="0,0,20,0">
+                                        <TextBlock Text="{Binding [Str_434], Source={x:Static i18n:I18nService.Instance}}" Classes="SettingName"/>
+                                        <TextBlock Text="{Binding [Str_434_Desc], Source={x:Static i18n:I18nService.Instance}}" Classes="Description"/>
                                     </StackPanel>
-                                    <CheckBox Grid.Column="1" IsChecked="{Binding EnableDownloadDuplicateCheck}" VerticalAlignment="Center"/>
+                                    <CheckBox Grid.Column="1" Classes="Switch" AutomationProperties.Name="{Binding [Str_434], Source={x:Static i18n:I18nService.Instance}}" IsChecked="{Binding EnableDownloadDuplicateCheck}" VerticalAlignment="Center"/>
                                 </Grid>
 
-                                <Border Height="1" Background="{DynamicResource ThemeTextSubBrush}" Opacity="0.08"/>
+                                <Border Height="1" Background="{DynamicResource ShellOutlineBrush}" Opacity="0.75"/>
 
                                 <!-- 启用批量下载查重提示 -->
                                 <Grid ColumnDefinitions="*, Auto">
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,20,0">
-                                        <TextBlock Text="{Binding [Str_435], Source={x:Static i18n:I18nService.Instance}}" FontSize="16" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                        <TextBlock Text="{Binding [Str_435_Desc], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" Opacity="0.6"/>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" Margin="0,0,20,0">
+                                        <TextBlock Text="{Binding [Str_435], Source={x:Static i18n:I18nService.Instance}}" Classes="SettingName"/>
+                                        <TextBlock Text="{Binding [Str_435_Desc], Source={x:Static i18n:I18nService.Instance}}" Classes="Description"/>
                                     </StackPanel>
-                                    <CheckBox Grid.Column="1" IsChecked="{Binding EnableBatchDownloadDuplicateCheck}" VerticalAlignment="Center"/>
+                                    <CheckBox Grid.Column="1" Classes="Switch" AutomationProperties.Name="{Binding [Str_435], Source={x:Static i18n:I18nService.Instance}}" IsChecked="{Binding EnableBatchDownloadDuplicateCheck}" VerticalAlignment="Center"/>
                                 </Grid>
                             </StackPanel>
                         </Border>
@@ -287,14 +364,17 @@
 
                     <!-- 多媒体与个性化设置 -->
                     <StackPanel Spacing="8">
-                        <TextBlock Text="{Binding [Str_211], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextSubBrush}" Opacity="0.8" Margin="4,0,0,0"/>
-                        <Border Background="{DynamicResource CardBgBrush}" CornerRadius="10" Padding="20,16">
-                            <StackPanel Spacing="16">
+                        <StackPanel Orientation="Horizontal" Spacing="9" Margin="2,0,0,2">
+                            <PathIcon Data="M2 6H5V3H7V6H22V8H7V11H5V8H2ZM2 16H15V13H17V16H22V18H17V21H15V18H2Z" Width="16" Height="16" Foreground="{DynamicResource ThemeAccentBrush}"/>
+                            <TextBlock Text="{Binding [Str_211], Source={x:Static i18n:I18nService.Instance}}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                        </StackPanel>
+                        <Border Classes="SettingGroup">
+                            <StackPanel Spacing="13">
                                 <!-- 谱面试听音量 -->
                                 <Grid ColumnDefinitions="*, Auto">
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,20,0">
-                                        <TextBlock Text="{Binding [Str_212], Source={x:Static i18n:I18nService.Instance}}" FontSize="16" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                        <TextBlock Text="{Binding [Str_213], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" Opacity="0.6"/>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" Margin="0,0,20,0">
+                                        <TextBlock Text="{Binding [Str_212], Source={x:Static i18n:I18nService.Instance}}" Classes="SettingName"/>
+                                        <TextBlock Text="{Binding [Str_213], Source={x:Static i18n:I18nService.Instance}}" Classes="Description"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                                         <Slider Width="130" Minimum="0" Maximum="1"
@@ -306,44 +386,44 @@
                                     </StackPanel>
                                 </Grid>
 
-                                <Border Height="1" Background="{DynamicResource ThemeTextSubBrush}" Opacity="0.08"/>
+                                <Border Height="1" Background="{DynamicResource ShellOutlineBrush}" Opacity="0.75"/>
 
                                 <!-- 谱面名称跑马灯 -->
                                 <Grid ColumnDefinitions="*, Auto">
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,20,0">
-                                        <TextBlock Text="{Binding [Str_214], Source={x:Static i18n:I18nService.Instance}}" FontSize="16" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                        <TextBlock Text="{Binding [Str_215], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" Opacity="0.6"/>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" Margin="0,0,20,0">
+                                        <TextBlock Text="{Binding [Str_214], Source={x:Static i18n:I18nService.Instance}}" Classes="SettingName"/>
+                                        <TextBlock Text="{Binding [Str_215], Source={x:Static i18n:I18nService.Instance}}" Classes="Description"/>
                                     </StackPanel>
-                                    <CheckBox Grid.Column="1" IsChecked="{Binding EnableChartNameMarquee}" VerticalAlignment="Center"/>
+                                    <CheckBox Grid.Column="1" Classes="Switch" AutomationProperties.Name="{Binding [Str_214], Source={x:Static i18n:I18nService.Instance}}" IsChecked="{Binding EnableChartNameMarquee}" VerticalAlignment="Center"/>
                                 </Grid>
 
-                                <Border Height="1" Background="{DynamicResource ThemeTextSubBrush}" Opacity="0.08"/>
+                                <Border Height="1" Background="{DynamicResource ShellOutlineBrush}" Opacity="0.75"/>
 
                                 <!-- 调整界面样式 -->
                                 <Button Command="{Binding OpenColorPanelCommand}"
                                         HorizontalAlignment="Stretch"
                                         Theme="{StaticResource RobustPlainIconBtn}">
                                     <Grid ColumnDefinitions="*, Auto" Background="Transparent">
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" HorizontalAlignment="Left">
-                                            <TextBlock Text="{Binding [Str_216], Source={x:Static i18n:I18nService.Instance}}" FontSize="16" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                            <TextBlock Text="{Binding [Str_217], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" Opacity="0.6"/>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" HorizontalAlignment="Left">
+                                            <TextBlock Text="{Binding [Str_216], Source={x:Static i18n:I18nService.Instance}}" Classes="SettingName"/>
+                                            <TextBlock Text="{Binding [Str_217], Source={x:Static i18n:I18nService.Instance}}" Classes="Description"/>
                                         </StackPanel>
-                                        <PathIcon Grid.Column="1" Data="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" Foreground="{DynamicResource ThemeTextSubBrush}" Width="16" Height="16" VerticalAlignment="Center" Opacity="0.6"/>
+                                        <PathIcon Grid.Column="1" Data="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" Foreground="{DynamicResource ThemeTextSubBrush}" Width="14" Height="14" VerticalAlignment="Center"/>
                                     </Grid>
                                 </Button>
 
-                                <Border Height="1" Background="{DynamicResource ThemeTextSubBrush}" Opacity="0.08"/>
+                                <Border Height="1" Background="{DynamicResource ShellOutlineBrush}" Opacity="0.75"/>
 
                                 <!-- 高级设置 -->
                                 <Button Command="{Binding OpenAdvancedPanelCommand}"
                                         HorizontalAlignment="Stretch"
                                         Theme="{StaticResource RobustPlainIconBtn}">
                                     <Grid ColumnDefinitions="*, Auto" Background="Transparent">
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" HorizontalAlignment="Left">
-                                            <TextBlock Text="{Binding [Str_218], Source={x:Static i18n:I18nService.Instance}}" FontSize="16" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                            <TextBlock Text="{Binding [Str_219], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" Opacity="0.6"/>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" HorizontalAlignment="Left">
+                                            <TextBlock Text="{Binding [Str_218], Source={x:Static i18n:I18nService.Instance}}" Classes="SettingName"/>
+                                            <TextBlock Text="{Binding [Str_219], Source={x:Static i18n:I18nService.Instance}}" Classes="Description"/>
                                         </StackPanel>
-                                        <PathIcon Grid.Column="1" Data="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" Foreground="{DynamicResource ThemeTextSubBrush}" Width="16" Height="16" VerticalAlignment="Center" Opacity="0.6"/>
+                                        <PathIcon Grid.Column="1" Data="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" Foreground="{DynamicResource ThemeTextSubBrush}" Width="14" Height="14" VerticalAlignment="Center"/>
                                     </Grid>
                                 </Button>
                             </StackPanel>
@@ -352,12 +432,15 @@
 
                     <!-- 语言设置 / Language -->
                     <StackPanel Spacing="8">
-                        <TextBlock Text="{Binding [Str_356], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextSubBrush}" Opacity="0.8" Margin="4,0,0,0"/>
-                        <Border Background="{DynamicResource CardBgBrush}" CornerRadius="10" Padding="20,16">
+                        <StackPanel Orientation="Horizontal" Spacing="9" Margin="2,0,0,2">
+                            <PathIcon Data="M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2ZM4.1 11A8 8 0 0 1 9 4.6Q7.5 7 7.4 11ZM4.1 13H7.4Q7.5 17 9 19.4A8 8 0 0 1 4.1 13ZM9.4 11Q9.6 6.5 12 4Q14.4 6.5 14.6 11ZM9.4 13H14.6Q14.4 17.5 12 20Q9.6 17.5 9.4 13ZM16.6 11Q16.5 7 15 4.6A8 8 0 0 1 19.9 11ZM16.6 13H19.9A8 8 0 0 1 15 19.4Q16.5 17 16.6 13Z" Width="16" Height="16" Foreground="{DynamicResource ThemeAccentBrush}"/>
+                            <TextBlock Text="{Binding [Str_356], Source={x:Static i18n:I18nService.Instance}}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                        </StackPanel>
+                        <Border Classes="SettingGroup">
                             <Grid ColumnDefinitions="*, Auto">
-                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,20,0">
-                                    <TextBlock Text="{Binding [Str_357], Source={x:Static i18n:I18nService.Instance}}" FontSize="16" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                    <TextBlock Text="{Binding [Str_358], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" Opacity="0.6"/>
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" Margin="0,0,20,0">
+                                    <TextBlock Text="{Binding [Str_357], Source={x:Static i18n:I18nService.Instance}}" Classes="SettingName"/>
+                                    <TextBlock Text="{Binding [Str_358], Source={x:Static i18n:I18nService.Instance}}" Classes="Description"/>
                                 </StackPanel>
                                 <ComboBox Grid.Column="1" ItemsSource="{Binding Languages}"
                                           SelectedItem="{Binding SelectedLanguage}"
@@ -382,8 +465,8 @@
              ══════════════════════════════════════════════════════ -->
         <!-- Added ScrollViewer inside the Color Panel -->
         <Grid IsVisible="{Binding IsColorPanelVisible}">
-            <ScrollViewer VerticalScrollBarVisibility="Hidden">
-                <StackPanel Spacing="22" Margin="20">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="16" Margin="0,0,12,16">
 
                 <!-- 顶部栏：返回按钮 + 标题 + 右侧操作按钮组 -->
                 <Grid ColumnDefinitions="Auto,*,Auto">
@@ -396,11 +479,12 @@
                         <StackPanel Orientation="Horizontal" Spacing="4">
                             <!-- New SVG back arrow icon -->
                             <Path Data="M732.794579 1020.867765a58.608941 58.608941 0 0 1-41.803294-17.558589L247.478814 553.984a60.446118 60.446118 0 0 1 0-84.720941L690.991285 19.847529a58.578824 58.578824 0 0 1 83.606588 0 60.446118 60.446118 0 0 1 0 84.720942L372.979049 511.638588 774.597873 918.588235a60.446118 60.446118 0 0 1 0 84.720941 58.608941 58.608941 0 0 1-41.803294 17.558589z"
-                                  Fill="{DynamicResource SvgIconBrush}" Stretch="Uniform" Width="22" Height="22" VerticalAlignment="Center"/>
+                                  Fill="{DynamicResource SvgIconBrush}" Stretch="Uniform" Width="17" Height="17" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
 
-                    <!-- (Removed Title TextBlock) -->
+                        <TextBlock Grid.Column="1" Margin="12,0" FontSize="24" VerticalAlignment="Center" FontWeight="Bold"
+                                   Foreground="{DynamicResource PageTitleGradientBrush}" Text="{Binding [Str_216], Source={x:Static i18n:I18nService.Instance}}"/>
                     <!-- 右上角：主题切换 + 导入图片 -->
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8"
                                 VerticalAlignment="Center">
@@ -426,7 +510,7 @@
                 </Grid>
 
                 <!-- ─── 分组：透明窗口效果 ─── -->
-                <Border Background="{DynamicResource CardBgBrush}" CornerRadius="10" Padding="16,12">
+                <Border Classes="SettingGroup">
                     <StackPanel Spacing="12">
                         <TextBlock Text="{Binding [Str_224], Source={x:Static i18n:I18nService.Instance}}"
                                    FontSize="16" FontWeight="SemiBold"
@@ -456,7 +540,7 @@
                                     CommandParameter="Mica"
                                     Theme="{StaticResource TranspOptionBtn}"
                                     ToolTip.Tip="{Binding [Str_227], Source={x:Static i18n:I18nService.Instance}}">
-                                <TextBlock Text="🪨 Mica"
+                                <TextBlock Text="Mica"
                                            Foreground="{DynamicResource ThemeTextMainBrush}"/>
                             </Button>
 
@@ -465,21 +549,21 @@
                                     CommandParameter="AcrylicBlur"
                                     Theme="{StaticResource TranspOptionBtn}"
                                     ToolTip.Tip="{Binding [Str_228], Source={x:Static i18n:I18nService.Instance}}">
-                                <TextBlock Text="🫧 Acrylic"
+                                <TextBlock Text="Acrylic"
                                            Foreground="{DynamicResource ThemeTextMainBrush}"/>
                             </Button>
 
                         </StackPanel>
 
                         <!-- 当前选择状态提示 -->
-                        <TextBlock FontSize="12" Opacity="0.6"
+                        <TextBlock FontSize="13"
                                    Foreground="{DynamicResource ThemeTextMainBrush}"
                                    Text="{Binding TransparencyModeDisplayName, StringFormat='当前效果：{0}'}"/>
                     </StackPanel>
                 </Border>
 
                 <!-- ─── 分组：背景亮度 / 左侧按键字体横向间隔 ─── -->
-                <Border Background="{DynamicResource CardBgBrush}" CornerRadius="10" Padding="16,12">
+                <Border Classes="SettingGroup">
                     <Grid ColumnDefinitions="*, 20, *">
                         <!-- 左半边：背景亮度 -->
                         <StackPanel Grid.Column="0" Spacing="10">
@@ -528,7 +612,7 @@
                 </Border>
 
                 <!-- ─── 分组：背景不透明度 / 背景模糊程度 ─── -->
-                <Border Background="{DynamicResource CardBgBrush}" CornerRadius="10" Padding="16,12">
+                <Border Classes="SettingGroup">
                     <Grid ColumnDefinitions="*, 20, *">
                         <!-- 左半边：背景透明度 (原窗口透明度) -->
                         <StackPanel Grid.Column="0" Spacing="10">
@@ -578,7 +662,7 @@
                 </Border>
 
                 <!-- ─── 分组：字体选择 ─── -->
-                <Border Background="{DynamicResource CardBgBrush}" CornerRadius="10" Padding="16,12">
+                <Border Classes="SettingGroup">
                     <Grid ColumnDefinitions="*, 20, *">
                         <!-- 左半边：字体选择与预览 -->
                         <StackPanel Grid.Column="0" Spacing="10" VerticalAlignment="Center">
@@ -645,7 +729,7 @@
                 </Border>
 
                 <!-- ─── 分组：文本颜色 ─── -->
-                <Border Background="{DynamicResource CardBgBrush}" CornerRadius="8" Padding="15" Margin="0,0,0,10">
+                <Border Classes="SettingGroup">
                     <StackPanel Orientation="Vertical" Spacing="10">
                         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                             <TextBlock Text="{Binding [Str_237], Source={x:Static i18n:I18nService.Instance}}"
@@ -661,7 +745,7 @@
                                     </Style>
                                 </Button.Styles>
                                 <TextBlock Text="{Binding [Str_238], Source={x:Static i18n:I18nService.Instance}}" 
-                                           FontSize="11" Opacity="0.6"
+                                           FontSize="12"
                                            TextDecorations="Underline"
                                            Foreground="{DynamicResource ThemeTextMainBrush}"/>
                             </Button>
@@ -752,8 +836,8 @@
              高级设置面板 (IsAdvancedPanelVisible = true 时显示)
              ══════════════════════════════════════════════════════ -->
         <Grid IsVisible="{Binding IsAdvancedPanelVisible}">
-            <ScrollViewer VerticalScrollBarVisibility="Hidden">
-                <StackPanel Spacing="22" Margin="20">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="16" Margin="0,0,12,16">
                     
                     <!-- 顶部栏：返回按钮 + 标题 -->
                     <Grid ColumnDefinitions="Auto, 10, *">
@@ -764,22 +848,15 @@
                                 ToolTip.Tip="{Binding [Str_220], Source={x:Static i18n:I18nService.Instance}}">
                             <StackPanel Orientation="Horizontal" Spacing="4">
                                 <Path Data="M732.794579 1020.867765a58.608941 58.608941 0 0 1-41.803294-17.558589L247.478814 553.984a60.446118 60.446118 0 0 1 0-84.720941L690.991285 19.847529a58.578824 58.578824 0 0 1 83.606588 0 60.446118 60.446118 0 0 1 0 84.720942L372.979049 511.638588 774.597873 918.588235a60.446118 60.446118 0 0 1 0 84.720941 58.608941 58.608941 0 0 1-41.803294 17.558589z"
-                                      Fill="{DynamicResource SvgIconBrush}" Stretch="Uniform" Width="22" Height="22" VerticalAlignment="Center"/>
+                                      Fill="{DynamicResource SvgIconBrush}" Stretch="Uniform" Width="17" Height="17" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
 
-                        <TextBlock Grid.Column="2" Text="{Binding [Str_218], Source={x:Static i18n:I18nService.Instance}}" FontSize="28" FontWeight="Bold" VerticalAlignment="Center">
-                            <TextBlock.Foreground>
-                                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
-                                    <GradientStop Color="#d4237a" Offset="0"/>
-                                    <GradientStop Color="#FF69B4" Offset="1"/>
-                                </LinearGradientBrush>
-                            </TextBlock.Foreground>
-                        </TextBlock>
+                        <TextBlock Grid.Column="2" Text="{Binding [Str_218], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource PageTitleGradientBrush}"/>
                     </Grid>
                     
                     <!-- ─── 分组：自定义 IP 设置 ─── -->
-                    <Border Background="{DynamicResource CardBgBrush}" CornerRadius="10" Padding="16,12">
+                    <Border Classes="SettingGroup">
                         <StackPanel Spacing="15">
                             <Grid ColumnDefinitions="*, Auto">
                                 <StackPanel Grid.Column="0" Spacing="4">
@@ -794,7 +871,7 @@
                                                    IsVisible="{Binding UseOptimizedIps}"/>
                                     </StackPanel>
                                     <TextBlock Text="{Binding [Str_245], Source={x:Static i18n:I18nService.Instance}}"
-                                               FontSize="12" Opacity="0.6"
+                                               FontSize="13"
                                                Foreground="{DynamicResource ThemeTextMainBrush}"/>
                                 </StackPanel>
                                 <CheckBox Grid.Column="1" 
@@ -836,7 +913,7 @@
                     
                     <!-- 以后在这里填充更多高级设置内容 -->
                     <TextBlock Text="{Binding [Str_248], Source={x:Static i18n:I18nService.Instance}}" 
-                               FontSize="14" Opacity="0.4"
+                               FontSize="13" Opacity="0.85"
                                Foreground="{DynamicResource ThemeTextMainBrush}"
                                Margin="0,10,0,0"
                                HorizontalAlignment="Center"/>
@@ -846,8 +923,8 @@
 
         <!-- MelonLoader 管理面板 -->
         <Grid IsVisible="{Binding IsMelonLoaderPanelVisible}">
-            <ScrollViewer VerticalScrollBarVisibility="Hidden">
-                <StackPanel Spacing="22" Margin="20">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="16" Margin="0,0,12,16">
                     
                     <!-- 顶部栏 -->
                     <Grid ColumnDefinitions="Auto, 10, *">
@@ -858,19 +935,12 @@
                                 ToolTip.Tip="{Binding [Str_220], Source={x:Static i18n:I18nService.Instance}}">
                             <StackPanel Orientation="Horizontal" Spacing="4">
                                 <Path Data="M732.794579 1020.867765a58.608941 58.608941 0 0 1-41.803294-17.558589L247.478814 553.984a60.446118 60.446118 0 0 1 0-84.720941L690.991285 19.847529a58.578824 58.578824 0 0 1 83.606588 0 60.446118 60.446118 0 0 1 0 84.720942L372.979049 511.638588 774.597873 918.588235a60.446118 60.446118 0 0 1 0 84.720941 58.608941 58.608941 0 0 1-41.803294 17.558589z"
-                                      Fill="{DynamicResource SvgIconBrush}" Stretch="Uniform" Width="22" Height="22" VerticalAlignment="Center"/>
+                                      Fill="{DynamicResource SvgIconBrush}" Stretch="Uniform" Width="17" Height="17" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
 
                         <!-- 标题 -->
-                        <TextBlock Grid.Column="2" Text="{Binding [Str_249], Source={x:Static i18n:I18nService.Instance}}" FontSize="28" FontWeight="Bold" VerticalAlignment="Center">
-                            <TextBlock.Foreground>
-                                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
-                                    <GradientStop Color="#d4237a" Offset="0"/>
-                                    <GradientStop Color="#FF69B4" Offset="1"/>
-                                </LinearGradientBrush>
-                            </TextBlock.Foreground>
-                        </TextBlock>
+                        <TextBlock Grid.Column="2" Text="{Binding [Str_249], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource PageTitleGradientBrush}"/>
                     </Grid>
                     
                     <!-- MelonLoader 视图 -->

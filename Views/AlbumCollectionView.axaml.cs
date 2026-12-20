@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -12,82 +13,10 @@ public partial class AlbumCollectionView : UserControl
     public AlbumCollectionView()
     {
         InitializeComponent();
-        
-        this.DataContextChanged += (s, e) =>
-        {
-            if (DataContext is AlbumCollectionViewModel vm)
-            {
-                vm.PropertyChanged += (sender, args) =>
-                {
-                    if (args.PropertyName == nameof(AlbumCollectionViewModel.RequestedSearchScrollY) 
-                        && vm.RequestedSearchScrollY.HasValue)
-                    {
-                        var requestedScrollY = vm.RequestedSearchScrollY.Value;
-                        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                        {
-                            var sv = this.FindControl<ScrollViewer>("AlbumScrollViewer");
-                            if (sv != null)
-                            {
-                                sv.Offset = new Avalonia.Vector(sv.Offset.X, requestedScrollY); // 重置滚动位置到最上方
-                            }
-                        }, Avalonia.Threading.DispatcherPriority.Background);
-                        vm.RequestedSearchScrollY = null;
-                    }
 
-                    if (args.PropertyName == nameof(AlbumCollectionViewModel.SearchText))
-                    {
-                        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                        {
-                            var sv = this.FindControl<ScrollViewer>("AlbumScrollViewer");
-                            if (sv != null)
-                            {
-                                sv.Offset = new Avalonia.Vector(sv.Offset.X, 0); // 搜索词变化时重置滚动位置
-                            }
-                        }, Avalonia.Threading.DispatcherPriority.Background);
-                    }
-
-                    if (args.PropertyName == nameof(AlbumCollectionViewModel.CurrentPage))
-                    {
-                        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                        {
-                            var sv = this.FindControl<ScrollViewer>("AlbumScrollViewer");
-                            if (sv != null)
-                            {
-                                sv.Offset = new Avalonia.Vector(sv.Offset.X, 0); // 翻页后重置滚动位置
-                            }
-                        }, Avalonia.Threading.DispatcherPriority.Background);
-                    }
-
-                    if (args.PropertyName == nameof(AlbumCollectionViewModel.IsEditingPageNumber) 
-                        && vm.IsEditingPageNumber)
-                    {
-                        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                        {
-                            var tb = this.FindControl<TextBox>("PageJumpTextBox_Top")
-                                ?? this.FindControl<TextBox>("PageJumpTextBox_Bottom");
-                            if (tb != null)
-                            {
-                                tb.Focus();
-                                tb.SelectAll();
-                            }
-                        }, Avalonia.Threading.DispatcherPriority.Loaded);
-                    }
-
-                    if (args.PropertyName == nameof(AlbumCollectionViewModel.IsListMode)
-                        && !vm.IsListMode)
-                    {
-                        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                        {
-                            var sv = this.FindControl<ScrollViewer>("AlbumScrollViewer");
-                            if (sv != null)
-                            {
-                                _ = LoadVisibleCategoryCoversAsync(sv, vm);
-                            }
-                        }, Avalonia.Threading.DispatcherPriority.Background);
-                    }
-                };
-            }
-        };
+        DataContextChanged += (_, _) => Observe(DataContext as AlbumCollectionViewModel);
+        Loaded += (_, _) => Observe(DataContext as AlbumCollectionViewModel);
+        Unloaded += (_, _) => Observe(null);
 
         var scrollViewer = this.FindControl<ScrollViewer>("AlbumScrollViewer");
         if (scrollViewer != null)
@@ -110,10 +39,10 @@ public partial class AlbumCollectionView : UserControl
             this.Loaded += (s, e) =>
             {
                 _canSave = true;
-                
+
                 // 恢复位置（仅在当前 View 的 Offset 与 VM 中保存的不一致时执行，例如首次创建或被重置时）
-                if (DataContext is AlbumCollectionViewModel vm && 
-                    vm.ScrollOffset > 0 && 
+                if (DataContext is AlbumCollectionViewModel vm &&
+                    vm.ScrollOffset > 0 &&
                     Math.Abs(scrollViewer.Offset.Y - vm.ScrollOffset) > 1)
                 {
                     // 确保在布局完成后设置 Offset
@@ -133,6 +62,88 @@ public partial class AlbumCollectionView : UserControl
             {
                 _canSave = false;
             };
+        }
+    }
+
+    private AlbumCollectionViewModel? _observed;
+
+    private void Observe(AlbumCollectionViewModel? vm)
+    {
+        if (_observed == vm) return;
+        if (_observed != null) _observed.PropertyChanged -= OnAlbumChanged;
+        _observed = vm;
+        if (vm != null) vm.PropertyChanged += OnAlbumChanged;
+    }
+
+    private void OnAlbumChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+    {
+        if (sender is not AlbumCollectionViewModel vm) return;
+        if (args.PropertyName == nameof(AlbumCollectionViewModel.RequestedSearchScrollY)
+            && vm.RequestedSearchScrollY.HasValue)
+        {
+            var requestedScrollY = vm.RequestedSearchScrollY.Value;
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                var sv = this.FindControl<ScrollViewer>("AlbumScrollViewer");
+                if (sv != null)
+                {
+                    sv.Offset = new Avalonia.Vector(sv.Offset.X, requestedScrollY); // 重置滚动位置到最上方
+                }
+            }, Avalonia.Threading.DispatcherPriority.Background);
+            vm.RequestedSearchScrollY = null;
+        }
+
+        if (args.PropertyName is nameof(AlbumCollectionViewModel.SearchText) or nameof(AlbumCollectionViewModel.SelectedSection))
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                var sv = this.FindControl<ScrollViewer>("AlbumScrollViewer");
+                if (sv != null)
+                {
+                    sv.ScrollToHome();
+                    _ = LoadVisibleCategoryCoversAsync(sv, vm);
+                }
+            }, Avalonia.Threading.DispatcherPriority.Background);
+        }
+
+        if (args.PropertyName == nameof(AlbumCollectionViewModel.CurrentPage))
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                var sv = this.FindControl<ScrollViewer>("AlbumScrollViewer");
+                if (sv != null)
+                {
+                    sv.Offset = new Avalonia.Vector(sv.Offset.X, 0); // 翻页后重置滚动位置
+                }
+            }, Avalonia.Threading.DispatcherPriority.Background);
+        }
+
+        if (args.PropertyName == nameof(AlbumCollectionViewModel.IsEditingPageNumber)
+            && vm.IsEditingPageNumber)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                var tb = this.FindControl<TextBox>("PageJumpTextBox_Top")
+                    ?? this.FindControl<TextBox>("PageJumpTextBox_Bottom");
+                if (tb != null)
+                {
+                    tb.Focus();
+                    tb.SelectAll();
+                }
+            }, Avalonia.Threading.DispatcherPriority.Loaded);
+        }
+
+        if (args.PropertyName == nameof(AlbumCollectionViewModel.IsListMode)
+            && !vm.IsListMode)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                var sv = this.FindControl<ScrollViewer>("AlbumScrollViewer");
+                if (sv != null)
+                {
+                    _ = LoadVisibleCategoryCoversAsync(sv, vm);
+                }
+            }, Avalonia.Threading.DispatcherPriority.Background);
         }
     }
 
@@ -200,35 +211,6 @@ public partial class AlbumCollectionView : UserControl
         }
     }
 
-    private void OnJumpToCategoryClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        var targetKey = (sender as Control)?.Tag as string;
-        if (string.IsNullOrWhiteSpace(targetKey))
-            return;
-
-        var scrollViewer = this.FindControl<ScrollViewer>("AlbumScrollViewer");
-        if (scrollViewer == null)
-            return;
-
-        var target = targetKey switch
-        {
-            "pack" => this.FindControl<Control>("PackSectionAnchor"),
-            "personal" => this.FindControl<Control>("PersonalRepositorySectionAnchor"),
-            "community" => this.FindControl<Control>("CommunitySectionAnchor"),
-            _ => null
-        };
-
-        if (target == null)
-            return;
-
-        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-        {
-            scrollViewer.Offset = new Avalonia.Vector(
-                scrollViewer.Offset.X,
-                Math.Max(0, target.Bounds.Y));
-        }, Avalonia.Threading.DispatcherPriority.Loaded);
-    }
-
     private async Task LoadVisibleCategoryCoversAsync(ScrollViewer scrollViewer, AlbumCollectionViewModel vm)
     {
         if (vm.IsListMode)
@@ -239,19 +221,15 @@ public partial class AlbumCollectionView : UserControl
 
         foreach (var visual in this.GetSelfAndVisualDescendants())
         {
-            if (visual is not Control control)
+            if (visual is not Button control || !control.IsEffectivelyVisible)
                 continue;
 
             if (control.DataContext is not (DesignerCategoryItemViewModel or CommunityCategoryItemViewModel))
                 continue;
 
-            var top = control.Bounds.Top;
-            var bottom = control.Bounds.Bottom;
-            var viewportTop = scrollViewer.Offset.Y - 260;
-            var viewportBottom = scrollViewer.Offset.Y + scrollViewer.Viewport.Height + 260;
-            var isVisibleBand = bottom >= viewportTop && top <= viewportBottom;
-
-            if (!isVisibleBand)
+            var position = control.TranslatePoint(default, scrollViewer);
+            if (position == null || position.Value.Y + control.Bounds.Height < -180 ||
+                position.Value.Y > scrollViewer.Viewport.Height + 180)
                 continue;
 
             switch (control.DataContext)

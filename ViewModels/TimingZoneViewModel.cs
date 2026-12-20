@@ -125,7 +125,7 @@ public sealed partial class TimingZoneViewModel(
             Charts = result.charts;
             Message = Charts.Count > 0 ? "" : query.Length > 0
                 ? "没有找到匹配的谱面，请尝试其他关键词"
-                : "暂无 Timing 谱面";
+                : "暂无谱面";
             if (Charts.Count == 0 && query.Length == 0)
                 Hint = UploadEnabled ? "点击右上角上传您的第一张谱面" : "新谱面上架后会显示在这里";
         }

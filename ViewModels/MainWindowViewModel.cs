@@ -32,7 +32,11 @@ public partial class MainWindowViewModel : ObservableObject
     private bool _isHandlingGlobalSearchRequest;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDownloadSection))]
     private object? _currentPage;
+
+    public bool IsDownloadSection => CurrentPage is ChartDownloadViewModel or TimingZoneViewModel
+        or GlobalChartSearchViewModel or DownloadManagerViewModel || IsAlbumCollectionSectionPage(CurrentPage);
 
     private CancellationTokenSource? _currentPageCts;
 
@@ -60,7 +64,7 @@ public partial class MainWindowViewModel : ObservableObject
     private bool _isNormalTheme = true;
 
     [ObservableProperty]
-    private Avalonia.Media.IBrush _sidebarBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#1E1E1E"));
+    private Avalonia.Media.IBrush _sidebarBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#191820"));
 
     [ObservableProperty]
     private Avalonia.Media.IBrush _floatingPanelBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#1A1A1A"));
@@ -76,14 +80,14 @@ public partial class MainWindowViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ChartGridColumns))]
     private bool _isSidebarExpanded = true;
 
-    // 侧栏宽度展开时220折叠时60
-    public Avalonia.Controls.GridLength SidebarWidth => IsSidebarExpanded ? new Avalonia.Controls.GridLength(220) : new Avalonia.Controls.GridLength(60);
+    // 侧栏宽度展开时 224，折叠时 72
+    public Avalonia.Controls.GridLength SidebarWidth => IsSidebarExpanded ? new Avalonia.Controls.GridLength(224) : new Avalonia.Controls.GridLength(72);
 
     [ObservableProperty]
-    private Avalonia.Media.IBrush _contentBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#1E1E1E"));
+    private Avalonia.Media.IBrush _contentBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#131219"));
 
     [ObservableProperty]
-    private Avalonia.Media.IBrush _windowBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#1E1E1E"));
+    private Avalonia.Media.IBrush _windowBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#131219"));
 
 
     [ObservableProperty]
@@ -161,6 +165,8 @@ public partial class MainWindowViewModel : ObservableObject
         _announcementService = announcementService;
         _modUpdateService = modUpdateService;
         _betterMdConflictService = betterMdConflictService;
+
+        UpdateThemeColors();
 
         // 首帧直接提供欢迎页，不能依赖窗口 Opened 后的异步初始化。
         CurrentPage = Ioc.Default.GetRequiredService<WelcomeViewModel>();
@@ -524,9 +530,7 @@ public partial class MainWindowViewModel : ObservableObject
         Avalonia.Media.Color subColor = hasCustomColor ? Avalonia.Media.Color.FromArgb(190, parsedColor.R, parsedColor.G, parsedColor.B) : default;
         Avalonia.Media.SolidColorBrush? customSubBrush = hasCustomColor ? new Avalonia.Media.SolidColorBrush(subColor) : null;
 
-        // --- 处理主题强调色 (固定为默认粉色) ---
-        // 这是为了让 Slider, CheckBox 等原生控件保持粉色基调，不受主题色改变影响
-        var defaultAccentColor = Avalonia.Media.Color.Parse("#d4237a");
+        var defaultAccentColor = Avalonia.Media.Color.Parse(isLightTheme ? "#B82D66" : "#FF76A9");
         var accentBrush = new Avalonia.Media.SolidColorBrush(defaultAccentColor);
         var accentHoverBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(230, defaultAccentColor.R, defaultAccentColor.G, defaultAccentColor.B));
         var accentPressedBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(200, defaultAccentColor.R, defaultAccentColor.G, defaultAccentColor.B));
@@ -555,7 +559,7 @@ public partial class MainWindowViewModel : ObservableObject
         {
             rightMainBrush = new Avalonia.Media.SolidColorBrush(rightParsedColor);
             rightSubBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(190, rightParsedColor.R, rightParsedColor.G, rightParsedColor.B));
-            rightTertiaryBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(120, rightParsedColor.R, rightParsedColor.G, rightParsedColor.B));
+            rightTertiaryBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(175, rightParsedColor.R, rightParsedColor.G, rightParsedColor.B));
         }
 
         if (IsNormalTheme)
@@ -567,19 +571,19 @@ public partial class MainWindowViewModel : ObservableObject
                 ContentBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFFFFF"));
                 ThemeTextMainBrush = rightMainBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#4C1D36"));
                 ThemeTextSubBrush = rightSubBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#8C5874"));
-                ThemeTextTertiaryBrush = rightTertiaryBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#BD91A9"));
+                ThemeTextTertiaryBrush = rightTertiaryBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#91667D"));
                 FloatingPanelBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFFFFF"));
                 FloatingPanelBorder = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFEBF3"));
             }
             else
             {
-                WindowBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#181115"));
-                SidebarBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#20151C"));
-                ContentBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#261A22"));
-                ThemeTextMainBrush = rightMainBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFE6F1"));
-                ThemeTextSubBrush = rightSubBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#CDA0B7"));
-                ThemeTextTertiaryBrush = rightTertiaryBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#8F697C"));
-                FloatingPanelBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#241820"));
+                WindowBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#131219"));
+                SidebarBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#191820"));
+                ContentBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#131219"));
+                ThemeTextMainBrush = rightMainBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#F7F4FA"));
+                ThemeTextSubBrush = rightSubBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#C5BFCE"));
+                ThemeTextTertiaryBrush = rightTertiaryBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#A39BAF"));
+                FloatingPanelBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#211F2A"));
                 FloatingPanelBorder = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#3D2131"));
             }
         }
@@ -593,22 +597,22 @@ public partial class MainWindowViewModel : ObservableObject
             {
                 ThemeTextMainBrush = rightMainBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#4C1D36"));
                 ThemeTextSubBrush = rightSubBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#8C5874"));
-                ThemeTextTertiaryBrush = rightTertiaryBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#BD91A9"));
+                ThemeTextTertiaryBrush = rightTertiaryBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#91667D"));
                 FloatingPanelBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#B3FFFFFF"));
                 FloatingPanelBorder = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFEBF3"));
             }
             else
             {
-                ThemeTextMainBrush = rightMainBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFE6F1"));
-                ThemeTextSubBrush = rightSubBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#CDA0B7"));
-                ThemeTextTertiaryBrush = rightTertiaryBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#8F697C"));
+                ThemeTextMainBrush = rightMainBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#F7F4FA"));
+                ThemeTextSubBrush = rightSubBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#C5BFCE"));
+                ThemeTextTertiaryBrush = rightTertiaryBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#A39BAF"));
                 FloatingPanelBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#99241820"));
                 FloatingPanelBorder = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#3D2131"));
             }
         }
 
-        NavButtonMainBrush = customBrush ?? (isLightTheme && CustomBackgroundBitmap == null ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#4C1D36")) : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFE6F1")));
-        NavButtonSubBrush = customSubBrush ?? (isLightTheme && CustomBackgroundBitmap == null ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#8C5874")) : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#CDA0B7")));
+        NavButtonMainBrush = customBrush ?? (isLightTheme && CustomBackgroundBitmap == null ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#4C1D36")) : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#F7F4FA")));
+        NavButtonSubBrush = customSubBrush ?? (isLightTheme && CustomBackgroundBitmap == null ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#8C5874")) : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#C5BFCE")));
 
         Avalonia.Media.IBrush cardBg, cardHoverBg, modCardBg, controlBg, controlHoverBg, controlPressedBg;
         bool showTransparentCards = CustomBackgroundBitmap != null;
@@ -625,22 +629,12 @@ public partial class MainWindowViewModel : ObservableObject
             }
             else
             {
-                // 卡片无背景图时维持不透明渐变背景
-                cardBg = new Avalonia.Media.LinearGradientBrush
-                {
-                    StartPoint = new Avalonia.RelativePoint(0, 0, Avalonia.RelativeUnit.Relative),
-                    EndPoint = new Avalonia.RelativePoint(1, 1, Avalonia.RelativeUnit.Relative),
-                    GradientStops = new Avalonia.Media.GradientStops
-                    {
-                        new Avalonia.Media.GradientStop(Avalonia.Media.Color.Parse("#2C1E2B"), 0),
-                        new Avalonia.Media.GradientStop(Avalonia.Media.Color.Parse("#191018"), 1)
-                    }
-                };
-                cardHoverBg  = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#382633"));
-                modCardBg    = cardBg; // mod卡片也使用渐变色
-                controlBg    = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#20161D"));
-                controlHoverBg   = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#2C1E28"));
-                controlPressedBg = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#3B2835"));
+                cardBg = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#211F2A"));
+                cardHoverBg  = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#2B2836"));
+                modCardBg    = cardBg;
+                controlBg    = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#1D1B25"));
+                controlHoverBg   = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#2B2836"));
+                controlPressedBg = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#393343"));
             }
         }
         else
@@ -677,12 +671,12 @@ public partial class MainWindowViewModel : ObservableObject
                 Avalonia.Application.Current.Resources.Remove("SettingsCardBgBrush");
                 Avalonia.Application.Current.Resources.Add("SettingsCardBgBrush", 
                     isLightTheme ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFFDFE")) 
-                                 : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#2D232C")));
+                                 : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#211F2A")));
             }
             // 弹窗背景色始终是不透明的实色，不受 IsNormalTheme 透明化影响，保障文字易读性
             Avalonia.Application.Current.Resources["DialogBgBrush"] = isLightTheme 
                 ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFFFFF"))
-                : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#2D1E28"));
+                : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#211F2A"));
 
             Avalonia.Application.Current.Resources["ThemeTextMainBrush"] = ThemeTextMainBrush;
             Avalonia.Application.Current.Resources["ThemeTextSubBrush"]  = ThemeTextSubBrush;
@@ -702,26 +696,33 @@ public partial class MainWindowViewModel : ObservableObject
             Avalonia.Application.Current.Resources["ControlHoverBgBrush"]    = controlHoverBg;
             Avalonia.Application.Current.Resources["ControlPressedBgBrush"] = controlPressedBg;
 
-            // 普通主题下的渐变背景与背景图下的毛玻璃材质
-            if (!showTransparentCards)
+            var colors = Avalonia.Application.Current.Resources;
+            Avalonia.Media.SolidColorBrush Surface(string dark, string light) =>
+                Avalonia.Media.SolidColorBrush.Parse(isLightTheme ? light : dark);
+            Avalonia.Media.SolidColorBrush Tint(byte alpha) => new(Avalonia.Media.Color.FromArgb(
+                alpha, parsedSvgColor.R, parsedSvgColor.G, parsedSvgColor.B));
+            colors["WelcomeStatusBgBrush"] = cardBg;
+            colors["ShellSidebarBrush"] = SidebarBackground;
+            colors["ShellContentBrush"] = ContentBackground;
+            colors["ShellOutlineBrush"] = Surface("#373441", "#E8D5DE");
+            colors["ShellDividerBrush"] = Surface("#302D39", "#E6CFDB");
+            colors["ControlBorderBrush"] = Surface("#45404F", "#DAC0CF");
+            colors["AccentSoftBrush"] = Tint(35);
+            colors["NavHoverBrush"] = Tint(20);
+            colors["NavPressedBrush"] = Tint(42);
+            colors["SoftSuccessBrush"] = Surface("#72DEC0", "#137957");
+            colors["SoftDangerBrush"] = Surface("#FF8B9E", "#B32951");
+            colors["PageTitleGradientBrush"] = isLightTheme ? accentBrush : new Avalonia.Media.LinearGradientBrush
             {
-                var welcomeNormalBg = new Avalonia.Media.LinearGradientBrush
+                StartPoint = new Avalonia.RelativePoint(0, 0, Avalonia.RelativeUnit.Relative),
+                EndPoint = new Avalonia.RelativePoint(1, 0, Avalonia.RelativeUnit.Relative),
+                GradientStops = new Avalonia.Media.GradientStops
                 {
-                    StartPoint = new Avalonia.RelativePoint(0, 0, Avalonia.RelativeUnit.Relative),
-                    EndPoint = new Avalonia.RelativePoint(1, 1, Avalonia.RelativeUnit.Relative),
-                    GradientStops = new Avalonia.Media.GradientStops
-                    {
-                        new Avalonia.Media.GradientStop(Avalonia.Media.Color.Parse("#1A1018"), 0),
-                        new Avalonia.Media.GradientStop(Avalonia.Media.Color.Parse("#20161E"), 1)
-                    }
-                };
-                Avalonia.Application.Current.Resources["WelcomeStatusBgBrush"] = welcomeNormalBg;
-            }
-            else
-            {
-                Avalonia.Application.Current.Resources["WelcomeStatusBgBrush"] = cardBg;
-            }
-            
+                    new Avalonia.Media.GradientStop(Avalonia.Media.Color.Parse("#FFB4D0"), 0),
+                    new Avalonia.Media.GradientStop(defaultAccentColor, 1)
+                }
+            };
+
             // 全局主题高亮色 (供打勾框、滑动条、进度条使用) - 现在固定为粉色
             Avalonia.Application.Current.Resources["ThemeAccentBrush"] = accentBrush;
             Avalonia.Application.Current.Resources["ThemeAccentBrushPointerOver"] = accentHoverBrush;
@@ -735,19 +736,19 @@ public partial class MainWindowViewModel : ObservableObject
             // 根据主题色亮度自动计算对比色（黑或白），用于按钮文字
             var luminance = 0.299 * parsedSvgColor.R + 0.587 * parsedSvgColor.G + 0.114 * parsedSvgColor.B;
             var contrastColor = luminance > 150
-                ? Avalonia.Media.Color.Parse("#000000")
+                ? Avalonia.Media.Color.Parse("#190F18")
                 : Avalonia.Media.Color.Parse("#FFFFFF");
             Avalonia.Application.Current.Resources["SvgIconContrastBrush"] = new Avalonia.Media.SolidColorBrush(contrastColor);
 
             // 让滑动条滑块也跟随主题色
-            Avalonia.Application.Current.Resources["ScrollBarThumbFill"] = svgIconBrush;
+            Avalonia.Application.Current.Resources["ScrollBarThumbFill"] = Tint(145);
             Avalonia.Application.Current.Resources["ScrollBarThumbFillPointerOver"] = svgIconHoverBrush;
             Avalonia.Application.Current.Resources["ScrollBarThumbFillPressed"] = svgIconPressedBrush;
 
             // 让下拉菜单选中/悬停高亮色也跟随主题色
-            Avalonia.Application.Current.Resources["ComboBoxItemBackgroundPointerOver"] = svgIconHoverBrush;
-            Avalonia.Application.Current.Resources["ComboBoxItemBackgroundSelected"] = svgIconBrush;
-            Avalonia.Application.Current.Resources["ComboBoxItemBackgroundSelectedPointerOver"] = svgIconHoverBrush;
+            Avalonia.Application.Current.Resources["ComboBoxItemBackgroundPointerOver"] = Tint(30);
+            Avalonia.Application.Current.Resources["ComboBoxItemBackgroundSelected"] = Tint(48);
+            Avalonia.Application.Current.Resources["ComboBoxItemBackgroundSelectedPointerOver"] = Tint(62);
 
             // 让下拉菜单项的文本颜色跟随“右侧面板文本颜色”
             Avalonia.Application.Current.Resources["ComboBoxItemForeground"] = ThemeTextMainBrush;
@@ -1172,6 +1173,18 @@ public partial class MainWindowViewModel : ObservableObject
         }
         if (CurrentPage is not SponsorViewModel && !IsNavigationBlocked() && NavigateToSponsorCommand.CanExecute(null))
             NavigateToSponsorCommand.Execute(null);
+    }
+
+    [RelayCommand]
+    private async Task NavigateHomeAsync()
+    {
+        if (IsNavigationBlocked()) return;
+        IsChartDownloadMenuExpanded = false;
+        if (CurrentPage is WelcomeViewModel) return;
+        CleanupCurrentPage();
+        var home = Ioc.Default.GetRequiredService<WelcomeViewModel>();
+        CurrentPage = home;
+        await home.InitializeAsync();
     }
 
     [RelayCommand]

@@ -35,7 +35,8 @@ public class MuseDashAccountInfo
 public class PlayerProfileData
 {
     public string? Nickname { get; set; }
-    public decimal RelativeLevel { get; set; }
+    public decimal? RelativeLevel { get; set; }
+    public DateTime? UpdatedAt { get; set; }
     public int RecordsCount { get; set; }
     public int PerfectsCount { get; set; }
     public decimal AverageAccuracy { get; set; }
@@ -86,6 +87,9 @@ internal class MdMoePlayerResponse
 
     [JsonPropertyName("rl")]
     public JsonElement? RelativeLevel { get; set; }
+
+    [JsonPropertyName("lastUpdate")]
+    public JsonElement? LastUpdate { get; set; }
 }
 
 internal class MdMoeUser

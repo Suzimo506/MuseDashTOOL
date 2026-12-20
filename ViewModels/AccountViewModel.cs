@@ -4,7 +4,6 @@ using MdModManager.Services;
 using MdModManager.Models;
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -13,24 +12,39 @@ namespace MdModManager.ViewModels;
 public partial class AccountViewModel : ObservableObject
 {
     [ObservableProperty]
-    private string _nickname = MdModManager.Services.I18nService.Instance.CurrentLanguage == "en-US" ? "Not Logged In" : "未登录";
+    private string _nickname = IsEn ? "Not Logged In" : "未登录";
 
     [ObservableProperty]
     private string _uid = "-";
 
-    [ObservableProperty]
-    private string _relativeLevel = "『0.000』";
+    private static bool IsEn => I18nService.Instance.CurrentLanguage == "en-US";
+
+    public string WebCaption => IsEn ? "musedash.moe · RL" : "musedash.moe · 定级";
+    public string GameCaption => IsEn ? "In-game B50" : "游戏内 B50";
+    public string WebHint => IsEn
+        ? "Relative Level from musedash.moe, based on ranked scores."
+        : "musedash.moe 根据上榜成绩计算的相对定级（RL）。";
+    public string GameHint => IsEn
+        ? "BetterMD’s last recorded B50 for this UID. It uses local bests, chart constants and your exclusions."
+        : "BetterMD 按游戏内最高成绩、谱面定数和排除项计算。仅显示此 UID 最近记录的总分，未记录单曲明细。";
+    public string RecordsTitle => IsEn ? "Ranked plays" : "上榜记录";
+    public string NoScores => IsEn ? "No ranked plays on musedash.moe yet" : "musedash.moe 暂无上榜记录";
+    public string DifficultyLabel => IsEn ? "Difficulty" : "难度";
+    public string RankLabel => IsEn ? "Rank" : "排名";
+    public string ScoreLabel => IsEn ? "Score" : "分数";
+    public string AccuracyLabel => IsEn ? "Accuracy" : "准确率";
+    public string SongLabel => IsEn ? "Song" : "曲目";
+
+    [ObservableProperty] private string _relativeLevel = "—";
+    [ObservableProperty] private string _gameB50 = "—";
+    [ObservableProperty] private string _webDetail = "Relative Level";
+    [ObservableProperty] private string _gameDetail = "BetterMD";
+    [ObservableProperty] private string _recordsCount = "—";
+    [ObservableProperty] private string _perfectsCount = "—";
+    [ObservableProperty] private string _averageAccuracy = "—";
 
     [ObservableProperty]
-    private int _recordsCount = 0;
-
-    [ObservableProperty]
-    private int _perfectsCount = 0;
-
-    [ObservableProperty]
-    private string _averageAccuracy = "0.00 %";
-
-    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRecords))]
     private bool _isLoggedIn = false;
 
     [ObservableProperty]
@@ -39,7 +53,7 @@ public partial class AccountViewModel : ObservableObject
     private bool _isLoading = true;
 
     [ObservableProperty]
-    private string _statusMessage = MdModManager.Services.I18nService.Instance.CurrentLanguage == "en-US" ? "Reading Account Info..." : "正在读取账号信息...";
+    private string _statusMessage = IsEn ? "Reading Account Info..." : "正在读取账号信息...";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSaveManualUid))]
@@ -59,7 +73,7 @@ public partial class AccountViewModel : ObservableObject
     private int _sortMode = 0;
 
     [ObservableProperty]
-    private string _sortLabel = MdModManager.Services.I18nService.Instance.CurrentLanguage == "en-US" ? "Default Sort" : "默认排序";
+    private string _sortLabel = IsEn ? "Default Sort" : "默认排序";
 
     // 搜索相关
     [ObservableProperty]
@@ -72,7 +86,7 @@ public partial class AccountViewModel : ObservableObject
     private bool _hasSearchResults = false;
 
     // 搜索结果匹配索引列表
-    private List<int> _searchMatchIndices = new();
+    private readonly List<int> _searchMatchIndices = new();
     private int _currentSearchIndex = -1;
 
     // 当搜索有结果时，触发滚动到指定项的事件
@@ -80,56 +94,23 @@ public partial class AccountViewModel : ObservableObject
 
     partial void OnSearchTextChanged(string value)
     {
-        // 内容为空时自动取消搜索模式并清除粉色标粉
+        // 输入清空时移除搜索高亮。
         if (string.IsNullOrWhiteSpace(value))
         {
             ClearSearchState();
         }
     }
 
-    partial void OnIsLoadingChanged(bool value)
-    {
-        SaveManualUidCommand.NotifyCanExecuteChanged();
-    }
-
-    // 存储全部数据，用于分批加载，避免一次性创建过多 UI 元素
     private readonly List<PlayerSongRecord> _allRecentPlays = new();
 
-    // 排序后的视图，当前展示的数据源
-    private List<PlayerSongRecord> _sortedPlays = new();
+    // ListBox 只创建可见行，搜索和排序始终针对完整列表。
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRecords))]
+    private List<PlayerSongRecord> _recentPlays = new();
 
-    public ObservableCollection<PlayerSongRecord> RecentPlays { get; } = new();
+    public bool HasRecords => IsLoggedIn && RecentPlays.Count > 0;
 
-    public void LoadMore()
-    {
-        int currentCount = RecentPlays.Count;
-        int maxCount = _sortedPlays.Count;
-        if (currentCount >= maxCount) return;
-
-        int nextCount = Math.Min(currentCount + 15, maxCount);
-        for (int i = currentCount; i < nextCount; i++)
-        {
-            RecentPlays.Add(_sortedPlays[i]);
-        }
-    }
-
-    // 确保所有数据都已加载到 UI 集合中
-    private void EnsureAllLoaded()
-    {
-        while (RecentPlays.Count < _sortedPlays.Count)
-        {
-            RecentPlays.Add(_sortedPlays[RecentPlays.Count]);
-        }
-    }
-
-    public void Cleanup()
-    {
-        // 离开界面时释放前 15 条之后的记录
-        while (RecentPlays.Count > 15)
-        {
-            RecentPlays.RemoveAt(RecentPlays.Count - 1);
-        }
-    }
+    public void Cleanup() => ClearSearchState();
 
     [RelayCommand]
     private void CycleSortMode()
@@ -141,35 +122,26 @@ public partial class AccountViewModel : ObservableObject
     // 应用排序并刷新列表
     private void ApplySortAndReload()
     {
-        switch (SortMode)
-        {
-            case 1:
-                SortLabel = MdModManager.Services.I18nService.Instance.CurrentLanguage == "en-US" ? "Rank Sort" : "排名排序";
-                _sortedPlays = _allRecentPlays.OrderBy(r => r.RawRank).ToList();
-                break;
-            case 2:
-                SortLabel = MdModManager.Services.I18nService.Instance.CurrentLanguage == "en-US" ? "Accuracy Sort" : "准确率排序";
-                _sortedPlays = _allRecentPlays.OrderByDescending(r => r.RawAccuracy).ToList();
-                break;
-            case 3:
-                SortLabel = MdModManager.Services.I18nService.Instance.CurrentLanguage == "en-US" ? "Difficulty Sort" : "难度排序";
-                _sortedPlays = _allRecentPlays.OrderByDescending(r => r.RawDifficulty).ToList();
-                break;
-            default:
-                SortLabel = MdModManager.Services.I18nService.Instance.CurrentLanguage == "en-US" ? "Default Sort" : "默认排序";
-                _sortedPlays = _allRecentPlays.ToList();
-                break;
-        }
-
-        // 重新编号
-        for (int i = 0; i < _sortedPlays.Count; i++)
-            _sortedPlays[i].DisplayIndex = i + 1;
-
-        RecentPlays.Clear();
-        LoadMore();
-
-        // 排序后清除搜索状态
         ClearSearchState();
+        SortLabel = SortMode switch
+        {
+            1 => IsEn ? "Rank" : "排名排序",
+            2 => IsEn ? "Accuracy" : "准确率排序",
+            3 => IsEn ? "Difficulty" : "难度排序",
+            _ => IsEn ? "Default sort" : "默认排序"
+        };
+        var sorted = SortMode switch
+        {
+            1 => _allRecentPlays.OrderBy(r => r.RawRank).ToList(),
+            2 => _allRecentPlays.OrderByDescending(r => r.RawAccuracy).ToList(),
+            3 => _allRecentPlays.OrderByDescending(r => r.RawDifficulty).ToList(),
+            _ => _allRecentPlays.ToList()
+        };
+        for (var i = 0; i < sorted.Count; i++)
+            sorted[i].DisplayIndex = i + 1;
+        RecentPlays = sorted;
+        if (SearchText.Trim().Length > 0) SearchConfirm();
+        else if (RecentPlays.Count > 0) ScrollToItemRequested?.Invoke(0);
     }
 
     [RelayCommand]
@@ -181,19 +153,13 @@ public partial class AccountViewModel : ObservableObject
             return;
         }
 
-        // 确保全部数据已加载到 UI，方便跳转
-        EnsureAllLoaded();
-
         var keyword = SearchText.Trim();
 
-        // 先清除上次高亮
-        foreach (var idx in _searchMatchIndices)
-            if (idx < _sortedPlays.Count) _sortedPlays[idx].IsSearchMatch = false;
-        _searchMatchIndices.Clear();
+        ClearSearchState();
 
-        for (int i = 0; i < _sortedPlays.Count; i++)
+        for (int i = 0; i < RecentPlays.Count; i++)
         {
-            var r = _sortedPlays[i];
+            var r = RecentPlays[i];
             if (r.Title.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
                 r.Author.Contains(keyword, StringComparison.OrdinalIgnoreCase))
             {
@@ -204,7 +170,7 @@ public partial class AccountViewModel : ObservableObject
 
         if (_searchMatchIndices.Count == 0)
         {
-            SearchStatus = MdModManager.Services.I18nService.Instance.CurrentLanguage == "en-US" ? "No Results" : "无结果";
+            SearchStatus = IsEn ? "No Results" : "无结果";
             HasSearchResults = false;
             _currentSearchIndex = -1;
             return;
@@ -246,195 +212,110 @@ public partial class AccountViewModel : ObservableObject
     {
         // 清除所有高亮标记
         foreach (var idx in _searchMatchIndices)
-            if (idx < _sortedPlays.Count) _sortedPlays[idx].IsSearchMatch = false;
+            if (idx < RecentPlays.Count) RecentPlays[idx].IsSearchMatch = false;
         _searchMatchIndices.Clear();
         _currentSearchIndex = -1;
         SearchStatus = "";
         HasSearchResults = false;
     }
 
+    private static string ShortDate(DateTime date) =>
+        date.ToString(date.Year == DateTime.Now.Year ? "MM-dd HH:mm" : "yyyy-MM-dd");
+
     public async Task InitializeAsync()
     {
-        RecentPlays.Clear();
-
-        // ── Fast path: prefetch already finished ─────────────────────────────
-        if (MuseDashAccountService.CachedProfile != null &&
-            MuseDashAccountService.CachedAccountInfo != null)
-        {
-            IsLoading = false;
-            ApplyProfile(MuseDashAccountService.CachedAccountInfo,
-                         MuseDashAccountService.CachedProfile);
-            return;
-        }
-
-        bool isEn = MdModManager.Services.I18nService.Instance.CurrentLanguage == "en-US";
-
-        // ── Prefetch in progress: show subtle spinner, await completion ───────
         IsLoading = true;
-        StatusMessage = isEn ? "Syncing data..." : "正在同步数据...";
-
-        await Task.Yield();
-
-        // Wait for the background prefetch (nearly done by the time user clicks)
-        await MuseDashAccountService.WaitForPrefetchAsync();
-
-        if (MuseDashAccountService.CachedProfile != null &&
-            MuseDashAccountService.CachedAccountInfo != null)
-        {
-            IsLoading = false;
-            ApplyProfile(MuseDashAccountService.CachedAccountInfo,
-                         MuseDashAccountService.CachedProfile);
-            return;
-        }
-
-        // ── Fallback: prefetch failed entirely, try a fresh fetch ─────────────
-        StatusMessage = isEn ? "Fetching data from musedash.moe..." : "正在从 musedash.moe 获取数据...";
-
-        var info = await Task.Run(() => MuseDashAccountService.ReadAccountInfo());
-        if (info == null)
-        {
-            IsLoggedIn = false;
-            Nickname = isEn ? "Not Logged In" : "未登录";
-            ManualUidText = MuseDashAccountService.GetManualMuseDashUid();
-            IsManualUidInputVisible = true;
-            IsUsingManualUid = false;
-            StatusMessage = isEn
-                ? "Login info not found. Enter your Muse Dash UID manually to use account features."
-                : "未找到登录信息，可手动输入 Muse Dash UID 使用账号功能。";
-            IsLoading = false;
-            return;
-        }
-
-        IsManualUidInputVisible = info.IsManual;
-        IsUsingManualUid = info.IsManual;
-        if (info.IsManual)
-            ManualUidText = info.Uid ?? "";
-
-        Uid = info.Uid ?? "-";
-        Nickname = isEn ? "Loading..." : "正在加载...";
-
-        var profile = await MuseDashAccountService.FetchPlayerProfileAsync(info.Uid ?? "");
-        IsLoading = false;
-
-        if (profile != null)
-        {
-            ApplyProfile(info, profile);
-        }
-        else
-        {
-            var rawNick = info.Nickname ?? info.Username ?? info.Uid ?? (isEn ? "Player" : "玩家");
-            Nickname = IsLikelyUid(rawNick) ? (isEn ? "(Nickname not set)" : "（未设置昵称）") : rawNick;
-            var reason = MuseDashAccountService.LastError ?? (isEn ? "Network unreachable" : "网络不可达");
-            StatusMessage = isEn ? $"Connection failed: {reason}" : $"连接失败：{reason}";
-            IsManualUidInputVisible = info.IsManual;
-            IsUsingManualUid = info.IsManual;
-        }
-    }
-
-    private void ApplyProfile(MuseDashAccountInfo info, PlayerProfileData profile)
-    {
-        bool isEn = MdModManager.Services.I18nService.Instance.CurrentLanguage == "en-US";
-        IsLoggedIn = true;
-        IsManualUidInputVisible = info.IsManual;
-        IsUsingManualUid = info.IsManual;
-        if (info.IsManual)
-            ManualUidText = info.Uid ?? "";
-        Uid = info.Uid ?? "-";
-        Nickname = string.IsNullOrWhiteSpace(profile.Nickname)
-            ? (info.Nickname ?? (isEn ? "Player" : "玩家"))
-            : profile.Nickname;
-        RelativeLevel = $"『{profile.RelativeLevel:0.000}』";
-        RecordsCount = profile.RecordsCount;
-        PerfectsCount = profile.PerfectsCount;
-        AverageAccuracy = $"{profile.AverageAccuracy:0.00} %";
-        
-        StatusMessage = info.IsManual
-            ? (isEn ? "Data synced with manual UID" : "已使用手动 UID 同步数据")
-            : (isEn ? "Data Synced" : "数据已同步");
-
-        _allRecentPlays.Clear();
-        _allRecentPlays.AddRange(profile.RecentPlays);
-
-        // 重置排序为默认
-        SortMode = 0;
-        SortLabel = isEn ? "Default Sort" : "默认排序";
-        _sortedPlays = _allRecentPlays.ToList();
-
-        RecentPlays.Clear();
-        LoadMore(); // 初始加载前 15 条
-
-        ClearSearchState();
+        IsLoggedIn = false;
+        StatusMessage = IsEn ? "Syncing data…" : "正在同步数据…";
         SearchText = "";
+        ClearSearchState();
+        _allRecentPlays.Clear();
+        RecentPlays = [];
+        RelativeLevel = GameB50 = RecordsCount = PerfectsCount = AverageAccuracy = "—";
+        WebDetail = "Relative Level";
+        GameDetail = "BetterMD";
+
+        var info = await Task.Run(MuseDashAccountService.ReadAccountInfo);
+        IsUsingManualUid = info?.IsManual == true;
+        IsManualUidInputVisible = info == null || IsUsingManualUid;
+        if (info?.Uid is not { Length: > 0 } uid)
+        {
+            Nickname = IsEn ? "Not logged in" : "未登录";
+            StatusMessage = IsEn ? "Sign in to Muse Dash or enter your UID." : "请登录 Muse Dash 或手动输入 UID。";
+            IsLoading = false;
+            return;
+        }
+
+        Uid = uid;
+        if (info.IsManual) ManualUidText = uid;
+        Nickname = info.Nickname ?? (IsEn ? "Muse Dash player" : "Muse Dash 玩家");
+        if (MuseDashAccountService.CachedAccountInfo?.Uid is { } cachedUid && cachedUid != uid)
+            MuseDashAccountService.InvalidateCache();
+        MuseDashAccountService.StartPrefetch();
+
+        // 在线查询较慢时也能先查看本地定级。
+        var game = await MuseDashAccountService.ReadGameB50Async(uid);
+        if (game.Total is double total && game.RecordedAt is { } recordedAt)
+        {
+            GameB50 = Math.Round(total, 3, MidpointRounding.AwayFromZero).ToString("F3");
+            GameDetail = $"BetterMD  ·  {ShortDate(recordedAt)}";
+        }
+        else if (game.ReadFailed)
+            GameDetail = IsEn ? "Cannot read BetterMD history" : "无法读取 BetterMD 记录";
+        else
+            GameDetail = IsEn ? "No BetterMD record for this UID" : "BetterMD 暂无此账号的记录";
+
+        await MuseDashAccountService.WaitForPrefetchAsync();
+        IsLoading = false;
+        if (MuseDashAccountService.CachedAccountInfo?.Uid != uid ||
+            MuseDashAccountService.CachedProfile is not { } profile)
+        {
+            WebDetail = IsEn ? "Data unavailable" : "暂无在线数据";
+            StatusMessage = IsEn ? "Could not sync with musedash.moe. Try refreshing." : "musedash.moe 同步失败，请刷新重试。";
+            return;
+        }
+
+        IsLoggedIn = true;
+        if (!string.IsNullOrWhiteSpace(profile.Nickname)) Nickname = profile.Nickname;
+        RelativeLevel = profile.RelativeLevel?.ToString("F3") ?? "—";
+        if (profile.UpdatedAt is { } updated)
+            WebDetail = (IsEn ? "Updated  " : "更新于  ") + ShortDate(updated);
+        RecordsCount = profile.RecordsCount.ToString();
+        PerfectsCount = profile.PerfectsCount.ToString();
+        AverageAccuracy = profile.RecordsCount == 0 ? "—" : $"{profile.AverageAccuracy:0.00}%";
+        StatusMessage = info.IsManual
+            ? (IsEn ? "Synced with manual UID" : "已通过手动 UID 同步")
+            : (IsEn ? "Account synced" : "账号已同步");
+
+        _allRecentPlays.AddRange(profile.RecentPlays);
+        SortMode = 0;
+        ApplySortAndReload();
     }
 
     [RelayCommand]
     private async Task Refresh()
     {
-        // Invalidate cache on manual refresh so fresh data is fetched
         MuseDashAccountService.InvalidateCache();
-        MuseDashAccountService.StartPrefetch();
         await InitializeAsync();
     }
 
     [RelayCommand(CanExecute = nameof(CanSaveManualUid))]
     private async Task SaveManualUidAsync()
     {
-        bool isEn = MdModManager.Services.I18nService.Instance.CurrentLanguage == "en-US";
-        var uid = ManualUidText.Trim();
-        if (!MuseDashAccountService.IsValidManualUid(uid))
-        {
-            StatusMessage = isEn ? "Please enter a valid Muse Dash UID." : "请输入有效的 Muse Dash UID。";
-            return;
-        }
-
         IsLoading = true;
-        StatusMessage = isEn ? "Saving manual UID..." : "正在保存手动 UID...";
-
+        StatusMessage = IsEn ? "Saving UID…" : "正在保存 UID…";
         try
         {
-            await MuseDashAccountService.SaveManualMuseDashUidAsync(uid);
-            MuseDashAccountService.StartPrefetch();
-
-            var info = MuseDashAccountService.ReadManualAccountInfo();
-            if (info == null)
-            {
-                StatusMessage = isEn ? "Manual UID was not saved." : "手动 UID 未保存成功。";
-                return;
-            }
-
-            var profile = await MuseDashAccountService.FetchPlayerProfileAsync(info.Uid ?? "");
-            if (profile != null)
-            {
-                ApplyProfile(info, profile);
-                StatusMessage = isEn ? "Manual UID saved and data synced." : "手动 UID 已保存并同步数据。";
-            }
-            else
-            {
-                IsLoggedIn = false;
-                IsManualUidInputVisible = true;
-                IsUsingManualUid = true;
-                Uid = info.Uid ?? "-";
-                Nickname = isEn ? "(Manual UID)" : "（手动 UID）";
-                var reason = MuseDashAccountService.LastError ?? (isEn ? "Profile not found" : "未找到玩家资料");
-                StatusMessage = isEn ? $"Manual UID saved, but profile fetch failed: {reason}" : $"手动 UID 已保存，但拉取资料失败：{reason}";
-            }
+            await MuseDashAccountService.SaveManualMuseDashUidAsync(ManualUidText.Trim());
+            await InitializeAsync();
         }
         catch (Exception ex)
         {
-            StatusMessage = isEn ? $"Failed to save manual UID: {ex.Message}" : $"保存手动 UID 失败：{ex.Message}";
+            StatusMessage = IsEn ? $"Could not save UID: {ex.Message}" : $"保存 UID 失败：{ex.Message}";
         }
         finally
         {
             IsLoading = false;
         }
-    }
-
-    private static bool IsLikelyUid(string s)
-    {
-        if (s.Length < 16) return false;
-        foreach (var c in s)
-            if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
-                return false;
-        return true;
     }
 }

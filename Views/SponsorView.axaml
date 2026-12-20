@@ -33,7 +33,7 @@
         <ControlTheme x:Key="PaymentBtnTheme" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource FloatingPanelBorder}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
             <Setter Property="CornerRadius" Value="12"/>
             <Setter Property="Padding" Value="16,10"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -190,9 +190,9 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid RowDefinitions="Auto,*" Margin="20,15,20,20">
+    <Grid RowDefinitions="Auto,*">
         <!-- ====== 顶部：导航与标题 ====== -->
-        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,15">
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="0,0,0,18">
             <!-- 返回按钮 -->
             <Button Grid.Column="0"
                     Theme="{StaticResource BackBtnTheme}"
@@ -210,26 +210,10 @@
                 </StackPanel>
             </Button>
 
-            <!-- 标题居中 -->
-            <StackPanel Grid.Column="1" HorizontalAlignment="Center" Orientation="Horizontal" Spacing="10">
+            <StackPanel Grid.Column="1" HorizontalAlignment="Left" Orientation="Horizontal" Spacing="11">
+                <PathIcon Classes="PageMark"/>
                 <TextBlock Text="{Binding [Str_251], Source={x:Static i18n:I18nService.Instance}}"
-                           FontSize="24"
-                           FontWeight="Bold"
-                           LetterSpacing="2">
-                    <TextBlock.Foreground>
-                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
-                            <GradientStop Color="#FF00FF" Offset="0"/>
-                            <GradientStop Color="#FF69B4" Offset="1"/>
-                        </LinearGradientBrush>
-                    </TextBlock.Foreground>
-                </TextBlock>
-                <TextBlock Text="SUPPORT"
-                           FontSize="14"
-                           FontWeight="Black"
-                           Foreground="{DynamicResource ThemeTextTertiaryBrush}"
-                           VerticalAlignment="Bottom"
-                           Margin="0,0,0,3"
-                           Opacity="0.4"/>
+                           FontSize="24" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}"/>
             </StackPanel>
         </Grid>
 
@@ -320,7 +304,7 @@
                             Padding="20"
                             Background="{DynamicResource CardBgBrush}"
                             BorderThickness="1"
-                            BorderBrush="{DynamicResource FloatingPanelBorder}">
+                            BorderBrush="{DynamicResource ShellOutlineBrush}">
                         <StackPanel Spacing="0">
                             <TextBlock Text="{Binding [Str_257], Source={x:Static i18n:I18nService.Instance}}"
                                        FontSize="14"
@@ -407,7 +391,7 @@
                     Padding="22,20"
                     Background="{DynamicResource CardBgBrush}"
                     BorderThickness="1"
-                    BorderBrush="{DynamicResource FloatingPanelBorder}">
+                    BorderBrush="{DynamicResource ShellOutlineBrush}">
                 <Grid RowDefinitions="Auto,*">
                     <!-- 列表标题 -->
                     <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,16">
@@ -430,7 +414,7 @@
                                             Margin="0,0,0,8"
                                             Background="{DynamicResource ControlBgBrush}"
                                             BorderThickness="1"
-                                            BorderBrush="{DynamicResource FloatingPanelBorder}">
+                                            BorderBrush="{DynamicResource ShellOutlineBrush}">
                                         <Border.Transitions>
                                             <Transitions>
                                                 <BrushTransition Property="Background" Duration="0:0:0.15"/>

@@ -1,0 +1,81 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="MdModManager.Views.Controls.ChartEmptyArt"
+             IsHitTestVisible="False" Width="280" Height="162">
+    <UserControl.Styles>
+        <Style Selector="Canvas.Album">
+            <Style.Animations>
+                <Animation Duration="0:0:0.32" Easing="CubicEaseOut">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="0"/>
+                        <Setter Property="TranslateTransform.Y" Value="8"/>
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="Opacity" Value="1"/>
+                        <Setter Property="TranslateTransform.Y" Value="0"/>
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+    </UserControl.Styles>
+    <Viewbox Stretch="Uniform">
+        <Canvas Classes="Album" Width="308" Height="178">
+            <Canvas.RenderTransform><TranslateTransform/></Canvas.RenderTransform>
+            <Ellipse Canvas.Left="61" Canvas.Top="151" Width="186" Height="15" Fill="#19000000"/>
+            <!-- 唱片和高光 -->
+            <Ellipse Canvas.Left="122" Canvas.Top="24" Width="130" Height="130" Stroke="#706C81" StrokeThickness="1.5">
+                <Ellipse.Fill>
+                    <LinearGradientBrush StartPoint="12%,0%" EndPoint="88%,100%">
+                        <GradientStop Offset="0" Color="#434054"/>
+                        <GradientStop Offset="0.32" Color="#1D1C29"/>
+                        <GradientStop Offset="0.52" Color="#363347"/>
+                        <GradientStop Offset="0.72" Color="#191823"/>
+                        <GradientStop Offset="1" Color="#444056"/>
+                    </LinearGradientBrush>
+                </Ellipse.Fill>
+            </Ellipse>
+            <Path Data="M187 89 L199 28 A62 62 0 0 1 227 42 Z M187 89 L241 119 A62 62 0 0 1 209 147 Z" Fill="#1AEEE9FF"/>
+            <Path Data="M187 89 L228 42 L232 46 Z M187 89 L207 147 L201 149 Z" Fill="#30FFF0F7"/>
+            <Ellipse Canvas.Left="128" Canvas.Top="30" Width="118" Height="118" Stroke="#55AAA2BB"/>
+            <Ellipse Canvas.Left="133" Canvas.Top="35" Width="108" Height="108" Stroke="#35AAA2BB"/>
+            <Ellipse Canvas.Left="138" Canvas.Top="40" Width="98" Height="98" Stroke="#35AAA2BB"/>
+            <Ellipse Canvas.Left="143" Canvas.Top="45" Width="88" Height="88" Stroke="#50AAA2BB"/>
+            <Ellipse Canvas.Left="148" Canvas.Top="50" Width="78" Height="78" Stroke="#35AAA2BB"/>
+            <Ellipse Canvas.Left="153" Canvas.Top="55" Width="68" Height="68" Stroke="#40AAA2BB"/>
+            <Ellipse Canvas.Left="161" Canvas.Top="63" Width="52" Height="52" Fill="#FF94BA" Stroke="#12101A" StrokeThickness="3"/>
+            <Ellipse Canvas.Left="168" Canvas.Top="70" Width="38" Height="38" Stroke="#AAAD406F"/>
+            <Ellipse Canvas.Left="182" Canvas.Top="84" Width="10" Height="10" Fill="#231F31" Stroke="#FFD4E4" StrokeThickness="2"/>
+            <!-- 封套使用喵斯兔的猫耳和兔耳轮廓 -->
+            <Canvas Canvas.Left="50" Canvas.Top="27" Width="128" Height="128" RenderTransform="rotate(-9deg)">
+                <Border Width="128" Height="128" CornerRadius="10" BorderThickness="1.5" BorderBrush="#BA89A2" BoxShadow="4 6 9 #33000000">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="90%,100%">
+                            <GradientStop Offset="0" Color="#5B415E"/>
+                            <GradientStop Offset="0.56" Color="#382B42"/>
+                            <GradientStop Offset="1" Color="#251E32"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
+                <Path Data="M1 74 L127 12 V37 L1 99 Z M1 105 L127 43 V48 L1 110 Z" Fill="#16FF97C7"/>
+                <Path Data="M11 13 H32 M11 18 H22 M109 113 H117 M107 109 H117 M111 105 H117" Stroke="#DA90B2" StrokeThickness="2"/>
+                <Path Data="M30 71 Q30 60 37 52 Q36 42 39 35 Q46 36 54 44 Q59 42 64 42 M33 86 Q47 101 66 91 M24 75 L36 76 M25 82 L36 80"
+                      Stroke="#FDC0D7" StrokeThickness="3.4" StrokeLineCap="Round" StrokeJoin="Round"/>
+                <Ellipse Canvas.Left="44" Canvas.Top="65" Width="6" Height="7" Fill="#FDC0D7"/>
+                <Path Data="M73 57 C66 28 73 20 80 28 C76 35 76 45 77 55 L80 55 C78 26 94 20 97 34 C99 42 92 54 88 59 C106 70 98 94 76 92 C49 91 48 66 73 57 Z"
+                      Fill="#FF8AB5"/>
+                <Path Data="M87 50 C96 28 84 32 84 47 M99 60 Q109 73 102 85 Q94 100 71 99" Stroke="#FFD6E6" StrokeLineCap="Round" StrokeThickness="2.5"/>
+                <Path Data="M61 74 H69 L65 78 Z" Fill="#312138"/>
+                <Ellipse Canvas.Left="76" Canvas.Top="67" Width="6" Height="7" Fill="#312138"/>
+                <Path Data="M14 111 V114 M18 108 V117 M22 105 V120 M26 110 V115 M30 107 V118 M34 111 V114" Stroke="#FF9CC0" StrokeThickness="2" StrokeLineCap="Round"/>
+            </Canvas>
+            <!-- 音符与闪光 -->
+            <Path Data="M251 51 V29 L272 24 V45 M251 35 L272 30" Stroke="{DynamicResource ThemeAccentBrush}" StrokeThickness="3.5" StrokeLineCap="Round" StrokeJoin="Round"/>
+            <Ellipse Canvas.Left="241" Canvas.Top="46" Width="12" Height="9" Fill="{DynamicResource ThemeAccentBrush}" RenderTransform="rotate(-18deg)"/>
+            <Ellipse Canvas.Left="262" Canvas.Top="40" Width="12" Height="9" Fill="{DynamicResource ThemeAccentBrush}" RenderTransform="rotate(-18deg)"/>
+            <Path Data="M27 45 Q28 56 38 57 Q28 58 27 69 Q26 58 16 57 Q26 56 27 45 Z M263 111 Q264 119 271 120 Q264 121 263 129 Q262 121 255 120 Q262 119 263 111 Z" Fill="{DynamicResource ThemeAccentBrush}"/>
+            <Path Data="M167 1 Q168 8 174 9 Q168 10 167 17 Q166 10 160 9 Q166 8 167 1 Z M34 123 L34 131 M30 127 H38" Stroke="{DynamicResource ThemeTextSubBrush}" StrokeThickness="1.5"/>
+            <Ellipse Canvas.Left="282" Canvas.Top="79" Width="5" Height="5" Fill="{DynamicResource ThemeTextSubBrush}"/>
+            <Ellipse Canvas.Left="9" Canvas.Top="93" Width="5" Height="5" Stroke="{DynamicResource ThemeAccentBrush}"/>
+        </Canvas>
+    </Viewbox>
+</UserControl>

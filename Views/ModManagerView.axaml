@@ -62,74 +62,56 @@
         <Style Selector="Button.TabBtn">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
-            <Setter Property="Padding" Value="16,10"/>
-            <Setter Property="CornerRadius" Value="999"/>
-            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="18,8"/>
+            <Setter Property="MinWidth" Value="76"/>
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="RenderTransform" Value="scale(1.0)"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="RenderTransform" Value="scale(1)"/>
             <Setter Property="Transitions">
                 <Transitions>
-                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.1" />
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.14" Easing="CubicEaseOut"/>
+                    <BrushTransition Property="Background" Duration="0:0:0.14"/>
+                    <BrushTransition Property="Foreground" Duration="0:0:0.14"/>
                 </Transitions>
             </Setter>
-        </Style>
-        <Style Selector="Button.TabBtn:pointerover">
-            <Setter Property="RenderTransform" Value="scale(1.04)"/>
         </Style>
         <Style Selector="Button.TabBtn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource NavHoverBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
         </Style>
-        <Style Selector="Button.TabBtn:focus /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
+        <Style Selector="Button.TabBtn.ActiveTabBtn">
+            <Setter Property="Background" Value="{DynamicResource ThemeAccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
         </Style>
-        <Style Selector="Button.TabBtn:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent"/>
+        <Style Selector="Button.TabBtn.ActiveTabBtn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ThemeAccentBrushPointerOver}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
         </Style>
-        
-        <Style Selector="Button.ActiveTabBtn">
-            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
-            <Setter Property="Padding" Value="16,10"/>
-            <Setter Property="CornerRadius" Value="999"/>
-            <Setter Property="FontSize" Value="15"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="RenderTransform" Value="scale(1.0)"/>
+        <Style Selector="Button.TabBtn:pressed">
+            <Setter Property="RenderTransform" Value="scale(0.96)"/>
+        </Style>
+        <Style Selector="PathIcon.ExpandIndicator">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextTertiaryBrush}"/>
+            <Setter Property="RenderTransform" Value="rotate(0deg)"/>
             <Setter Property="Transitions">
                 <Transitions>
-                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.1" />
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" Easing="CubicEaseOut"/>
                 </Transitions>
             </Setter>
         </Style>
-        <Style Selector="Button.ActiveTabBtn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
-        </Style>
-        <Style Selector="Button.ActiveTabBtn:focus /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
-        </Style>
-        <Style Selector="Button.ActiveTabBtn:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent"/>
-        </Style>
-        <Style Selector="Border.ModToolbarPanel">
-            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="22"/>
-            <Setter Property="BoxShadow" Value="0 10 28 0 #18000000"/>
-            <Setter Property="Padding" Value="18,16"/>
+        <Style Selector="PathIcon.ExpandIndicator.Open">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}"/>
+            <Setter Property="RenderTransform" Value="rotate(90deg)"/>
         </Style>
 
         <!-- Mod卡片样式 -->
         <Style Selector="Border.ModCard">
             <Setter Property="Background" Value="{DynamicResource ModCardBgBrush}"/>
-            <Setter Property="BorderBrush" Value="#15FF8EBE"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Transitions">
                 <Transitions>
@@ -137,11 +119,11 @@
                     <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.25"/>
                 </Transitions>
             </Setter>
-            <Setter Property="BoxShadow" Value="0 6 20 0 #18000000"/>
+            <Setter Property="BoxShadow" Value="0 2 6 0 #13000000"/>
         </Style>
         <Style Selector="Border.ModCard:pointerover">
-            <Setter Property="BorderBrush" Value="#CCFF8EBE"/>
-            <Setter Property="BoxShadow" Value="0 12 32 0 #35000000"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
+            <Setter Property="BoxShadow" Value="0 5 14 0 #26000000"/>
         </Style>
 
         <!-- 工具栏操作按钮样式 -->
@@ -173,14 +155,14 @@
             </Setter>
         </Style>
         <Style Selector="Button.ToolbarActionBtn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="#1AF25D9C"/>
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
         </Style>
         <Style Selector="Button.ToolbarActionBtn:pointerover">
-            <Setter Property="RenderTransform" Value="scale(1.08)"/>
+            <Setter Property="RenderTransform" Value="scale(1.045)"/>
         </Style>
         <Style Selector="Button.ToolbarActionBtn:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="#30F25D9C"/>
+            <Setter Property="Background" Value="{DynamicResource NavPressedBrush}"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
         </Style>
         <Style Selector="Button.ToolbarActionBtn:pressed">
@@ -229,14 +211,14 @@
             </Setter>
         </Style>
         <Style Selector="Button.CardActionBtn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="#1AF25D9C"/>
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
         </Style>
         <Style Selector="Button.CardActionBtn:pointerover">
-            <Setter Property="RenderTransform" Value="scale(1.08)"/>
+            <Setter Property="RenderTransform" Value="scale(1.045)"/>
         </Style>
         <Style Selector="Button.CardActionBtn:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="#30F25D9C"/>
+            <Setter Property="Background" Value="{DynamicResource NavPressedBrush}"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
         </Style>
         <Style Selector="Button.CardActionBtn:pressed">
@@ -255,6 +237,12 @@
         <Style Selector="Button.CardActionBtn:pointerover PathIcon">
             <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}"/>
         </Style>
+        <Style Selector="Button.CardActionBtn.Delete:pointerover PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource SoftDangerBrush}"/>
+        </Style>
+        <Style Selector="Button.CardActionBtn.Delete:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#1AFF8BA7"/>
+        </Style>
 
         <!-- 微型状态徽章样式 -->
         <Style Selector="Border.Badge">
@@ -262,10 +250,10 @@
             <Setter Property="Padding" Value="8,2"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Margin" Value="0,6,6,0"/>
         </Style>
         <Style Selector="TextBlock.BadgeText">
-            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
@@ -281,7 +269,7 @@
 
         <!-- 有更新徽章 -->
         <Style Selector="Border.BadgeUpdate">
-            <Setter Property="Background" Value="#1AF25D9C"/>
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
             <Setter Property="BorderBrush" Value="#40F25D9C"/>
         </Style>
         <Style Selector="Border.BadgeUpdate TextBlock">
@@ -308,11 +296,11 @@
 
         <!-- 不兼容徽章 -->
         <Style Selector="Border.BadgeIncompatible">
-            <Setter Property="Background" Value="#1AFF0000"/>
-            <Setter Property="BorderBrush" Value="#40FF0000"/>
+            <Setter Property="Background" Value="#1AFF8BA7"/>
+            <Setter Property="BorderBrush" Value="#40FF8BA7"/>
         </Style>
         <Style Selector="Border.BadgeIncompatible TextBlock">
-            <Setter Property="Foreground" Value="Red"/>
+            <Setter Property="Foreground" Value="{DynamicResource SoftDangerBrush}"/>
         </Style>
 
         <!-- 已废弃徽章 -->
@@ -325,97 +313,69 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid RowDefinitions="Auto,*" PointerPressed="OnBackgroundPointerPressed" Background="Transparent">
-        <Border Grid.Row="0" Classes="ModToolbarPanel" Margin="0,0,0,20">
-        <Grid ColumnDefinitions="Auto,*,Auto">
-            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="15">
-                <Button Content="{Binding [Str_169], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding SelectLocalTabCommand}"
-                        Classes.ActiveTabBtn="{Binding IsLocalTabSelected}"
-                        Classes.TabBtn="{Binding !IsLocalTabSelected}"/>
-                
-                <Button Command="{Binding SelectUpdateTabCommand}"
-                        Classes.ActiveTabBtn="{Binding IsUpdateTabSelected}"
-                        Classes.TabBtn="{Binding !IsUpdateTabSelected}">
-                    <Panel>
-                        <TextBlock Text="{Binding [Str_170], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center"
-                                   IsVisible="{Binding ShowUpdateBadge}"
-                                   FontWeight="Bold" Foreground="{DynamicResource ThemeAccentBrush}"/>
-                        <TextBlock Text="{Binding [Str_170], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center"
-                                   IsVisible="{Binding !ShowUpdateBadge}"/>
-                    </Panel>
-                </Button>
-
-                <Button Content="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding SelectDownloadTabCommand}"
-                        Classes.ActiveTabBtn="{Binding IsDownloadTabSelected}"
-                        Classes.TabBtn="{Binding !IsDownloadTabSelected}"/>
-
-                <!-- 不再提醒：仅更新 Tab 时显示，放在下载按钮右侧 -->
-                <Button Theme="{StaticResource RobustPlainIconBtn}"
-                        IsVisible="{Binding ShowDismissUpdateNoticeButton}"
-                        Command="{Binding DismissUpdateNoticeCommand}"
-                        VerticalAlignment="Center"
-                        Margin="10,0,0,0"
-                        ToolTip.Tip="{Binding [Str_172], Source={x:Static i18n:I18nService.Instance}}">
-                    <PathIcon Foreground="{DynamicResource SvgIconBrush}" Width="20" Height="20"
-                              Data="M805.651749 170.130286a37.668571 37.668571 0 0 1 32.694857 17.92 430.811429 430.811429 0 0 1 61.732571 212.626285l0.146286 11.483429v282.989714l111.323428 93.915429c25.380571 21.430857 11.190857 61.44-21.138285 64.146286l-3.364572 0.146285H717.36832C693.084891 951.149714 611.311177 1024 512.56832 1024c-98.742857 0-180.443429-72.850286-204.8-170.642286H188.033463a37.083429 37.083429 0 0 1-37.376-34.816 36.864 36.864 0 0 1 33.792-38.180571l3.584-0.146286h698.368l-48.128-40.667428a37.083429 37.083429 0 0 1-12.8-24.137143l-0.219429-3.510857V412.16c0-67.437714-18.066286-131.876571-51.419428-186.806857a35.84 35.84 0 0 1-0.438857-36.571429 37.595429 37.595429 0 0 1 32.256-18.651428z m-166.253715 683.154285l-253.513143 0.073143C406.730606 910.994286 456.24832 950.857143 512.56832 950.857143c56.32 0 105.910857-39.862857 126.756571-97.499429zM837.322606 33.938286c14.774857 13.019429 16.530286 35.108571 4.022857 50.176l-2.633143 2.779428L64.714606 842.605714a38.107429 38.107429 0 0 1-51.785143 1.462857 35.986286 35.986286 0 0 1-3.803429-50.395428l2.56-2.779429L785.756891 35.108571a38.180571 38.180571 0 0 1 51.565715-1.243428zM514.762606 0c58.221714 0 114.688 13.897143 166.034285 40.155429a36.132571 36.132571 0 0 1 15.067429 48.932571 37.888 37.888 0 0 1-49.737143 15.798857A287.451429 287.451429 0 0 0 514.689463 73.142857c-168.228571 0-306.541714 146.724571-310.491429 330.971429l-0.073143 8.045714v140.361143a36.937143 36.937143 0 0 1-35.693714 36.571428 37.156571 37.156571 0 0 1-39.058286-33.060571l-0.146285-3.510857V412.16C129.226606 185.270857 300.892891 0 514.689463 0z"/>
-                </Button>
+    <Grid RowDefinitions="Auto,Auto,*" PointerPressed="OnBackgroundPointerPressed" Background="Transparent">
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,16">
+            <StackPanel Orientation="Horizontal" Spacing="11" VerticalAlignment="Center">
+                <PathIcon Classes="PageMark"/>
+                <TextBlock Text="{Binding [Str_148], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold"
+                           Foreground="{DynamicResource ThemeTextMainBrush}"/>
             </StackPanel>
+            <Border CornerRadius="8" Background="{DynamicResource AccentSoftBrush}" Padding="9,3" VerticalAlignment="Center"
+                    IsVisible="{Binding !IsLoading}">
+                <TextBlock Text="{Binding ModCount}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ThemeAccentBrush}"/>
+            </Border>
+        </StackPanel>
 
-            <Border Grid.Column="2"
-                    Background="{DynamicResource ControlBgBrush}"
-                    BorderBrush="{DynamicResource ShellOutlineBrush}"
-                    BorderThickness="1"
-                    CornerRadius="18"
-                    Padding="10,6"
-                    UseLayoutRounding="False"
-                    VerticalAlignment="Center">
-            <StackPanel Orientation="Horizontal" Spacing="16" HorizontalAlignment="Right" VerticalAlignment="Center" UseLayoutRounding="False">
-                <!-- 搜索框 -->
-                <TextBox Text="{Binding SearchText}" 
-                         Classes="ExpandableSearch"
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,16">
+            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource ShellOutlineBrush}"
+                    CornerRadius="13" BorderThickness="1" Padding="4" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="3">
+                    <Button Content="{Binding [Str_169], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding SelectLocalTabCommand}"
+                            Classes="TabBtn"
+                            Classes.ActiveTabBtn="{Binding IsLocalTabSelected}"/>
+
+                    <Button Command="{Binding SelectUpdateTabCommand}"
+                            Classes="TabBtn"
+                            Classes.ActiveTabBtn="{Binding IsUpdateTabSelected}">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                            <TextBlock Text="{Binding [Str_170], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center"/>
+                            <Ellipse Width="7" Height="7" VerticalAlignment="Center" IsVisible="{Binding ShowUpdateBadge}"
+                                     Fill="{Binding $parent[Button].Foreground}"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Button Content="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding SelectDownloadTabCommand}"
+                            Classes="TabBtn"
+                            Classes.ActiveTabBtn="{Binding IsDownloadTabSelected}"/>
+
+                    <!-- 不再提醒：仅更新 Tab 时显示，放在下载按钮右侧 -->
+                    <Button Theme="{StaticResource RobustPlainIconBtn}"
+                            IsVisible="{Binding ShowDismissUpdateNoticeButton}"
+                            Command="{Binding DismissUpdateNoticeCommand}"
+                            VerticalAlignment="Center"
+                            Margin="8,0,10,0"
+                            ToolTip.Tip="{Binding [Str_172], Source={x:Static i18n:I18nService.Instance}}">
+                        <PathIcon Foreground="{DynamicResource SvgIconBrush}" Width="20" Height="20"
+                                  Data="M805.651749 170.130286a37.668571 37.668571 0 0 1 32.694857 17.92 430.811429 430.811429 0 0 1 61.732571 212.626285l0.146286 11.483429v282.989714l111.323428 93.915429c25.380571 21.430857 11.190857 61.44-21.138285 64.146286l-3.364572 0.146285H717.36832C693.084891 951.149714 611.311177 1024 512.56832 1024c-98.742857 0-180.443429-72.850286-204.8-170.642286H188.033463a37.083429 37.083429 0 0 1-37.376-34.816 36.864 36.864 0 0 1 33.792-38.180571l3.584-0.146286h698.368l-48.128-40.667428a37.083429 37.083429 0 0 1-12.8-24.137143l-0.219429-3.510857V412.16c0-67.437714-18.066286-131.876571-51.419428-186.806857a35.84 35.84 0 0 1-0.438857-36.571429 37.595429 37.595429 0 0 1 32.256-18.651428z m-166.253715 683.154285l-253.513143 0.073143C406.730606 910.994286 456.24832 950.857143 512.56832 950.857143c56.32 0 105.910857-39.862857 126.756571-97.499429zM837.322606 33.938286c14.774857 13.019429 16.530286 35.108571 4.022857 50.176l-2.633143 2.779428L64.714606 842.605714a38.107429 38.107429 0 0 1-51.785143 1.462857 35.986286 35.986286 0 0 1-3.803429-50.395428l2.56-2.779429L785.756891 35.108571a38.180571 38.180571 0 0 1 51.565715-1.243428zM514.762606 0c58.221714 0 114.688 13.897143 166.034285 40.155429a36.132571 36.132571 0 0 1 15.067429 48.932571 37.888 37.888 0 0 1-49.737143 15.798857A287.451429 287.451429 0 0 0 514.689463 73.142857c-168.228571 0-306.541714 146.724571-310.491429 330.971429l-0.073143 8.045714v140.361143a36.937143 36.937143 0 0 1-35.693714 36.571428 37.156571 37.156571 0 0 1-39.058286-33.060571l-0.146285-3.510857V412.16C129.226606 185.270857 300.892891 0 514.689463 0z"/>
+                    </Button>
+                </StackPanel>
+            </Border>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <TextBox Text="{Binding SearchText}" Classes="ExpandableSearch"
+                         Watermark="{Binding [Str_340], Source={x:Static i18n:I18nService.Instance}}"
                          Classes.HasText="{Binding SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                         MinWidth="0"
-                         UseLayoutRounding="False"
-                         ContextFlyout="{x:Null}">
-                    <!-- 根据展开状态动态设置 Watermark -->
+                         FontSize="13" VerticalAlignment="Center" Padding="10,7" ContextFlyout="{x:Null}">
                     <TextBox.Styles>
-                        <!-- 默认无水印 / 展开时的宽度与平滑过渡 -->
                         <Style Selector="TextBox.ExpandableSearch">
-                            <Setter Property="Width" Value="300" />
+                            <Setter Property="Width" Value="214"/>
                             <Setter Property="Transitions">
                                 <Transitions>
-                                    <DoubleTransition Property="Width" Duration="0:0:0.3" Easing="CubicEaseOut" />
+                                    <DoubleTransition Property="Width" Duration="0:0:0.22" Easing="CubicEaseOut"/>
                                 </Transitions>
                             </Setter>
                         </Style>
-                        <!-- 展开时（获得焦点，或有内容时）才显示水印，避免缩放时文字被挤压 -->
                         <Style Selector="TextBox.ExpandableSearch:focus, TextBox.ExpandableSearch.HasText">
-                            <Setter Property="Watermark" Value="{Binding [Str_340], Source={x:Static i18n:I18nService.Instance}}" />
-                        </Style>
-                        <!-- 收起状态（未获取焦点且搜索框无文本时） -->
-                        <Style Selector="TextBox.ExpandableSearch:not(:focus):not(.HasText)">
-                            <Setter Property="Width" Value="36" />
-                            <Setter Property="Padding" Value="0" />
-                            <Setter Property="Background" Value="Transparent" />
-                            <Setter Property="BorderThickness" Value="0" />
-                            <Setter Property="Cursor" Value="Hand" />
-                            <Setter Property="Watermark" Value="" />
-                        </Style>
-                        <!-- 彻底隐藏原生 TextBox 在所有状态下的边框与背景 -->
-                        <Style Selector="TextBox.ExpandableSearch /template/ Border#PART_BorderElement">
-                            <Setter Property="Background" Value="Transparent" />
-                            <Setter Property="BorderBrush" Value="Transparent" />
-                            <Setter Property="BorderThickness" Value="0" />
-                        </Style>
-                        <Style Selector="TextBox.ExpandableSearch:pointerover /template/ Border#PART_BorderElement">
-                            <Setter Property="Background" Value="Transparent" />
-                            <Setter Property="BorderBrush" Value="Transparent" />
-                            <Setter Property="BorderThickness" Value="0" />
-                        </Style>
-                        <Style Selector="TextBox.ExpandableSearch:focus /template/ Border#PART_BorderElement">
-                            <Setter Property="Background" Value="Transparent" />
-                            <Setter Property="BorderBrush" Value="Transparent" />
-                            <Setter Property="BorderThickness" Value="0" />
+                            <Setter Property="Width" Value="262"/>
                         </Style>
                     </TextBox.Styles>
                     <TextBox.InnerRightContent>
@@ -449,12 +409,10 @@
                     <PathIcon Data="M369.777778 160.568889a42.666667 42.666667 0 0 1-42.666667 42.666667H128a42.666667 42.666667 0 1 1 0-85.333334h199.111111a42.666667 42.666667 0 0 1 42.666667 42.666667 M327.111111 402.346667a42.666667 42.666667 0 0 1-42.666667-42.666667v-199.111111a42.666667 42.666667 0 1 1 85.333334 0v199.111111a42.666667 42.666667 0 0 1-42.666667 42.666667 M512.014222 938.652444h-0.753778a424.533333 424.533333 0 0 1-294.272-124.913777c-80.583111-80.583111-124.956444-187.733333-124.956444-301.696 0-113.976889 44.373333-221.112889 124.970667-301.696l73.088-73.116445a42.680889 42.680889 0 0 1 60.359111 60.344889l-73.102222 73.102222a339.057778 339.057778 0 0 0-99.982223 241.351111A339.128889 339.128889 0 0 0 277.333333 753.422222a339.640889 339.640889 0 0 0 235.406223 99.911111 42.680889 42.680889 0 0 1-0.725334 85.333334 M654.222222 863.473778v-0.014222a42.666667 42.666667 0 0 1 42.666667-42.666667h199.111111a42.666667 42.666667 0 0 1 0 85.333333H696.888889a42.666667 42.666667 0 0 1-42.666667-42.666666 M696.888889 621.681778a42.666667 42.666667 0 0 1 42.666667 42.666666v199.111112a42.666667 42.666667 0 0 1-85.333334 0v-199.111112a42.666667 42.666667 0 0 1 42.666667-42.666666 M703.715556 899.285333a42.638222 42.638222 0 0 1-30.165334-72.832l73.130667-73.102222c133.077333-133.091556 133.077333-349.653333 0-482.730667A339.100444 339.100444 0 0 0 505.315556 170.666667a42.666667 42.666667 0 1 1 0-85.333334c113.976889 0 221.112889 44.387556 301.681777 124.970667 166.357333 166.343111 166.357333 437.048889 0 603.377778l-73.102222 73.116444a42.524444 42.524444 0 0 1-30.165333 12.515556"/>
                 </Button>
             </StackPanel>
-            </Border>
         </Grid>
-        </Border>
 
         <!-- 用外层 DockPanel 包裹：Button 固定在最下方，剩余空间用 Grid 包裹 -->
-        <DockPanel Grid.Row="1">
+        <DockPanel Grid.Row="2">
 
 
             <Grid>
@@ -467,11 +425,11 @@
                                  Width="200"
                                  Height="4"
                                  Foreground="{DynamicResource ThemeAccentBrush}"
-                                 Background="#251F2E"
+                                 Background="{DynamicResource ControlBgBrush}"
                                  CornerRadius="2"/>
                     <TextBlock Text="{Binding [Str_176], Source={x:Static i18n:I18nService.Instance}}"
                                FontSize="13"
-                               Foreground="#8A8594"
+                               Foreground="{DynamicResource ThemeTextSubBrush}"
                                HorizontalAlignment="Center"/>
                 </StackPanel>
 
@@ -490,7 +448,7 @@
                             <Binding Path="!IsModsFolderMissing"/>
                         </MultiBinding>
                     </StackPanel.IsVisible>
-                    <TextBlock Text="{Binding [Str_177], Source={x:Static i18n:I18nService.Instance}}" FontSize="18" Foreground="Gray" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding [Str_177], Source={x:Static i18n:I18nService.Instance}}" FontSize="18" Foreground="{DynamicResource ThemeTextSubBrush}" HorizontalAlignment="Center"/>
                 </StackPanel>
 
                 <!-- 本地列表为空时的状态面板 -->
@@ -502,7 +460,7 @@
                             <Binding Path="IsLocalTabSelected"/>
                         </MultiBinding>
                     </StackPanel.IsVisible>
-                    <TextBlock Text="{Binding [Str_178], Source={x:Static i18n:I18nService.Instance}}" FontSize="18" Foreground="Gray" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding [Str_178], Source={x:Static i18n:I18nService.Instance}}" FontSize="18" Foreground="{DynamicResource ThemeTextSubBrush}" HorizontalAlignment="Center"/>
                 </StackPanel>
 
                 <ScrollViewer IsVisible="{Binding !IsModsFolderMissing}">
@@ -510,9 +468,9 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="models:LocalMod">
                             <Border Classes="ModCard"
-                                    CornerRadius="18"
-                                    Padding="18"
-                                    Margin="0,0,16,14">
+                                    CornerRadius="14"
+                                    Padding="16,14"
+                                    Margin="0,0,12,10">
                                 <StackPanel>
                                     <Button Command="{Binding ToggleExpandCommand}"
                                             Background="Transparent"
@@ -530,39 +488,42 @@
                                             </Style>
                                         </Button.Styles>
                                         
-                                        <Grid ColumnDefinitions="*, Auto">
-                                            <StackPanel Grid.Column="0">
-                                                <StackPanel Orientation="Horizontal" Spacing="0" VerticalAlignment="Center">
-                                                    <!-- 普通名字（非待删除） -->
-                                                    <TextBlock FontSize="18" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}"
-                                                               IsVisible="{Binding ShowNormalName}"
-                                                               helpers:TextBlockHelper.HighlightText="{Binding Name}"
-                                                               helpers:TextBlockHelper.SearchText="{Binding $parent[UserControl].((vm:ModManagerViewModel)DataContext).SearchText}"/>
-                                                    <!-- 联机模组入口定位时的粉色高亮 -->
-                                                    <TextBlock FontSize="18" FontWeight="Bold" Foreground="{DynamicResource ThemeAccentBrush}"
-                                                               IsVisible="{Binding ShowHighlightedName}"
-                                                               Text="{Binding Name}"/>
-                                                    <!-- 待删除：红色加粗 -->
-                                                    <TextBlock FontSize="18" FontWeight="Bold" Foreground="Red"
-                                                               IsVisible="{Binding IsPendingDelete}"
-                                                               Text="{Binding Name}"/>
-                                                    <!-- 暂存标记 * -->
-                                                    <TextBlock Text=" *" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}"
-                                                               IsVisible="{Binding IsStaged}" VerticalAlignment="Bottom" Margin="0,0,0,1"/>
-                                                </StackPanel>
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                                            <PathIcon Classes="ExpandIndicator" Classes.Open="{Binding IsExpanded}" IsHitTestVisible="False"
+                                                      Width="8" Height="13" Data="M8 5L15 12L8 19L6.6 17.6L12.2 12L6.6 6.4Z"/>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <DockPanel LastChildFill="True">
+                                                    <TextBlock DockPanel.Dock="Right" Text="*" FontSize="18" FontWeight="Bold"
+                                                               Foreground="{DynamicResource ThemeAccentBrush}" IsVisible="{Binding IsStaged}"/>
+                                                    <Panel ToolTip.Tip="{Binding Name}">
+                                                        <!-- 普通名字（非待删除） -->
+                                                        <TextBlock FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource CardTextMainBrush}"
+                                                                   IsVisible="{Binding ShowNormalName}"
+                                                                   helpers:TextBlockHelper.HighlightText="{Binding Name}"
+                                                                   helpers:TextBlockHelper.SearchText="{Binding $parent[UserControl].((vm:ModManagerViewModel)DataContext).SearchText}"/>
+                                                        <!-- 联机模组入口定位时的粉色高亮 -->
+                                                        <TextBlock FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource ThemeAccentBrush}"
+                                                                   IsVisible="{Binding ShowHighlightedName}"
+                                                                   Text="{Binding Name}"/>
+                                                        <!-- 待删除：红色加粗 -->
+                                                        <TextBlock FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SoftDangerBrush}"
+                                                                   IsVisible="{Binding IsPendingDelete}"
+                                                                   Text="{Binding Name}"/>
+                                                    </Panel>
+                                                </DockPanel>
                                                 <!-- 待删除提示文字 -->
                                                 <TextBlock Text="{Binding [Str_179], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding IsPendingDelete}"
-                                                           Foreground="Red" FontSize="12" Margin="0,3,0,0"/>
-                                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,5,0,0">
-                                                    <TextBlock Text="{Binding DisplayVersion}" Foreground="{DynamicResource ThemeTextSubBrush}" FontSize="13"/>
-                                                    <TextBlock Text="·" Foreground="{DynamicResource ThemeTextSubBrush}" FontSize="13"/>
-                                                    <TextBlock Foreground="{DynamicResource ThemeTextSubBrush}" FontSize="13"
+                                                           Foreground="{DynamicResource SoftDangerBrush}" FontSize="12" Margin="0,3,0,0"/>
+                                                <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8" Margin="0,5,0,0">
+                                                    <TextBlock Text="{Binding DisplayVersion}" Foreground="{DynamicResource CardTextSubBrush}" FontSize="13"/>
+                                                    <TextBlock Grid.Column="1" Text="·" Foreground="{DynamicResource CardTextSubBrush}" FontSize="13"/>
+                                                    <TextBlock Grid.Column="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DisplayAuthor}" Foreground="{DynamicResource CardTextSubBrush}" FontSize="13"
                                                                helpers:TextBlockHelper.HighlightText="{Binding DisplayAuthor}"
                                                                helpers:TextBlockHelper.SearchText="{Binding $parent[UserControl].((vm:ModManagerViewModel)DataContext).SearchText}"/>
-                                                </StackPanel>
+                                                </Grid>
                                                 
                                                 <!-- 微型状态徽章系统 -->
-                                                <WrapPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                                <WrapPanel Orientation="Horizontal">
                                                     <!-- 已禁用徽章 -->
                                                     <Border Classes="Badge BadgeDisabled" IsVisible="{Binding IsDisabled}">
                                                         <TextBlock Classes="BadgeText" Text="{Binding [Str_180], Source={x:Static i18n:I18nService.Instance}}"/>
@@ -600,7 +561,7 @@
                                                 </WrapPanel>
                                             </StackPanel>
                                             
-                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" Margin="0,0,15,0">
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                                 <!-- ===== 下载列表专属按钮区 ===== -->
                                                 <!-- 前往详情页按钮 -->
                                                 <Button Classes="CardActionBtn"
@@ -663,10 +624,10 @@
                                                 </Button>
 
                                                 <!-- 启用或禁用或删除按钮 -->
-                                                <StackPanel Orientation="Horizontal" Spacing="12"
+                                                <StackPanel Orientation="Horizontal" Spacing="6"
                                                             IsVisible="{Binding $parent[UserControl].((vm:ModManagerViewModel)DataContext).IsLocalTabSelected}">
                                                     <!-- 待删除的 Mod 隐藏这些操作按钮 -->
-                                                    <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding !IsPendingDelete}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding !IsPendingDelete}">
                                                         <!-- 打开配置文件按钮 -->
                                                         <Button Command="{Binding $parent[UserControl].((vm:ModManagerViewModel)DataContext).OpenModConfigCommand}"
                                                                 CommandParameter="{Binding}"
@@ -688,7 +649,7 @@
                                                             </Panel>
                                                         </Button>
                                                         <!-- 删除按钮 -->
-                                                        <Button Classes="CardActionBtn"
+                                                        <Button Classes="CardActionBtn Delete"
                                                                 Click="OnDeleteModClick"
                                                                 Tag="{Binding}"
                                                                 ToolTip.Tip="{Binding [Str_084], Source={x:Static i18n:I18nService.Instance}}">
@@ -701,8 +662,8 @@
                                     </Button>
 
                                     <!-- 展开后的详情区域 -->
-                                    <StackPanel IsVisible="{Binding IsExpanded}" Margin="0,15,0,0">
-                                        <Border Height="1" Background="{DynamicResource ThemeTextSubBrush}" Opacity="0.2" Margin="0,0,0,12"/>
+                                    <StackPanel IsVisible="{Binding IsExpanded}" Margin="22,12,0,0">
+                                        <Border Height="1" Background="{DynamicResource ShellOutlineBrush}" Margin="0,0,0,12"/>
                                         <Border CornerRadius="10" Background="{DynamicResource ControlBgBrush}" Padding="12,10">
                                             <Panel>
                                                 <!-- 加载中提示 -->
@@ -712,8 +673,8 @@
                                                 <!-- 描述文本 -->
                                                 <TextBlock Text="{Binding Description}"
                                                            IsVisible="{Binding !IsLoadingDescription}"
-                                                           Foreground="{DynamicResource ThemeTextSubBrush}" FontSize="13"
-                                                           TextWrapping="Wrap"/>
+                                                           Foreground="{DynamicResource CardTextSubBrush}" FontSize="13"
+                                                           TextWrapping="Wrap" LineHeight="21"/>
                                             </Panel>
                                         </Border>
                                     </StackPanel>

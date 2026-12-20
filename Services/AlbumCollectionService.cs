@@ -91,6 +91,7 @@ public class AlbumCollectionService : IAlbumCollectionService
     {
         "桔子的谱面仓库",
         "Greenhub的个人谱面",
+        "GreenHubの仓库谱面合集",
         "Dunno的谱面小库",
         "石井圣人的谱面仓库",
         "布布西里的谱面",

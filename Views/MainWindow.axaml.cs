@@ -1,4 +1,9 @@
 using Avalonia.Controls;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
+using Avalonia.Media;
+using Avalonia.Styling;
+using System.Threading;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.DependencyInjection;
@@ -17,30 +22,15 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         SponsorMotion.Highlight(SponsorNavigation);
+        PageHost.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ContentControl.ContentProperty && IsVisible && SponsorMotion.MotionEnabled)
+                AnimatePage();
+        };
 
         this.PointerPressed += (s, e) =>
         {
-            // 侧边栏收起且悬浮菜单展开时点击其余区域自动收回
-            if (DataContext is MainWindowViewModel vm && !vm.IsSidebarExpanded && vm.IsChartDownloadMenuExpanded)
-            {
-                var cur = e.Source as Avalonia.Visual;
-                bool clickedInsideMenu = false;
-                while (cur != null)
-                {
-                    if (cur is Avalonia.Controls.Control ctrl && ctrl.Name == "ChartDownloadContainerCollapsed")
-                    {
-                        clickedInsideMenu = true;
-                        break;
-                    }
-                    cur = cur.GetVisualParent();
-                }
-                if (!clickedInsideMenu)
-                {
-                    vm.IsChartDownloadMenuExpanded = false;
-                }
-            }
-
-            var control = e.Source as Avalonia.Controls.Control;
+            var control = e.Source as Avalonia.Visual;
             while (control != null)
             {
                 if (control is Avalonia.Controls.ComboBox || 
@@ -53,7 +43,7 @@ public partial class MainWindow : Window
                 {
                     return; // Ignore drag if clicking on an interactive control
                 }
-                control = control.Parent as Avalonia.Controls.Control;
+                control = control.GetVisualParent();
             }
 
             if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
@@ -63,6 +53,36 @@ public partial class MainWindow : Window
                 this.BeginMoveDrag(e);
             }
         };
+    }
+
+    private CancellationTokenSource? _pageAnimation;
+
+    private async void AnimatePage()
+    {
+        _pageAnimation?.Cancel();
+        using var run = new CancellationTokenSource();
+        _pageAnimation = run;
+        var animation = new Animation
+        {
+            Duration = TimeSpan.FromMilliseconds(210),
+            Easing = new CubicEaseOut(),
+            Children =
+            {
+                new KeyFrame
+                {
+                    Cue = new Cue(0),
+                    Setters = { new Setter(OpacityProperty, 0.35d), new Setter(TranslateTransform.YProperty, 9d) }
+                },
+                new KeyFrame
+                {
+                    Cue = new Cue(1),
+                    Setters = { new Setter(OpacityProperty, 1d), new Setter(TranslateTransform.YProperty, 0d) }
+                }
+            }
+        };
+        try { await animation.RunAsync(PageHost, run.Token); }
+        catch (OperationCanceledException) when (run.IsCancellationRequested) { }
+        finally { if (_pageAnimation == run) _pageAnimation = null; }
     }
 
     private async void OnSelectGamePathClick(object? sender, RoutedEventArgs e)
@@ -106,14 +126,14 @@ public partial class MainWindow : Window
 
     private void OnSidebarPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        var control = e.Source as Avalonia.Controls.Control;
+        var control = e.Source as Avalonia.Visual;
         while (control != null)
         {
             if (control is Avalonia.Controls.Button)
             {
                 return;
             }
-            control = control.Parent as Avalonia.Controls.Control;
+            control = control.GetVisualParent();
         }
 
         if (DataContext is MainWindowViewModel vm)

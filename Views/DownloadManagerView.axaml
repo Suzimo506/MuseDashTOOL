@@ -1,5 +1,6 @@
 ﻿<UserControl xmlns:i18n="using:MdModManager.Services" xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:MdModManager.Views.Controls"
              xmlns:vm="using:MdModManager.ViewModels"
              xmlns:models="using:MdModManager.Models"
              xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
@@ -79,15 +80,11 @@
         <!-- 头部 -->
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,20">
             <StackPanel Grid.Column="0" Spacing="4" Margin="0" VerticalAlignment="Center">
-                <TextBlock Text="{Binding [Str_117], Source={x:Static i18n:I18nService.Instance}}" FontSize="22" FontWeight="Bold">
-                    <TextBlock.Foreground>
-                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
-                            <GradientStop Color="#FF00FF" Offset="0"/>
-                            <GradientStop Color="#FF69B4" Offset="1"/>
-                        </LinearGradientBrush>
-                    </TextBlock.Foreground>
-                </TextBlock>
-                <TextBlock Text="{Binding [Str_118], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}"/>
+                <StackPanel Orientation="Horizontal" Spacing="11">
+                    <PathIcon Classes="PageMark"/>
+                    <TextBlock Text="{Binding [Str_117], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <TextBlock Text="{Binding [Str_118], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" Foreground="{DynamicResource ThemeTextSubBrush}"/>
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
@@ -125,37 +122,40 @@
         </Grid>
 
         <!-- 列表 空状态 -->
-        <TextBlock Grid.Row="1" Text="{Binding [Str_120], Source={x:Static i18n:I18nService.Instance}}" Foreground="{DynamicResource ThemeTextSubBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !Tasks.Count}"/>
+        <StackPanel Grid.Row="1" Orientation="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="18" IsVisible="{Binding !Tasks.Count}">
+            <controls:ChartEmptyArt/>
+            <TextBlock Text="{Binding [Str_120], Source={x:Static i18n:I18nService.Instance}}" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextMainBrush}" HorizontalAlignment="Center"/>
+        </StackPanel>
 
         <!-- 列表 -->
         <ScrollViewer Grid.Row="1">
             <ItemsControl ItemsSource="{Binding Tasks}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="models:DownloadTaskItem">
-                        <Border Background="{DynamicResource CardBgBrush}" CornerRadius="16" Padding="15" Margin="0,0,0,10">
+                        <Border Background="{DynamicResource CardBgBrush}" CornerRadius="16" Padding="16" BorderBrush="{DynamicResource ShellOutlineBrush}" BorderThickness="1" Margin="0,0,0,10">
                             <Grid ColumnDefinitions="Auto, *, Auto, Auto" RowDefinitions="Auto, Auto">
                                 <!-- 封面图 -->
-                                <Border Grid.RowSpan="2" Grid.Column="0" Width="40" Height="40" Background="#333333" CornerRadius="10" Margin="0,0,15,0" ClipToBounds="True">
+                                <Border Grid.RowSpan="2" Grid.Column="0" Width="54" Height="54" Background="{DynamicResource ControlBgBrush}" CornerRadius="10" Margin="0,0,15,0" ClipToBounds="True">
                                     <Panel>
-                                        <TextBlock Text="🎵" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="20" Foreground="#555555" IsVisible="{Binding !Chart.HasDisplayCoverSource}"/>
+                                        <PathIcon Data="M9 3L21 1V16A4 4 0 1 1 19 12.54V6L9 8V19A4 4 0 1 1 7 15.54V3.4Z" Width="21" Height="21" Foreground="{DynamicResource ThemeAccentBrush}" Opacity="0.58" IsVisible="{Binding !Chart.HasDisplayCoverSource}"/>
                                         <Image IsVisible="{Binding Chart.HasAnimatedDisplayCoverSource}" Stretch="UniformToFill" animated:ImageBehavior.AnimatedSource="{Binding Chart.AnimatedDisplayCoverSource}"/>
                                         <asyncImageLoader:AdvancedImage Loader="{Binding Chart.CoverLoader}" Source="{Binding Chart.StaticDisplayCoverSource}" Stretch="UniformToFill" IsVisible="{Binding Chart.HasStaticDisplayCoverSource}"/>
                                     </Panel>
                                 </Border>
 
                                 <!-- 标题 -->
-                                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Chart.Title}" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}" FontSize="16" VerticalAlignment="Bottom"/>
+                                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Chart.Title}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Chart.Title}" Margin="0,0,12,0" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}" FontSize="16" VerticalAlignment="Bottom"/>
                                 
                                 <!-- 进度条 -->
                                 <ProgressBar Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding Progress}" 
-                                             Foreground="{DynamicResource SvgIconBrush}" Background="#333333" Height="6" CornerRadius="3" Margin="0,8,15,0" VerticalAlignment="Top"/>
+                                             Foreground="{DynamicResource SvgIconBrush}" Background="{DynamicResource ControlBgBrush}" Height="5" CornerRadius="3" Margin="0,8,15,0" VerticalAlignment="Top"/>
                                 
                                 <!-- 状态和大小 -->
-                                <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="2" VerticalAlignment="Center" Margin="0,0,20,0" Width="120">
+                                <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="2" VerticalAlignment="Center" Margin="0,0,20,0" Width="160" Spacing="3">
                                     <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource ThemeTextSubBrush}" FontSize="13" TextAlignment="Right"/>
                                     <TextBlock Text="{Binding DownloadInfo}" Foreground="{DynamicResource ThemeTextTertiaryBrush}" FontSize="11" TextAlignment="Right"/>
                                     <!-- 错误文本 -->
-                                    <TextBlock Text="{Binding ErrorMessage}" Foreground="#FF7043" FontSize="11" TextAlignment="Right" IsVisible="{Binding IsError}" TextWrapping="Wrap" MaxWidth="150" Height="30" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource SoftDangerBrush}" FontSize="11" TextAlignment="Right" IsVisible="{Binding IsError}" TextWrapping="Wrap" MaxWidth="150" Height="30" TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
 
                                 <!-- 操作按钮 (替换为SVG图标) -->

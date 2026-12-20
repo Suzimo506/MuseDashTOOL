@@ -21,7 +21,15 @@ using System.Text.Json;
 
 namespace MdModManager.ViewModels;
 
-public partial class DesignerCategoryItemViewModel : ObservableObject
+public interface IAlbumFolder
+{
+    string Name { get; }
+    string Description { get; }
+    Bitmap? CoverImage { get; }
+    bool UseGeneratedCover { get; }
+}
+
+public partial class DesignerCategoryItemViewModel : ObservableObject, IAlbumFolder
 {
     private static readonly string[] Extensions = [".png", ".jpg", ".jpeg", ".webp"];
     private const int CoverDecodeWidth = 360;
@@ -29,8 +37,13 @@ public partial class DesignerCategoryItemViewModel : ObservableObject
     [ObservableProperty]
     private DesignerCategory _category;
 
-    [ObservableProperty]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(UseGeneratedCover))]
     private Bitmap? _coverImage;
+
+    public bool UseGeneratedCover => CoverImage == null;
+    public bool CoverChecked { get; private set; }
+    public string Name => Category.Name;
+    public string Description => Category.Description;
 
     public DesignerCategoryItemViewModel(DesignerCategory category)
     {
@@ -39,54 +52,19 @@ public partial class DesignerCategoryItemViewModel : ObservableObject
 
     public void LoadCoverImage()
     {
-        if (CoverImage != null)
-            return;
-
-        var picturesPath = FindPicturesPath();
-        if (picturesPath == null)
-        {
-            Log($"Pictures directory not found for '{Category.Name}'. Trying embedded fallback...");
-            TryLoadEmbeddedNormalCover();
-            return;
-        }
-
-        var filePath = FindBestCoverPath(picturesPath, Category.Name);
-        if (filePath == null)
-        {
-            Log($"No folder cover matched for '{Category.Name}' in '{picturesPath}'. Trying embedded fallback...");
-            TryLoadEmbeddedNormalCover();
-            return;
-        }
-
+        if (CoverImage != null || CoverChecked) return;
+        CoverChecked = true;
         try
         {
-            using var stream = File.OpenRead(filePath);
+            var directory = FindPicturesPath();
+            if (directory == null || FindBestCoverPath(directory, Category.Name) is not { } path)
+                return;
+            using var stream = File.OpenRead(path);
             CoverImage = DecodeCoverBitmap(stream);
-            Log($"Loaded folder cover for '{Category.Name}': '{filePath}'");
         }
         catch (Exception ex)
         {
-            Log($"Failed to load folder cover for '{Category.Name}' from '{filePath}': {ex.Message}. Trying embedded fallback...");
-            TryLoadEmbeddedNormalCover();
-        }
-    }
-
-    private void TryLoadEmbeddedNormalCover()
-    {
-        try
-        {
-            var assembly = Assembly.GetExecutingAssembly();
-            var resourceName = "MdModManager.Pictures.Normal.jpg";
-            using var stream = assembly.GetManifestResourceStream(resourceName);
-            if (stream != null)
-            {
-                CoverImage = DecodeCoverBitmap(stream);
-                Log($"Loaded embedded Normal cover for '{Category.Name}'");
-            }
-        }
-        catch (Exception ex)
-        {
-            Log($"Failed to load embedded Normal cover: {ex.Message}");
+            Log($"Failed to load cover for '{Category.Name}': {ex.Message}");
         }
     }
 
@@ -94,6 +72,7 @@ public partial class DesignerCategoryItemViewModel : ObservableObject
     {
         CoverImage?.Dispose();
         CoverImage = null;
+        CoverChecked = false;
     }
 
     private static string? FindPicturesPath()
@@ -136,8 +115,7 @@ public partial class DesignerCategoryItemViewModel : ObservableObject
         if (bestMatch != null)
             return bestMatch.Path;
 
-        return files.FirstOrDefault(path =>
-            string.Equals(Path.GetFileNameWithoutExtension(path), "Normal", StringComparison.OrdinalIgnoreCase));
+        return null;
     }
 
     private static int CalculateMatchScore(string fileStem, IReadOnlyCollection<string> searchKeys)
@@ -239,14 +217,16 @@ public partial class DesignerCategoryItemViewModel : ObservableObject
     internal static string? ResolvePicturesPath() => FindPicturesPath();
 }
 
-public partial class CommunityCategoryItemViewModel : ObservableObject
+public partial class CommunityCategoryItemViewModel : ObservableObject, IAlbumFolder
 {
     private static readonly string[] Extensions = [".png", ".jpg", ".jpeg", ".webp"];
 
     public string Name { get; }
     public string RepoUrl { get; }
+    public string Description => string.Empty;
+    public bool UseGeneratedCover => CoverImage == null;
 
-    [ObservableProperty]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(UseGeneratedCover))]
     private Bitmap? _coverImage;
 
     public CommunityCategoryItemViewModel(string name, string repoUrl)
@@ -363,14 +343,62 @@ public partial class AlbumCollectionViewModel : ObservableObject
     [ObservableProperty] private ObservableCollection<DesignerCategoryItemViewModel> _categories = new();
     [ObservableProperty] private ObservableCollection<DesignerCategoryItemViewModel> _personalRepositoryCategories = new();
     [ObservableProperty] private ObservableCollection<CommunityCategoryItemViewModel> _communityCategories = new();
-    [ObservableProperty] private ObservableCollection<DesignerCategoryItemViewModel> _categoryListLeftColumn = new();
-    [ObservableProperty] private ObservableCollection<DesignerCategoryItemViewModel> _categoryListRightColumn = new();
-    [ObservableProperty] private ObservableCollection<DesignerCategoryItemViewModel> _personalRepositoryListLeftColumn = new();
-    [ObservableProperty] private ObservableCollection<DesignerCategoryItemViewModel> _personalRepositoryListRightColumn = new();
     [ObservableProperty] private bool _isLoading;
-    [ObservableProperty] private bool _isEmpty;
     [ObservableProperty] private double _scrollOffset;
     [ObservableProperty] private ObservableCollection<MdmcChart> _searchResults = new();
+
+    // 仅在当前分类内分页，切换分类时复用完整的搜索结果。
+    private List<MdmcChart> _matchingCharts = new();
+
+    [ObservableProperty] private int _selectedSection;
+    [RelayCommand]
+    private Task OpenFolderAsync(IAlbumFolder item) => item switch
+    {
+        DesignerCategoryItemViewModel pack => OpenCategoryAsync(pack),
+        CommunityCategoryItemViewModel community => OpenCommunityCategoryAsync(community),
+        _ => Task.CompletedTask
+    };
+
+    public bool ShowPacks => SelectedSection is 0 or 1 && Categories.Count > 0;
+    public bool ShowPersonal => SelectedSection is 0 or 2 && PersonalRepositoryCategories.Count > 0;
+    public bool ShowCommunity => SelectedSection is 0 or 3 && CommunityCategories.Count > 0;
+    public bool ShowEmptySection => !IsLoading && !ShowPacks && !ShowPersonal && !ShowCommunity && !HasSearchResults;
+    public int FolderCount => Categories.Count + PersonalRepositoryCategories.Count + CommunityCategories.Count;
+
+    private void UpdateSections()
+    {
+        OnPropertyChanged(nameof(ShowPacks));
+        OnPropertyChanged(nameof(ShowPersonal));
+        OnPropertyChanged(nameof(ShowCommunity));
+        OnPropertyChanged(nameof(ShowEmptySection));
+        OnPropertyChanged(nameof(FolderCount));
+    }
+
+    partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(ShowEmptySection));
+
+    partial void OnSelectedSectionChanged(int value)
+    {
+        UpdateSections();
+        ScrollOffset = 0;
+        if (IsSearching) _ = FilterChartResultsAsync();
+    }
+
+    private Task FilterChartResultsAsync()
+    {
+        _gifPlaybackCts?.Cancel();
+        _chartDownloadViewModel.StopPlayback();
+        _allSearchItemsBackup = _matchingCharts.Where(chart => SelectedSection switch
+        {
+            1 => !chart.IsCommunitySource && !AlbumCollectionService.IsPersonalRepositoryName(chart.SourceCategoryName),
+            2 => !chart.IsCommunitySource && AlbumCollectionService.IsPersonalRepositoryName(chart.SourceCategoryName),
+            3 => chart.IsCommunitySource,
+            _ => true
+        }).ToList();
+        _lastChartCount = _allSearchItemsBackup.Count;
+        TotalPages = Math.Max(1, (_lastChartCount + PageSize - 1) / PageSize);
+        _loadedPages.Clear();
+        return LoadPageAsync(1);
+    }
 
     public bool HasSearchResults => SearchResults.Count > 0;
 
@@ -426,7 +454,7 @@ public partial class AlbumCollectionViewModel : ObservableObject
 
     public bool CanLoadNext => CurrentPage < TotalPages && !IsLoading;
     public bool CanLoadPrev => CurrentPage > 1 && !IsLoading;
-    public string ViewModeToolTip => IsListMode ? "切换为封面模式" : "切换为列表模式";
+    public string ViewModeToolTip => I18nService.Instance[IsListMode ? "Album_Grid" : "Album_List"];
     public string ViewModeIconData => IsListMode
         ? "M796.444444 1024 227.555556 1024C102.4 1024 0 921.6 0 796.444444L0 227.555556C0 102.4 102.4 0 227.555556 0L796.444444 0C921.6 0 1024 102.4 1024 227.555556L1024 796.444444C1024 921.6 921.6 1024 796.444444 1024ZM910.222222 227.555556C910.222222 164.807111 859.192889 113.777778 796.444444 113.777778L227.555556 113.777778C164.807111 113.777778 113.777778 164.807111 113.777778 227.555556L113.777778 796.444444C113.777778 859.192889 164.807111 910.222222 227.555556 910.222222L796.444444 910.222222C859.192889 910.222222 910.222222 859.192889 910.222222 796.444444L910.222222 227.555556ZM739.555556 796.444444 512 796.444444C480.711111 796.444444 455.111111 770.844444 455.111111 739.555556 455.111111 708.266667 480.711111 682.666667 512 682.666667L739.555556 682.666667C770.844444 682.666667 796.444444 708.266667 796.444444 739.555556 796.444444 770.844444 770.844444 796.444444 739.555556 796.444444ZM739.555556 568.888889 512 568.888889C480.711111 568.888889 455.111111 543.288889 455.111111 512 455.111111 480.711111 480.711111 455.111111 512 455.111111L739.555556 455.111111C770.844444 455.111111 796.444444 480.711111 796.444444 512 796.444444 543.288889 770.844444 568.888889 739.555556 568.888889ZM739.555556 341.333333 512 341.333333C480.711111 341.333333 455.111111 315.733333 455.111111 284.444444 455.111111 253.155556 480.711111 227.555556 512 227.555556L739.555556 227.555556C770.844444 227.555556 796.444444 253.155556 796.444444 284.444444 796.444444 315.733333 770.844444 341.333333 739.555556 341.333333ZM284.444444 796.444444C253.041778 796.444444 227.555556 770.958222 227.555556 739.555556 227.555556 708.152889 253.041778 682.666667 284.444444 682.666667 315.847111 682.666667 341.333333 708.152889 341.333333 739.555556 341.333333 770.958222 315.847111 796.444444 284.444444 796.444444ZM284.444444 568.888889C253.041778 568.888889 227.555556 543.402667 227.555556 512 227.555556 480.597333 253.041778 455.111111 284.444444 455.111111 315.847111 455.111111 341.333333 480.597333 341.333333 512 341.333333 543.402667 315.847111 568.888889 284.444444 568.888889ZM284.444444 341.333333C253.041778 341.333333 227.555556 315.847111 227.555556 284.444444 227.555556 253.041778 253.041778 227.555556 284.444444 227.555556 315.847111 227.555556 341.333333 253.041778 341.333333 284.444444 341.333333 315.847111 315.847111 341.333333 284.444444 341.333333Z"
         : "M905.846154 0h-708.923077A196.923077 196.923077 0 0 0 0 196.923077v630.153846A196.923077 196.923077 0 0 0 196.923077 1024h708.923077a196.923077 196.923077 0 0 0 196.923077-196.923077v-630.153846A196.923077 196.923077 0 0 0 905.846154 0z m-708.923077 945.230769A118.153846 118.153846 0 0 1 78.769231 827.076923v-630.153846A118.153846 118.153846 0 0 1 196.923077 78.769231h708.923077A118.153846 118.153846 0 0 1 1024 196.923077V472.615385a464.738462 464.738462 0 0 0-393.846154 454.498461V945.230769z m708.923077 0H708.923077v-18.904615A385.969231 385.969231 0 0 1 1024 551.384615v275.692308a118.153846 118.153846 0 0 1-118.153846 118.153846z M393.846154 236.307692a157.538462 157.538462 0 1 0 157.538461 157.538462 157.538462 157.538462 0 0 0-157.538461-157.538462z m0 236.307693a78.769231 78.769231 0 1 1 78.769231-78.769231 78.769231 78.769231 0 0 1-78.769231 78.769231z";
@@ -533,6 +561,7 @@ public partial class AlbumCollectionViewModel : ObservableObject
                 SearchResults.Add(chart);
             }
             OnPropertyChanged(nameof(HasSearchResults));
+            OnPropertyChanged(nameof(ShowEmptySection));
             UpdateStatusMessage();
             RequestedSearchScrollY = 0;
 
@@ -560,7 +589,7 @@ public partial class AlbumCollectionViewModel : ObservableObject
             {
                 switch (item)
                 {
-                    case DesignerCategoryItemViewModel designer when designer.CoverImage == null:
+                    case DesignerCategoryItemViewModel designer when !designer.CoverChecked:
                         tasks.Add(Task.Run(async () =>
                         {
                             await _coverSemaphore.WaitAsync();
@@ -656,7 +685,8 @@ public partial class AlbumCollectionViewModel : ObservableObject
 
         if (IsSearching)
         {
-            StatusMessage = $"匹配 {_lastChartCount} 个搜索结果";
+            StatusMessage = I18nService.Instance.CurrentLanguage == "en-US"
+                ? $"{_lastChartCount} charts" : $"匹配 {_lastChartCount} 张谱面";
             return;
         }
 
@@ -762,26 +792,15 @@ public partial class AlbumCollectionViewModel : ObservableObject
 
             if (ct.IsCancellationRequested) return;
 
-            _lastChartCount = allChartResults.Count;
-            _allSearchItemsBackup = allChartResults;
-            TotalPages = Math.Max(1, (int)Math.Ceiling((double)_allSearchItemsBackup.Count / PageSize));
-            _loadedPages.Clear();
-
-            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-            {
-                Categories.Clear();
-                foreach (var cat in filteredCats) Categories.Add(cat);
-
-                PersonalRepositoryCategories.Clear();
-                foreach (var cat in filteredPersonalRepoCats) PersonalRepositoryCategories.Add(cat);
-                
-                CommunityCategories.Clear();
-                foreach (var cat in filteredCommCats) CommunityCategories.Add(cat);
-
-                RefreshListModeColumns();
-            });
-
-            await LoadPageAsync(1);
+            _matchingCharts = allChartResults;
+            Categories.Clear();
+            foreach (var cat in filteredCats) Categories.Add(cat);
+            PersonalRepositoryCategories.Clear();
+            foreach (var cat in filteredPersonalRepoCats) PersonalRepositoryCategories.Add(cat);
+            CommunityCategories.Clear();
+            foreach (var cat in filteredCommCats) CommunityCategories.Add(cat);
+            UpdateSections();
+            await FilterChartResultsAsync();
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
@@ -852,11 +871,12 @@ public partial class AlbumCollectionViewModel : ObservableObject
     {
         _gifPlaybackCts?.Cancel();
         _chartDownloadViewModel.StopPlayback();
-        foreach (var item in _allSearchItemsBackup)
+        foreach (var item in _matchingCharts)
         {
             item.CoverImage = null;
         }
         _allSearchItemsBackup.Clear();
+        _matchingCharts.Clear();
         _loadedPages.Clear();
         CurrentPage = 1;
         TotalPages = 1;
@@ -879,7 +899,7 @@ public partial class AlbumCollectionViewModel : ObservableObject
             CommunityCategories.Clear();
             foreach (var cat in _allCommunityCategoriesBackup) CommunityCategories.Add(cat);
         }
-        RefreshListModeColumns();
+        UpdateSections();
         UpdateStatusMessage();
     }
 
@@ -1108,14 +1128,10 @@ public partial class AlbumCollectionViewModel : ObservableObject
         {
             EnsureDownloadViewModelSubscription();
             IsLoading = false;
-            IsEmpty = !Categories.Any() && !PersonalRepositoryCategories.Any() && !CommunityCategories.Any();
             var baselineCollections = await _collectionService.GetLocalCollectionsAsync();
             StartBackgroundSync(baselineCollections);
             return;
         }
-
-        IsLoading = true;
-        IsEmpty = false;
 
         if (!_isSyncing)
         {
@@ -1124,11 +1140,12 @@ public partial class AlbumCollectionViewModel : ObservableObject
 
         EnsureDownloadViewModelSubscription();
 
+        IsLoading = true;
         // 1. 优先加载本地缓存数据 (如果有的话)
         var collections = await _collectionService.GetLocalCollectionsAsync();
         await LoadCategoriesAsync(collections);
         
-        if (Categories.Count > 0)
+        if (FolderCount > 0)
         {
             IsLoading = false; // 有本地数据先展示
         }
@@ -1325,7 +1342,7 @@ public partial class AlbumCollectionViewModel : ObservableObject
         }
 
         ReorderPersonalRepositoryCategories();
-        RefreshListModeColumns();
+        UpdateSections();
 
         _allCategoriesBackup.Clear();
         _allCategoriesBackup.AddRange(Categories);
@@ -1334,9 +1351,13 @@ public partial class AlbumCollectionViewModel : ObservableObject
         _allCommunityCategoriesBackup.Clear();
         _allCommunityCategoriesBackup.AddRange(CommunityCategories);
 
-        IsEmpty = !Categories.Any() && !PersonalRepositoryCategories.Any() && !CommunityCategories.Any();
 
-        await EnsureCategoryCoversLoadedAsync(Categories.Take(6));
+        if (!string.IsNullOrWhiteSpace(SearchText))
+        {
+            await SearchAndFilterAsync(SearchText);
+            return;
+        }
+        await EnsureCategoryCoversLoadedAsync(Categories.Take(12));
         await EnsureCategoryCoversLoadedAsync(PersonalRepositoryCategories.Take(3));
         await EnsureCommunityCoversLoadedAsync(CommunityCategories.Take(3));
     }
@@ -1390,30 +1411,6 @@ public partial class AlbumCollectionViewModel : ObservableObject
         }
     }
 
-    private void RefreshListModeColumns()
-    {
-        SplitIntoColumns(Categories, CategoryListLeftColumn, CategoryListRightColumn);
-        SplitIntoColumns(PersonalRepositoryCategories, PersonalRepositoryListLeftColumn, PersonalRepositoryListRightColumn);
-    }
-
-    private static void SplitIntoColumns<T>(
-        IEnumerable<T> source,
-        ObservableCollection<T> leftColumn,
-        ObservableCollection<T> rightColumn)
-    {
-        leftColumn.Clear();
-        rightColumn.Clear();
-
-        var index = 0;
-        foreach (var item in source)
-        {
-            if (index++ % 2 == 0)
-                leftColumn.Add(item);
-            else
-                rightColumn.Add(item);
-        }
-    }
-
     private static int GetPersonalRepositorySortIndex(DesignerCategoryItemViewModel item)
     {
         if (item.Category?.Name != null &&
@@ -1429,19 +1426,20 @@ public partial class AlbumCollectionViewModel : ObservableObject
 
     public void ReleaseResources()
     {
-        foreach (var item in Categories)
+        foreach (var item in _allCategoriesBackup)
             item.ReleaseResources();
 
-        foreach (var item in PersonalRepositoryCategories)
+        foreach (var item in _allPersonalRepositoryCategoriesBackup)
             item.ReleaseResources();
 
-        foreach (var item in CommunityCategories)
+        foreach (var item in _allCommunityCategoriesBackup)
             item.ReleaseResources();
 
-        foreach (var item in _allSearchItemsBackup)
+        foreach (var item in _matchingCharts)
             item.CoverImage = null;
         
         _allSearchItemsBackup.Clear();
+        _matchingCharts.Clear();
         _loadedPages.Clear();
         CurrentPage = 1;
         TotalPages = 1;
@@ -1449,12 +1447,19 @@ public partial class AlbumCollectionViewModel : ObservableObject
         Categories.Clear();
         PersonalRepositoryCategories.Clear();
         CommunityCategories.Clear();
-        ClearSearch(); // 释放搜索结果内存并清空文本框
+        _allCategoriesBackup.Clear();
+        _allPersonalRepositoryCategoriesBackup.Clear();
+        _allCommunityCategoriesBackup.Clear();
+        SearchResults.Clear();
+        OnPropertyChanged(nameof(HasSearchResults));
+        IsSearching = false;
+        SelectedSection = 0;
+        UpdateSections();
+        ClearSearch();
         _chartDownloadViewModel.PropertyChanged -= OnDownloadViewModelPropertyChanged;
         _isDownloadViewModelSubscribed = false;
         _isInitialized = false;
         IsLoading = false;
-        IsEmpty = false;
         ScrollOffset = 0; // 同时也重置位置缓存
         RuntimeLog.Write("AlbumCollectionVM", "Released album collection folder and scroll position cache.");
     }

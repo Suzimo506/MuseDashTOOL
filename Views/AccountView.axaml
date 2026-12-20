@@ -12,386 +12,268 @@
 
     <UserControl.Resources>
         <conv:AccuracyColorConverter x:Key="AccuracyColorConverter"/>
-        <ControlTheme x:Key="AccountIconBtn" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="8"/>
+        <ControlTheme x:Key="AccountAction" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="Height" Value="36"/>
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Border Name="Root"
-                            Background="Transparent"
-                            CornerRadius="6"
-                            Padding="{TemplateBinding Padding}">
-                        <ContentPresenter Content="{TemplateBinding Content}"
-                                          HorizontalAlignment="Center"
-                                          VerticalAlignment="Center"/>
+                    <Border Name="Surface" Background="{TemplateBinding Background}" RenderTransform="translateY(0px)"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                            CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
+                        <Border.Transitions>
+                            <Transitions>
+                                <BrushTransition Property="BorderBrush" Duration="0:0:0.14"/>
+                                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.14" Easing="CubicEaseOut"/>
+                            </Transitions>
+                        </Border.Transitions>
+                        <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                 </ControlTemplate>
             </Setter>
-            <Style Selector="^:pointerover /template/ Border#Root">
-                <Setter Property="Opacity" Value="0.78"/>
+            <Style Selector="^:pointerover /template/ Border#Surface">
+                <Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/>
+                <Setter Property="RenderTransform" Value="translateY(-2px)"/>
             </Style>
-            <Style Selector="^:pressed /template/ Border#Root">
-                <Setter Property="Opacity" Value="0.58"/>
+            <Style Selector="^:pressed /template/ Border#Surface">
+                <Setter Property="RenderTransform" Value="translateY(1px)"/>
             </Style>
-        </ControlTheme>
-
-        <!-- 工具栏小按钮主题：强力隔离方案，彻底解决灰色背景 -->
-        <ControlTheme x:Key="ToolbarSmallBtn" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="10,6"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="CornerRadius" Value="6"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.1"/>
-                </Transitions>
-            </Setter>
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Name="Root"
-                            Background="Transparent"
-                            CornerRadius="{TemplateBinding CornerRadius}"
-                            Padding="{TemplateBinding Padding}"
-                            RenderTransform="none">
-                        <ContentPresenter Content="{TemplateBinding Content}"
-                                          HorizontalAlignment="Center"
-                                          VerticalAlignment="Center"/>
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-            <Style Selector="^:pointerover /template/ Border#Root">
-                <Setter Property="Background" Value="Transparent"/>
-                <Setter Property="Opacity" Value="0.75"/>
-            </Style>
-            <Style Selector="^:pressed /template/ Border#Root">
-                <Setter Property="Background" Value="Transparent"/>
-                <Setter Property="RenderTransform" Value="scale(0.95)"/>
+            <Style Selector="^:disabled">
+                <Setter Property="Opacity" Value="0.5"/>
             </Style>
         </ControlTheme>
     </UserControl.Resources>
-
     <UserControl.Styles>
-        <Style Selector="Border.ProfileBand">
-            <Setter Property="Background" Value="{DynamicResource ModCardBgBrush}"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="22,18"/>
+        <Style Selector="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
-
+        <Style Selector="TextBlock.Caption">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style Selector="TextBlock.Stat">
+            <Setter Property="FontSize" Value="21"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+        <Style Selector="TextBlock.Rating">
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="FontSize" Value="31"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Margin" Value="12,0,0,0"/>
+        </Style>
+        <Style Selector="Border.Panel">
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+        </Style>
+        <Style Selector="Border.RatingPanel">
+            <Setter Property="Padding" Value="16,13"/>
+        </Style>
+        <Style Selector="Border.Mark">
+            <Setter Property="Width" Value="42"/>
+            <Setter Property="Height" Value="42"/>
+            <Setter Property="CornerRadius" Value="13"/>
+            <Setter Property="Margin" Value="0,0,12,0"/>
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+        </Style>
+        <Style Selector="Path.Symbol">
+            <Setter Property="Stroke" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="StrokeLineCap" Value="Round"/>
+            <Setter Property="StrokeJoin" Value="Round"/>
+            <Setter Property="StrokeThickness" Value="1.8"/>
+            <Setter Property="Width" Value="24"/>
+            <Setter Property="Height" Value="24"/>
+        </Style>
+        <Style Selector="PathIcon">
+            <Setter Property="Width" Value="16"/>
+            <Setter Property="Height" Value="16"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+        <Style Selector="ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalContentAlignment="Stretch"/>
+                </ControlTemplate>
+            </Setter>
+        </Style>
         <Style Selector="Border.RecordRow">
-            <Setter Property="Background" Value="#12000000"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="12"/>
-            <Setter Property="Margin" Value="0,0,0,10"/>
+            <Setter Property="BorderThickness" Value="0,1,0,0"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ShellDividerBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="12,9,22,9"/>
         </Style>
-
-        <!-- 搜索匹配高亮样式 -->
+        <Style Selector="Border.RecordRow:pointerover">
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
+        </Style>
         <Style Selector="Border.RecordRow.SearchMatch">
-            <Setter Property="Background" Value="#45FF69B4"/>
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
         </Style>
     </UserControl.Styles>
 
-    <Grid RowDefinitions="Auto,Auto,*" Margin="24">
-        <!-- 个人信息 -->
-        <Border Grid.Row="0" Classes="ProfileBand" Margin="0,0,0,18">
-            <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" RowDefinitions="Auto">
-                <StackPanel Grid.Column="0" Spacing="8" VerticalAlignment="Center" Margin="0,0,30,0">
-                    <TextBlock Text="{Binding Nickname}"
-                               FontSize="28"
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource ThemeTextMainBrush}"
-                               TextTrimming="CharacterEllipsis"
-                               IsVisible="{Binding !IsManualUidInputVisible}"/>
-                    <StackPanel Orientation="Horizontal"
-                                Spacing="10"
-                                IsVisible="{Binding IsManualUidInputVisible}">
-                        <TextBox Text="{Binding ManualUidText, Mode=TwoWay}"
-                                 Watermark="{Binding [Account_ManualUidWatermark], Source={x:Static i18n:I18nService.Instance}}"
-                                 Width="330"
-                                 Height="38"
-                                 FontSize="18"
-                                 FontWeight="Bold"
-                                 Padding="12,4"
-                                 VerticalContentAlignment="Center"
-                                 Background="#18000000"
-                                 BorderBrush="{DynamicResource SvgIconBrush}"
-                                 BorderThickness="1"
-                                 CornerRadius="8"
-                                 Foreground="{DynamicResource ThemeTextMainBrush}">
-                            <TextBox.KeyBindings>
-                                <KeyBinding Command="{Binding SaveManualUidCommand}" Gesture="Enter"/>
-                            </TextBox.KeyBindings>
-                        </TextBox>
-                        <Button Command="{Binding SaveManualUidCommand}"
-                                IsEnabled="{Binding CanSaveManualUid}"
-                                Width="76"
-                                Height="38"
-                                Padding="0"
-                                Background="{DynamicResource SvgIconBrush}"
-                                Foreground="White"
-                                BorderThickness="0"
-                                CornerRadius="8"
-                                HorizontalContentAlignment="Center"
-                                VerticalContentAlignment="Center"
-                                Cursor="Hand">
-                            <TextBlock Text="{Binding [Account_SaveManualUid], Source={x:Static i18n:I18nService.Instance}}"
-                                       FontSize="15"
-                                       FontWeight="Bold"/>
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="14">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="22" RowDefinitions="Auto,Auto">
+            <Grid ColumnDefinitions="Auto,*">
+                <Border Classes="Mark" Width="48" Height="48" CornerRadius="24">
+                    <Path Classes="Symbol" Data="M16 8 A4 4 0 1 1 8 8 A4 4 0 1 1 16 8 M4 21 C4 13 20 13 20 21"/>
+                </Border>
+                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Nickname}" FontSize="24" FontWeight="Bold" ToolTip.Tip="{Binding Nickname}"/>
+                    <TextBlock Classes="Caption" Text="{Binding StatusMessage}" ToolTip.Tip="{Binding StatusMessage}"/>
+                </StackPanel>
+            </Grid>
+            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                <TextBlock Classes="Caption" Text="{Binding [Str_001], Source={x:Static i18n:I18nService.Instance}}"/>
+                <TextBlock Classes="Stat" Text="{Binding RecordsCount}"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center">
+                <TextBlock Classes="Caption" Text="{Binding [Str_002], Source={x:Static i18n:I18nService.Instance}}"/>
+                <TextBlock Classes="Stat" Text="{Binding PerfectsCount}"/>
+            </StackPanel>
+            <StackPanel Grid.Column="3" Spacing="3" VerticalAlignment="Center">
+                <TextBlock Classes="Caption" Text="{Binding [Str_004], Source={x:Static i18n:I18nService.Instance}}"/>
+                <TextBlock Classes="Stat" Text="{Binding AverageAccuracy}"/>
+            </StackPanel>
+            <Button Grid.Column="4" Theme="{StaticResource AccountAction}" Command="{Binding RefreshCommand}"
+                    IsEnabled="{Binding !IsLoading}" ToolTip.Tip="{Binding [Str_005], Source={x:Static i18n:I18nService.Instance}}">
+                <PathIcon Data="M874.666667 512a362.666667 362.666667 0 0 1-623.36 252.16l-72.533334 72.533333A465.066667 465.066667 0 0 0 977.066667 512h-102.4zM149.333333 512a362.666667 362.666667 0 0 1 623.36-252.16l-92.16 92.16H938.666667V93.866667l-93.44 93.44A465.066667 465.066667 0 0 0 46.933333 512h102.4z"/>
+            </Button>
+            <Grid Grid.Row="1" Grid.ColumnSpan="5" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,12,0,0"
+                  IsVisible="{Binding IsManualUidInputVisible}">
+                <TextBox Text="{Binding ManualUidText, Mode=TwoWay}" Height="36" Padding="12,4" MaxLength="64" VerticalContentAlignment="Center"
+                         Watermark="{Binding [Account_ManualUidWatermark], Source={x:Static i18n:I18nService.Instance}}">
+                    <TextBox.KeyBindings>
+                        <KeyBinding Command="{Binding SaveManualUidCommand}" Gesture="Enter"/>
+                    </TextBox.KeyBindings>
+                </TextBox>
+                <Button Grid.Column="1" Command="{Binding SaveManualUidCommand}" Theme="{StaticResource AccountAction}"
+                        Padding="18,6" Background="{DynamicResource SvgIconBrush}" BorderBrush="{DynamicResource SvgIconBrush}">
+                    <TextBlock Text="{Binding [Account_SaveManualUid], Source={x:Static i18n:I18nService.Instance}}"
+                               Foreground="{DynamicResource SvgIconContrastBrush}" FontWeight="Bold"/>
+                </Button>
+            </Grid>
+        </Grid>
+
+        <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="14">
+            <Border Classes="Panel RatingPanel" ToolTip.Tip="{Binding WebHint}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Border Classes="Mark">
+                        <Path Classes="Symbol" Data="M22 12 A10 10 0 1 1 2 12 A10 10 0 1 1 22 12 M2 12 H22 M12 2 C5 8 5 16 12 22 C19 16 19 8 12 2 Z"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                        <TextBlock Text="{Binding WebCaption}" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding WebDetail}" Classes="Caption"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding RelativeLevel}" Classes="Rating"/>
+                </Grid>
+            </Border>
+            <Border Grid.Column="1" Classes="Panel RatingPanel" ToolTip.Tip="{Binding GameHint}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Border Classes="Mark">
+                        <Path Classes="Symbol" Data="M3 9 Q4 5 8 5 H16 Q20 5 21 9 L22.6 16 Q23.1 19 20.5 19 Q19 19 16 16 H8 Q5 19 3.5 19 Q0.9 19 1.4 16 Z M5.5 10.5 H9.5 M7.5 8.5 V12.5 M15 11.6 H15.3 M17.4 9.4 H17.7"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                        <TextBlock Text="{Binding GameCaption}" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding GameDetail}" Classes="Caption"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding GameB50}" Classes="Rating"/>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="2" Classes="Panel" ClipToBounds="True">
+            <Grid RowDefinitions="Auto,Auto,*">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10" Margin="18,13,16,12">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="12">
+                        <TextBlock Text="{Binding RecordsTitle}" FontSize="18" FontWeight="Bold"/>
+                        <TextBlock Text="musedash.moe" Classes="Caption"/>
+                    </StackPanel>
+                    <Button Grid.Column="1" Theme="{StaticResource AccountAction}" Command="{Binding CycleSortModeCommand}"
+                            IsVisible="{Binding HasRecords}" ToolTip.Tip="{Binding [Str_006], Source={x:Static i18n:I18nService.Instance}}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z"/>
+                            <TextBlock Text="{Binding SortLabel}"/>
+                        </StackPanel>
+                    </Button>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="5" IsVisible="{Binding HasRecords}">
+                        <Button Command="{Binding SearchPrevCommand}" IsVisible="{Binding HasSearchResults}" Theme="{StaticResource AccountAction}"
+                                ToolTip.Tip="{Binding [Str_007], Source={x:Static i18n:I18nService.Instance}}">
+                            <PathIcon Width="9" Height="13" Data="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
+                        </Button>
+                        <TextBlock Text="{Binding SearchStatus}" Classes="Caption"/>
+                        <Button Command="{Binding SearchNextCommand}" IsVisible="{Binding HasSearchResults}" Theme="{StaticResource AccountAction}"
+                                ToolTip.Tip="{Binding [Str_008], Source={x:Static i18n:I18nService.Instance}}">
+                            <PathIcon Width="9" Height="13" Data="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>
                         </Button>
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <Border Background="#22000000" CornerRadius="4" Padding="8,2">
-                            <TextBlock Text="{Binding StatusMessage}"
-                                       FontSize="12"
-                                       Foreground="{DynamicResource ThemeTextSubBrush}"
-                                       TextTrimming="CharacterEllipsis"/>
-                        </Border>
-                    </StackPanel>
-                </StackPanel>
-
-                <StackPanel Grid.Column="1"
-                            Spacing="6"
-                            Width="110"
-                            VerticalAlignment="Center"
-                            HorizontalAlignment="Right">
-                    <TextBlock Text="{Binding [Str_001], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" HorizontalAlignment="Right"/>
-                    <TextBlock Text="{Binding RecordsCount}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}" HorizontalAlignment="Right"/>
-                </StackPanel>
-
-                <StackPanel Grid.Column="2"
-                            Spacing="6"
-                            Width="90"
-                            VerticalAlignment="Center"
-                            HorizontalAlignment="Right">
-                    <TextBlock Text="{Binding [Str_002], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" HorizontalAlignment="Right"/>
-                    <TextBlock Text="{Binding PerfectsCount}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}" HorizontalAlignment="Right"/>
-                </StackPanel>
-
-                <Grid Grid.Column="3" RowDefinitions="Auto,Auto" ColumnDefinitions="92,Auto" Margin="26,0,18,0" VerticalAlignment="Center" RowSpacing="8" ColumnSpacing="14">
-                    <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding [Str_003], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding RelativeLevel}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding [Str_004], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding AverageAccuracy}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    <Grid Grid.Column="3" Width="200" IsVisible="{Binding HasRecords}">
+                        <TextBox Height="36" Text="{Binding SearchText, Mode=TwoWay}" Padding="12,4,42,4" VerticalContentAlignment="Center"
+                                 KeyDown="OnSearchBoxKeyDown" LostFocus="OnSearchBoxLostFocus"
+                                 Watermark="{Binding [Str_009], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <Button Theme="{StaticResource AccountAction}" HorizontalAlignment="Right" Background="Transparent" BorderBrush="Transparent"
+                                Command="{Binding SearchConfirmCommand}" PointerPressed="OnSearchButtonPointerPressed"
+                                ToolTip.Tip="{Binding [Str_010], Source={x:Static i18n:I18nService.Instance}}">
+                            <PathIcon Data="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+                        </Button>
+                    </Grid>
                 </Grid>
+                <Border Grid.Row="1" Background="{DynamicResource ControlBgBrush}" Padding="12,8,22,8" IsVisible="{Binding HasRecords}">
+                    <Grid ColumnDefinitions="40,*,138,75,100,101">
+                        <TextBlock Text="#" Classes="Caption" HorizontalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding SongLabel}" Classes="Caption" Margin="6,0,0,0"/>
+                        <TextBlock Grid.Column="2" Text="{Binding DifficultyLabel}" Classes="Caption"/>
+                        <TextBlock Grid.Column="3" Text="{Binding RankLabel}" Classes="Caption" HorizontalAlignment="Right"/>
+                        <TextBlock Grid.Column="4" Text="{Binding ScoreLabel}" Classes="Caption" HorizontalAlignment="Right"/>
+                        <TextBlock Grid.Column="5" Text="{Binding AccuracyLabel}" Classes="Caption" HorizontalAlignment="Right"/>
+                    </Grid>
+                </Border>
 
-                <Button Grid.Column="4"
-                        Theme="{StaticResource AccountIconBtn}"
-                        Command="{Binding RefreshCommand}"
-                        IsEnabled="{Binding !IsLoading}"
-                        HorizontalAlignment="Right"
-                        VerticalAlignment="Center"
-                        Margin="0,0,-8,0"
-                        ToolTip.Tip="{Binding [Str_005], Source={x:Static i18n:I18nService.Instance}}">
-                    <PathIcon Data="M874.666667 512a362.666667 362.666667 0 0 1-623.36 252.16l-72.533334 72.533333A465.066667 465.066667 0 0 0 977.066667 512h-102.4zM149.333333 512a362.666667 362.666667 0 0 1 623.36-252.16l-92.16 92.16H938.666667V93.866667l-93.44 93.44A465.066667 465.066667 0 0 0 46.933333 512h102.4z"
-                              Width="22"
-                              Height="22"
-                              Foreground="{DynamicResource SvgIconBrush}"/>
-                </Button>
-
-            </Grid>
-        </Border>
-
-        <!-- 工具栏：排序 + 搜索 -->
-        <Border Grid.Row="1"
-                Background="{DynamicResource ModCardBgBrush}"
-                CornerRadius="8"
-                Padding="12,8"
-                Margin="0,0,0,14"
-                IsVisible="{Binding !IsLoading}">
-            <Grid ColumnDefinitions="Auto,*,Auto">
-                <!-- 左侧：排序按钮 -->
-                <Button Grid.Column="0"
-                        Theme="{StaticResource ToolbarSmallBtn}"
-                        Command="{Binding CycleSortModeCommand}"
-                        ToolTip.Tip="{Binding [Str_006], Source={x:Static i18n:I18nService.Instance}}">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <PathIcon Data="M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z"
-                                  Width="14"
-                                  Height="14"
-                                  Foreground="{DynamicResource SvgIconBrush}"/>
-                        <TextBlock Text="{Binding SortLabel}"
-                                   FontSize="12"
-                                   Foreground="{DynamicResource ThemeTextSubBrush}"
-                                   VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Button>
-
-                <!-- 右侧：搜索区域 -->
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
-                    <!-- 上一项 -->
-                    <Button Theme="{StaticResource ToolbarSmallBtn}"
-                            Command="{Binding SearchPrevCommand}"
-                            IsVisible="{Binding HasSearchResults}"
-                            Padding="6,6"
-                            ToolTip.Tip="{Binding [Str_007], Source={x:Static i18n:I18nService.Instance}}">
-                        <PathIcon Data="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"
-                                  Width="14"
-                                  Height="14"
-                                  Foreground="{DynamicResource SvgIconBrush}"/>
-                    </Button>
-
-                    <!-- 搜索状态 -->
-                    <TextBlock Text="{Binding SearchStatus}"
-                               FontSize="11"
-                               Foreground="{DynamicResource ThemeTextSubBrush}"
-                               VerticalAlignment="Center"
-                               MinWidth="36"
-                               TextAlignment="Center"/>
-
-                    <!-- 下一项 -->
-                    <Button Theme="{StaticResource ToolbarSmallBtn}"
-                            Command="{Binding SearchNextCommand}"
-                            IsVisible="{Binding HasSearchResults}"
-                            Padding="6,6"
-                            ToolTip.Tip="{Binding [Str_008], Source={x:Static i18n:I18nService.Instance}}">
-                        <PathIcon Data="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"
-                                  Width="14"
-                                  Height="14"
-                                  Foreground="{DynamicResource SvgIconBrush}"/>
-                    </Button>
-
-                    <!-- 搜索框 -->
-                    <Border Background="Transparent" CornerRadius="6" Padding="8,0">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBox Grid.Column="0"
-                                     x:Name="SearchBox"
-                                     Text="{Binding SearchText, Mode=TwoWay}"
-                                     Watermark="{Binding [Str_009], Source={x:Static i18n:I18nService.Instance}}"
-                                     FontSize="12"
-                                     MinWidth="140"
-                                     Background="Transparent"
-                                     BorderThickness="0"
-                                     Padding="0,6"
-                                     Foreground="{DynamicResource ThemeTextMainBrush}"
-                                     KeyDown="OnSearchBoxKeyDown"
-                                     LostFocus="OnSearchBoxLostFocus"/>
-                            <Button Grid.Column="1"
-                                    Theme="{StaticResource ToolbarSmallBtn}"
-                                    Command="{Binding SearchConfirmCommand}"
-                                    PointerPressed="OnSearchButtonPointerPressed"
-                                    Padding="4,4"
-                                    ToolTip.Tip="{Binding [Str_010], Source={x:Static i18n:I18nService.Instance}}">
-                                <PathIcon Data="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"
-                                          Width="14"
-                                          Height="14"
-                                          Foreground="{DynamicResource SvgIconBrush}"/>
-                            </Button>
-                        </Grid>
-                    </Border>
+                <StackPanel Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14" IsVisible="{Binding !HasRecords}">
+                    <ProgressBar Width="220" Height="3" IsIndeterminate="{Binding IsLoading}" IsVisible="{Binding IsLoading}"
+                                 Foreground="{DynamicResource SvgIconBrush}" Background="{DynamicResource ControlBgBrush}"/>
+                    <TextBlock Classes="Caption" Text="{Binding StatusMessage}" IsVisible="{Binding !IsLoggedIn}"/>
+                    <TextBlock Classes="Caption" Text="{Binding NoScores}" IsVisible="{Binding IsLoggedIn}"/>
                 </StackPanel>
-            </Grid>
-        </Border>
-
-        <!-- 加载态 -->
-        <Border Grid.Row="2" IsVisible="{Binding IsLoading}" Background="Transparent">
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14">
-                <ProgressBar IsIndeterminate="True"
-                             Width="220"
-                             Height="3"
-                             Foreground="{DynamicResource SvgIconBrush}"
-                             Background="#333333"/>
-                <TextBlock Text="{Binding StatusMessage}"
-                           Foreground="{DynamicResource ThemeTextSubBrush}"
-                           HorizontalAlignment="Center"
-                           FontSize="14"/>
-            </StackPanel>
-        </Border>
-
-        <!-- 成绩列表 -->
-        <ScrollViewer Grid.Row="2"
-                      x:Name="RecordScroller"
-                      IsVisible="{Binding !IsLoading}"
-                      ScrollChanged="OnScrollChanged">
-            <StackPanel Spacing="10">
-                <ItemsControl ItemsSource="{Binding RecentPlays}" x:Name="RecordsItemsControl">
-                    <ItemsControl.ItemTemplate>
+                <ListBox Grid.Row="2" Name="RecordsList" ItemsSource="{Binding RecentPlays}" IsVisible="{Binding HasRecords}"
+                         Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="models:PlayerSongRecord">
-                            <Border Classes="RecordRow"
-                                    Classes.SearchMatch="{Binding IsSearchMatch}">
-                                <Grid ColumnDefinitions="32,Auto,*,150" VerticalAlignment="Center">
-                                    <TextBlock Grid.Column="0"
-                                               Text="{Binding DisplayIndex}"
-                                               FontSize="16"
-                                               FontWeight="Bold"
-                                               Foreground="{DynamicResource SvgIconBrush}"
-                                               HorizontalAlignment="Center"
-                                               VerticalAlignment="Center"/>
-
-                                    <Border Grid.Column="1"
-                                            Width="56"
-                                            Height="56"
-                                            CornerRadius="28"
-                                            Margin="0,0,14,0"
-                                            ClipToBounds="True"
-                                            Background="Transparent">
-                                        <Panel>
-                                            <asyncImageLoader:AdvancedImage Source="{Binding CoverUrl}"
-                                                                           Stretch="UniformToFill"
-                                                                           IsVisible="{Binding HasCoverUrl}"/>
-                                            <PathIcon Data="M512 128v533.333333a128 128 0 1 0 85.333333 120.533334V298.666667h213.333334V128H512z"
-                                                      Foreground="#40FFFFFF"
-                                                      Width="28"
-                                                      Height="28"
-                                                      IsVisible="{Binding !HasCoverUrl}"
-                                                      HorizontalAlignment="Center"
-                                                      VerticalAlignment="Center"/>
-                                        </Panel>
-                                    </Border>
-
-                                    <StackPanel Grid.Column="2" Spacing="5" VerticalAlignment="Center" Margin="0,0,18,0">
-                                        <TextBlock Text="{Binding Title}"
-                                                   FontSize="16"
-                                                   FontWeight="Bold"
-                                                   Foreground="{DynamicResource ThemeTextMainBrush}"
-                                                   TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Text="{Binding Author}"
-                                                   FontSize="12"
-                                                   Foreground="{DynamicResource ThemeTextSubBrush}"
-                                                   TextTrimming="CharacterEllipsis"/>
-                                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                            <Border Background="#22FF6699" CornerRadius="3" Padding="5,1">
-                                                <TextBlock Text="{Binding Level}"
-                                                           FontSize="11"
-                                                           Foreground="{DynamicResource SvgIconBrush}"/>
-                                            </Border>
-                                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                                <PathIcon Data="M21 2H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h7v2H8v2h8v-2h-2v-2h7c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H3V4h18v12z"
-                                                          Width="13"
-                                                          Height="13"
-                                                          Foreground="{DynamicResource ThemeTextSubBrush}"/>
-                                                <TextBlock Text="{Binding Rank}"
-                                                           FontSize="12"
-                                                           Foreground="{DynamicResource ThemeTextSubBrush}"
-                                                           VerticalAlignment="Center"/>
-                                            </StackPanel>
+                            <Border Classes="RecordRow" Classes.SearchMatch="{Binding IsSearchMatch}">
+                                <Grid ColumnDefinitions="40,*,138,75,100,101">
+                                    <TextBlock Text="{Binding DisplayIndex}" Classes="Caption" HorizontalAlignment="Center"/>
+                                    <Grid Grid.Column="1" ColumnDefinitions="Auto,*" Margin="6,0,14,0">
+                                        <Border Width="46" Height="46" Background="{DynamicResource ControlBgBrush}"
+                                                ClipToBounds="True" CornerRadius="9" Margin="0,0,12,0">
+                                            <Panel>
+                                                <PathIcon Width="20" Height="20" Data="M512 128v533.333333a128 128 0 1 0 85.333333 120.533334V298.666667h213.333334V128H512z" Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
+                                                <asyncImageLoader:AdvancedImage Source="{Binding CoverUrl}" Stretch="UniformToFill" IsVisible="{Binding HasCoverUrl}"/>
+                                            </Panel>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3" ToolTip.Tip="{Binding Title}">
+                                            <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Author}" Classes="Caption"/>
                                         </StackPanel>
-                                    </StackPanel>
-
-                                    <StackPanel Grid.Column="3" Spacing="5" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                        <TextBlock Text="{Binding Accuracy}"
-                                                   FontSize="18"
-                                                   FontWeight="Bold"
-                                                   Foreground="{Binding Accuracy, Converter={StaticResource AccuracyColorConverter}}"
-                                                   TextAlignment="Right"
-                                                   HorizontalAlignment="Right"/>
-                                        <TextBlock Text="{Binding Score}"
-                                                   FontSize="12"
-                                                   Foreground="{DynamicResource ThemeTextSubBrush}"
-                                                   TextAlignment="Right"/>
-                                    </StackPanel>
+                                    </Grid>
+                                    <TextBlock Grid.Column="2" Text="{Binding Level}" FontSize="14" Foreground="{DynamicResource ThemeTextSubBrush}"/>
+                                    <TextBlock Grid.Column="3" Text="{Binding Rank}" FontSize="14" HorizontalAlignment="Right"/>
+                                    <TextBlock Grid.Column="4" Text="{Binding Score}" FontSize="14" HorizontalAlignment="Right"/>
+                                    <TextBlock Grid.Column="5" Text="{Binding Accuracy}" FontSize="16" FontWeight="Bold"
+                                               Foreground="{Binding Accuracy, Converter={StaticResource AccuracyColorConverter}}" HorizontalAlignment="Right"/>
                                 </Grid>
                             </Border>
                         </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </StackPanel>
-        </ScrollViewer>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Border>
     </Grid>
 </UserControl>

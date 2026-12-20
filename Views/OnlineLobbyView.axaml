@@ -21,10 +21,16 @@
                 <ControlTemplate>
                     <Border Name="RootBorder"
                             Background="{DynamicResource CardBgBrush}"
-                            BorderBrush="{DynamicResource FloatingPanelBorder}"
+                            BorderBrush="{DynamicResource ShellOutlineBrush}"
                             BorderThickness="1"
-                            CornerRadius="8"
+                            CornerRadius="12"
                             Padding="14,12">
+                        <Border.Transitions>
+                            <Transitions>
+                                <BrushTransition Property="BorderBrush" Duration="0:0:0.18"/>
+                                <BrushTransition Property="Background" Duration="0:0:0.18"/>
+                            </Transitions>
+                        </Border.Transitions>
                         <ContentPresenter Content="{TemplateBinding Content}"/>
                     </Border>
                 </ControlTemplate>
@@ -42,12 +48,12 @@
     <Grid RowDefinitions="Auto,*" RowSpacing="18">
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="16">
             <StackPanel Spacing="4">
-                <TextBlock Text="{Binding [OnlineLobby_Title], Source={x:Static i18n:I18nService.Instance}}"
-                           FontSize="28"
-                           FontWeight="Bold"
-                           HorizontalAlignment="Left"
-                           Foreground="{DynamicResource PageTitleGradientBrush}"/>
-                <TextBlock Text="{Binding StatusText}"
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="11">
+                    <PathIcon Classes="PageMark"/>
+                    <TextBlock Grid.Column="1" Text="{Binding [OnlineLobby_Title], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold"
+                               Foreground="{DynamicResource ThemeTextMainBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                </Grid>
+                <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap"
                            FontSize="13"
                            Foreground="{DynamicResource ThemeTextSubBrush}"/>
             </StackPanel>
@@ -55,9 +61,9 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
 
                 <Border Height="36"
-                        MinWidth="118"
+                        MinWidth="118" MaxWidth="200" ToolTip.Tip="{Binding DisplayName}"
                         Padding="12,0"
-                        CornerRadius="8"
+                        CornerRadius="12"
                         Background="{DynamicResource ControlBgBrush}"
                         BorderBrush="{DynamicResource ControlBorderBrush}"
                         BorderThickness="1">
@@ -79,17 +85,17 @@
             </StackPanel>
         </Grid>
 
-        <Grid Grid.Row="1" ColumnDefinitions="360,*" ColumnSpacing="18">
-            <Border Background="{DynamicResource FloatingPanelBackground}"
-                    BorderBrush="{DynamicResource FloatingPanelBorder}"
+        <Grid Grid.Row="1" ColumnDefinitions="0.34*,0.66*" ColumnSpacing="18">
+            <Border Background="{DynamicResource ModCardBgBrush}"
+                    BorderBrush="{DynamicResource ShellOutlineBrush}"
                     BorderThickness="1"
-                    CornerRadius="8"
+                    CornerRadius="12"
                     Padding="14">
                 <Grid>
                         <TextBlock Text="{Binding [OnlineLobby_NoRooms], Source={x:Static i18n:I18nService.Instance}}"
                                    IsVisible="{Binding !SelectedNodeHasRooms}"
-                                   FontSize="12"
-                                   Foreground="{DynamicResource ThemeTextTertiaryBrush}"
+                                   FontSize="15" TextWrapping="Wrap" TextAlignment="Center"
+                                   Foreground="{DynamicResource CardTextSubBrush}"
                                    VerticalAlignment="Center"
                                    HorizontalAlignment="Center"/>
 
@@ -108,7 +114,7 @@
                                                     <TextBlock Text="{Binding Name}"
                                                                FontSize="14"
                                                                FontWeight="SemiBold"
-                                                               Foreground="{DynamicResource ThemeTextMainBrush}"
+                                                               Foreground="{DynamicResource CardTextMainBrush}"
                                                                TextTrimming="CharacterEllipsis"/>
                                                     <TextBlock Grid.Column="1"
                                                                Text="{Binding StatusText}"
@@ -118,19 +124,19 @@
                                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                                     <TextBlock Text="{Binding HostText}"
                                                                FontSize="12"
-                                                               Foreground="{DynamicResource ThemeTextSubBrush}"
+                                                               Foreground="{DynamicResource CardTextSubBrush}"
                                                                TextTrimming="CharacterEllipsis"/>
                                                     <TextBlock Grid.Column="1"
                                                                Text="{Binding PlayerCountText}"
                                                                FontSize="12"
-                                                               Foreground="{DynamicResource ThemeTextSubBrush}"/>
+                                                               Foreground="{DynamicResource CardTextSubBrush}"/>
                                                 </Grid>
                                                 <WrapPanel>
-                                                    <Border CornerRadius="6" Padding="7,3" Margin="0,0,6,0" Background="#18F25D9C">
-                                                        <TextBlock Text="{Binding PlaylistLabelText}" FontSize="11" Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                                                    <Border CornerRadius="6" Padding="7,3" Margin="0,0,6,0" Background="{DynamicResource AccentSoftBrush}">
+                                                        <TextBlock Text="{Binding PlaylistLabelText}" FontSize="12" Foreground="{DynamicResource CardTextMainBrush}"/>
                                                     </Border>
-                                                    <Border CornerRadius="6" Padding="7,3" Margin="0,0,6,0" Background="#12000000">
-                                                        <TextBlock Text="{Binding PrivacyText}" FontSize="11" Foreground="{DynamicResource ThemeTextSubBrush}"/>
+                                                    <Border CornerRadius="6" Padding="7,3" Margin="0,0,6,0" Background="{DynamicResource ControlBgBrush}">
+                                                        <TextBlock Text="{Binding PrivacyText}" FontSize="12" Foreground="{DynamicResource CardTextSubBrush}"/>
                                                     </Border>
                                                 </WrapPanel>
                                             </StackPanel>
@@ -143,18 +149,18 @@
             </Border>
 
             <Border Grid.Column="1"
-                    Background="{DynamicResource FloatingPanelBackground}"
-                    BorderBrush="{DynamicResource FloatingPanelBorder}"
+                    Background="{DynamicResource ModCardBgBrush}"
+                    BorderBrush="{DynamicResource ShellOutlineBrush}"
                     BorderThickness="1"
-                    CornerRadius="8"
+                    CornerRadius="12"
                     Padding="18">
-                <Grid RowDefinitions="Auto,*">
+                <Grid>
                     <Grid IsVisible="{Binding !HasSelectedRoom}"
                           HorizontalAlignment="Center"
                           VerticalAlignment="Center">
                         <TextBlock Text="{Binding [OnlineLobby_SelectRoomHint], Source={x:Static i18n:I18nService.Instance}}"
-                                   FontSize="18"
-                                   Foreground="{DynamicResource ThemeTextSubBrush}"/>
+                                   FontSize="17" TextWrapping="Wrap" TextAlignment="Center"
+                                   Foreground="{DynamicResource CardTextSubBrush}"/>
                     </Grid>
 
                     <Grid IsVisible="{Binding HasSelectedRoom}"
@@ -163,12 +169,12 @@
                         <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
                             <StackPanel Spacing="4">
                                 <TextBlock Text="{Binding SelectedRoom.Name}"
-                                           FontSize="22"
+                                           FontSize="20" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SelectedRoom.Name}"
                                            FontWeight="Bold"
-                                           Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                                           Foreground="{DynamicResource CardTextMainBrush}"/>
                                 <TextBlock Text="{Binding SelectedRoom.CurrentBattleEntry}"
-                                           FontSize="12"
-                                           Foreground="{DynamicResource ThemeTextSubBrush}"/>
+                                           FontSize="13" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SelectedRoom.CurrentBattleEntry}"
+                                           Foreground="{DynamicResource CardTextSubBrush}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Spacing="4" HorizontalAlignment="Right">
                                 <TextBlock Text="{Binding SelectedRoom.StatusText}"
@@ -177,11 +183,11 @@
                                            HorizontalAlignment="Right"/>
                                  <TextBlock Text="{Binding SelectedRoom.PlaylistLabelText}"
                                             FontSize="12"
-                                            Foreground="{DynamicResource ThemeTextSubBrush}"
+                                            Foreground="{DynamicResource CardTextSubBrush}"
                                             HorizontalAlignment="Right"/>
                                  <TextBlock Text="{Binding SelectedRoom.WatcherText}"
-                                            FontSize="11"
-                                            Foreground="{DynamicResource ThemeTextTertiaryBrush}"
+                                            FontSize="12"
+                                            Foreground="{DynamicResource CardTextSubBrush}"
                                             HorizontalAlignment="Right"/>
                              </StackPanel>
                          </Grid>
@@ -195,38 +201,38 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="models:EnsembleLobbyPlayer">
                                             <Border Background="{DynamicResource CardBgBrush}"
-                                                    BorderBrush="{DynamicResource FloatingPanelBorder}"
+                                                    BorderBrush="{DynamicResource ShellOutlineBrush}"
                                                     BorderThickness="1"
-                                                    CornerRadius="8"
-                                                    Padding="14,12"
+                                                    CornerRadius="12"
+                                                    Padding="12"
                                                     Margin="0,0,0,10">
-                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                                     <StackPanel Spacing="5">
                                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                                             <TextBlock Text="{Binding Name}"
                                                                        FontSize="15"
                                                                        FontWeight="SemiBold"
-                                                                       Foreground="{DynamicResource ThemeTextMainBrush}"
+                                                                       Foreground="{DynamicResource CardTextMainBrush}"
                                                                        TextTrimming="CharacterEllipsis"
                                                                        VerticalAlignment="Center"/>
                                                             <Border Grid.Column="1"
-                                                                    Background="#2E6BFF"
+                                                                    Background="{DynamicResource AccentSoftBrush}"
                                                                     CornerRadius="4"
                                                                     Padding="6,1"
                                                                     VerticalAlignment="Center"
                                                                     IsVisible="{Binding IsFc}">
                                                                 <TextBlock Text="FC"
-                                                                           FontSize="10"
+                                                                           FontSize="12"
                                                                            FontWeight="Bold"
-                                                                           Foreground="White"/>
+                                                                           Foreground="{DynamicResource ThemeAccentBrush}"/>
                                                             </Border>
                                                         </Grid>
                                                         <TextBlock Text="{Binding CharacterText}"
-                                                                   FontSize="12"
-                                                                   Foreground="{DynamicResource ThemeTextSubBrush}"/>
+                                                                   FontSize="12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding CharacterText}"
+                                                                   Foreground="{DynamicResource CardTextSubBrush}"/>
                                                         <TextBlock Text="{Binding JudgeText}"
-                                                                   FontSize="11"
-                                                                   Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
+                                                                   FontSize="12" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource CardTextSubBrush}"/>
                                                     </StackPanel>
                                                     <StackPanel Grid.Column="1"
                                                                 HorizontalAlignment="Right"
@@ -239,7 +245,7 @@
                                                                    Foreground="{Binding AccuracyText, Converter={StaticResource AccuracyColorConverter}}"/>
                                                         <TextBlock Text="{Binding ScoreText}"
                                                                    FontSize="12"
-                                                                   Foreground="{DynamicResource ThemeTextSubBrush}"
+                                                                   Foreground="{DynamicResource CardTextSubBrush}"
                                                                    HorizontalAlignment="Right"/>
                                                     </StackPanel>
                                                     <Border Grid.Column="1"
@@ -267,34 +273,34 @@
                                           HorizontalScrollBarVisibility="Disabled">
                                 <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="10">
                                     <Border Background="{DynamicResource CardBgBrush}"
-                                            BorderBrush="{DynamicResource FloatingPanelBorder}"
+                                            BorderBrush="{DynamicResource ShellOutlineBrush}"
                                             BorderThickness="1"
-                                            CornerRadius="8"
+                                            CornerRadius="12"
                                             Padding="10">
                                         <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
                                             <Grid ColumnDefinitions="*,Auto">
                                                 <TextBlock Text="{Binding [OnlineLobby_ViewerChat], Source={x:Static i18n:I18nService.Instance}}"
                                                            FontSize="13"
                                                            FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                                                           Foreground="{DynamicResource CardTextMainBrush}"/>
                                                 <TextBlock Grid.Column="1"
                                                            Text="{Binding ViewerChatLengthText}"
-                                                           FontSize="11"
-                                                           Foreground="{DynamicResource ThemeTextTertiaryBrush}"
+                                                           FontSize="12"
+                                                           Foreground="{DynamicResource CardTextSubBrush}"
                                                            HorizontalAlignment="Right"/>
                                             </Grid>
 
                                             <Border Grid.Row="1"
-                                                    Background="#10000000"
-                                                    CornerRadius="8"
+                                                    Background="{DynamicResource ControlBgBrush}"
+                                                    CornerRadius="12"
                                                     Padding="8"
                                                     Height="86">
                                                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                                                     <ItemsControl ItemsSource="{Binding SelectedRoom.ViewerChats}">
                                                         <ItemsControl.ItemTemplate>
                                                             <DataTemplate x:DataType="models:EnsembleLobbyChat">
-                                                                <Border Background="#12000000"
-                                                                        CornerRadius="8"
+                                                                <Border Background="{DynamicResource ControlBgBrush}"
+                                                                        CornerRadius="12"
                                                                         Padding="10,8"
                                                                         Margin="0,0,0,8">
                                                                     <TextBlock Text="{Binding DisplayText}"
@@ -325,14 +331,14 @@
                                                             Height="34"
                                                             Padding="12,0"
                                                             Background="{DynamicResource ThemeAccentBrush}"
-                                                            Foreground="White">
+                                                            Foreground="{DynamicResource SvgIconContrastBrush}" BorderThickness="0">
                                                         <TextBlock Text="{Binding [OnlineLobby_Send], Source={x:Static i18n:I18nService.Instance}}"/>
                                                     </Button>
                                                 </Grid>
                                                 <TextBlock Grid.Row="1"
                                                            Text="{Binding ViewerChatCooldownText}"
-                                                           FontSize="11"
-                                                           Foreground="{DynamicResource ThemeTextTertiaryBrush}"
+                                                           FontSize="12"
+                                                           Foreground="{DynamicResource CardTextSubBrush}"
                                                            IsVisible="{Binding HasViewerChatCooldownText}"/>
                                             </Grid>
                                         </Grid>
@@ -340,21 +346,21 @@
 
                                     <Border Grid.Row="1"
                                             Background="{DynamicResource CardBgBrush}"
-                                            BorderBrush="{DynamicResource FloatingPanelBorder}"
+                                            BorderBrush="{DynamicResource ShellOutlineBrush}"
                                             BorderThickness="1"
-                                            CornerRadius="8"
+                                            CornerRadius="12"
                                             Padding="10"
                                             Height="110">
                                         <Grid RowDefinitions="Auto,*" RowSpacing="6">
                                             <TextBlock Text="{Binding [OnlineLobby_GameReplies], Source={x:Static i18n:I18nService.Instance}}"
-                                                       FontSize="11"
-                                                       Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
+                                                       FontSize="12"
+                                                       Foreground="{DynamicResource CardTextSubBrush}"/>
                                             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                                                 <ItemsControl ItemsSource="{Binding SelectedRoom.Chats}">
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate x:DataType="models:EnsembleLobbyChat">
-                                                            <Border Background="#10000000"
-                                                                    CornerRadius="8"
+                                                            <Border Background="{DynamicResource ControlBgBrush}"
+                                                                    CornerRadius="12"
                                                                     Padding="10,8"
                                                                     Margin="0,0,0,8">
                                                                 <TextBlock Text="{Binding DisplayText}"
@@ -371,8 +377,8 @@
 
                                     <StackPanel Grid.Row="2" Spacing="8">
                                         <TextBlock Text="{Binding [OnlineLobby_SendToGameChat], Source={x:Static i18n:I18nService.Instance}}"
-                                                   FontSize="11"
-                                                   Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource CardTextSubBrush}"/>
                                         <ItemsControl ItemsSource="{Binding Phrases}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
@@ -383,7 +389,7 @@
                                                         HorizontalContentAlignment="Left"
                                                         Height="34"
                                                         Padding="12,0"
-                                                        CornerRadius="8"
+                                                        CornerRadius="12"
                                                         Background="{DynamicResource ControlBgBrush}"
                                                         BorderBrush="{DynamicResource ControlBorderBrush}"
                                                         ToolTip.Tip="{Binding}">
@@ -392,14 +398,14 @@
                                                                TextTrimming="CharacterEllipsis"
                                                                VerticalAlignment="Center"
                                                                FontSize="12"
-                                                               Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                                                               Foreground="{DynamicResource CardTextMainBrush}"/>
                                                 </Button>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                         <TextBlock Text="{Binding CooldownText}"
-                                                   FontSize="11"
-                                                   Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource CardTextSubBrush}"/>
                                     </StackPanel>
                                 </Grid>
                             </ScrollViewer>

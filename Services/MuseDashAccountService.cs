@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
@@ -197,6 +198,12 @@ public static class MuseDashAccountService
 
     public static string GetManualMuseDashUid() => NormalizeManualUid(_configService?.Config.ManualMuseDashUid);
 
+    internal static Task<GameB50History> ReadGameB50Async(string uid)
+    {
+        var gamePath = _configService?.Config.GamePath;
+        return Task.Run(() => GameB50History.Read(gamePath, uid));
+    }
+
     public static bool IsValidManualUid(string? uid)
     {
         var normalized = NormalizeManualUid(uid);
@@ -260,6 +267,7 @@ public static class MuseDashAccountService
 
     private static Task? _prefetchTask;
     private static readonly object _prefetchLock = new();
+    private static int _prefetchVersion;
 
     /// <summary>
     /// Kick off background fetching immediately after app starts.
@@ -270,7 +278,8 @@ public static class MuseDashAccountService
         lock (_prefetchLock)
         {
             if (_prefetchTask != null) return;
-            _prefetchTask = Task.Run(RunPrefetchAsync);
+            var version = _prefetchVersion;
+            _prefetchTask = Task.Run(() => RunPrefetchAsync(version));
         }
     }
 
@@ -280,13 +289,17 @@ public static class MuseDashAccountService
     /// </summary>
     public static Task WaitForPrefetchAsync() => _prefetchTask ?? Task.CompletedTask;
 
-    private static async Task RunPrefetchAsync()
+    private static async Task RunPrefetchAsync(int version)
     {
         try
         {
             var info = ReadAccountInfo();
             if (info == null) return;
-            CachedAccountInfo = info;
+            lock (_prefetchLock)
+            {
+                if (version != _prefetchVersion) return;
+                CachedAccountInfo = info;
+            }
 
             var uid = info.Uid ?? "";
             if (string.IsNullOrWhiteSpace(uid)) return;
@@ -300,7 +313,11 @@ public static class MuseDashAccountService
                     var profile = await FetchPlayerProfileAsync(uid);
                     if (profile != null)
                     {
-                        CachedProfile = profile;
+                        // 用户切换账号后，忽略上一位玩家迟到的请求。
+                        lock (_prefetchLock)
+                        {
+                            if (version == _prefetchVersion) CachedProfile = profile;
+                        }
                         return;
                     }
                 }
@@ -310,6 +327,7 @@ public static class MuseDashAccountService
                 }
 
                 retryCount++;
+                if (version != _prefetchVersion) return;
                 if (retryCount < 3) await Task.Delay(5000);
             }
         }
@@ -327,6 +345,7 @@ public static class MuseDashAccountService
     {
         lock (_prefetchLock)
         {
+            _prefetchVersion++;
             CachedProfile = null;
             CachedAccountInfo = null;
             _prefetchTask = null;
@@ -355,20 +374,18 @@ public static class MuseDashAccountService
             var resp = JsonSerializer.Deserialize(json, AppJsonContext.Default.MdMoePlayerResponse);
             if (resp == null) return null;
 
-            decimal rlValue = 0m;
-            if (resp.RelativeLevel.HasValue)
-            {
-                var el = resp.RelativeLevel.Value;
-                if (el.ValueKind == JsonValueKind.Number)
-                    rlValue = el.GetDecimal();
-                else if (el.ValueKind == JsonValueKind.String && decimal.TryParse(el.GetString(), out var parsed))
-                    rlValue = parsed;
-            }
+            // musedash.moe 的 RL 与 BetterMD 的 B50 使用不同的定数和权重。
+            decimal? rlValue = decimal.TryParse(resp.RelativeLevel?.ToString(), NumberStyles.Float,
+                CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
+            DateTime? updatedAt = long.TryParse(resp.LastUpdate?.ToString(), out var ms) &&
+                ms is > 0 and <= 253402300799999
+                ? DateTimeOffset.FromUnixTimeMilliseconds(ms).LocalDateTime : null;
 
             var data = new PlayerProfileData
             {
                 Nickname = resp.User?.Nickname,
                 RelativeLevel = rlValue,
+                UpdatedAt = updatedAt,
                 RecordsCount = resp.Plays?.Count ?? 0,
             };
 
