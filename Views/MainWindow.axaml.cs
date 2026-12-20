@@ -16,6 +16,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        SponsorMotion.Highlight(SponsorNavigation);
 
         this.PointerPressed += (s, e) =>
         {

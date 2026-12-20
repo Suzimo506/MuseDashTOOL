@@ -9,6 +9,13 @@ sealed class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        if (args is ["--web", ..])
+        {
+            if (args.Length != 2 || !string.Equals(args[1].TrimEnd('/'), Services.DeepLinkService.SponsorUri, StringComparison.OrdinalIgnoreCase))
+                return;
+            args = [Services.DeepLinkService.SponsorUri];
+        }
+
         bool createdNew;
         System.Threading.Mutex? mutex = null;
         try

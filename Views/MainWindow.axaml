@@ -219,12 +219,12 @@
                                 </Button>
 
                                 <!-- 展开状态下的“谱面下载”二级悬浮卡片 -->
-                                <Grid Name="ChartDownloadContainerExpanded" Height="40" ClipToBounds="False" ZIndex="10" IsVisible="{Binding IsSidebarExpanded}">
+                                <Grid Name="ChartDownloadContainerExpanded" ClipToBounds="False" ZIndex="10" IsVisible="{Binding IsSidebarExpanded}">
                                     <Border Background="{Binding FloatingPanelBackground}"
                                             BorderBrush="{Binding FloatingPanelBorder}"
                                             BorderThickness="1"
                                             CornerRadius="16"
-                                            Margin="-6,-6,-6,-226"
+                                            Margin="-6"
                                             BoxShadow="0 8 24 0 #60000000"
                                             IsVisible="{Binding IsChartDownloadMenuExpanded}"
                                             IsHitTestVisible="True"/>
@@ -266,6 +266,9 @@
                                             <Button Classes="NavBtn" Command="{Binding NavigateToAlbumCollectionCommand}">
                                                 <TextBlock Text="{Binding [Str_012], Source={x:Static i18n:I18nService.Instance}}" LetterSpacing="{Binding NavButtonLetterSpacing}"/>
                                             </Button>
+                                            <Button Classes="NavBtn" Command="{Binding NavigateToTimingZoneCommand}" AutomationProperties.Name="喵斯兔专区">
+                                                <TextBlock Text="喵斯兔专区" Foreground="{DynamicResource SvgIconBrush}" LetterSpacing="{Binding NavButtonLetterSpacing}"/>
+                                            </Button>
                                             <!-- 下载列表子按钮 -->
                                             <Button Classes="NavBtn" Command="{Binding NavigateToDownloadManagerCommand}">
                                                 <TextBlock Text="{Binding [Str_117], Source={x:Static i18n:I18nService.Instance}}" LetterSpacing="{Binding NavButtonLetterSpacing}"/>
@@ -275,13 +278,13 @@
                                 </Grid>
 
                                 <!-- 折叠状态下的“谱面下载”二级悬浮卡片 -->
-                                <Grid Name="ChartDownloadContainerCollapsed" Height="40" ClipToBounds="False" ZIndex="10" IsVisible="{Binding !IsSidebarExpanded}">
+                                <Grid Name="ChartDownloadContainerCollapsed" ClipToBounds="False" ZIndex="10" IsVisible="{Binding !IsSidebarExpanded}">
                                     <!-- 悬浮卡片背景，仅在展开时显示 -->
                                     <Border Background="{Binding FloatingPanelBackground}"
                                             BorderBrush="{Binding FloatingPanelBorder}"
                                             BorderThickness="1"
                                             CornerRadius="16"
-                                            Margin="-6,-6,-6,-184"
+                                            Margin="-6"
                                             BoxShadow="0 8 24 0 #60000000"
                                             IsVisible="{Binding IsChartDownloadMenuExpanded}"
                                             IsHitTestVisible="True"/>
@@ -293,7 +296,7 @@
                                                       Foreground="{DynamicResource NavButtonMainBrush}"/>
                                         </Button>
                                         
-                                        <!-- 向下展示的三个小图标按钮 -->
+                                        <!-- 下载子菜单 -->
                                         <StackPanel Spacing="6" IsVisible="{Binding IsChartDownloadMenuExpanded}" ClipToBounds="False">
                                             <Button Classes="NavBtn" Classes.collapsed="True" Command="{Binding NavigateToGlobalChartSearchCommand}" Height="36" MinHeight="36" ToolTip.Tip="全局搜索">
                                                 <PathIcon Data="M415.59889935 818.40673751c-103.69194019 0-207.38388041-39.48836529-286.31642412-118.42090898-157.86508737-157.87981634-157.86508737-414.78248979 0-572.66230613 157.85035841-157.85035841 414.76776082-157.90927428 572.64757719 0 157.86508737 157.87981634 157.86508737 414.78248979 0 572.66230613-78.93254368 78.93254368-182.63921287 118.42090898-286.33115307 118.42090898z m0-725.22496474c-82.09927197 0-164.21327292 31.25487175-226.70828746 93.74988629-125.00475803 125.00475803-125.00475803 328.44127481 0 453.44603281 125.01948701 124.9753001 328.41181686 125.03421596 453.43130386 0 125.00475803-125.00475803 125.00475803-328.44127481 0-453.44603281-62.5097435-62.49501453-144.60901547-93.74988627-226.7230164-93.74988629zM973.48804978 1013.69813456c-10.78160515 0-21.57793927-4.10938229-29.79670383-12.34287584L658.31757585 715.95203069c-16.46698708-16.46698708-16.46698708-43.14114955 0-59.60813666s43.14114955-16.46698708 59.60813665 0l285.37377009 285.38849908c16.46698708 16.46698708 16.46698708 43.14114955 0 59.60813663a42.07329932 42.07329932 0 0 1-29.81143281 12.35760482z"
@@ -305,6 +308,10 @@
                                             </Button>
                                             <Button Classes="NavBtn" Classes.collapsed="True" Command="{Binding NavigateToAlbumCollectionCommand}" Height="36" MinHeight="36">
                                                 <TextBlock Text="Q" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource NavButtonMainBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Button>
+                                            <Button Classes="NavBtn" Classes.collapsed="True" Command="{Binding NavigateToTimingZoneCommand}" Height="36" MinHeight="36"
+                                                    ToolTip.Tip="喵斯兔专区" AutomationProperties.Name="喵斯兔专区">
+                                                <Image Source="/Assets/MuseDashTOOL.ico" Width="20" Height="20"/>
                                             </Button>
                                             <Button Classes="NavBtn" Classes.collapsed="True" Command="{Binding NavigateToDownloadManagerCommand}" Height="36" MinHeight="36">
                                                 <PathIcon Data="M87.04 138.971429h850.651429v62.902857H87.04zM87.04 479.085714h399.36v62.902857H87.04zM87.04 822.125714H358.4v62.902857H87.04zM703.634286 376.685714h62.902857v463.725715h-62.902857z M736.548571 885.028571L533.211429 681.691429l43.885714-44.617143 159.451428 158.72 156.525715-156.525715 43.885714 44.617143z"
@@ -490,12 +497,13 @@
                                         </TextBlock.IsVisible>
                                     </TextBlock>
                                 </Grid>
-                                <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToSponsorCommand}">
+                                <Button x:Name="SponsorNavigation" Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToSponsorCommand}"
+                                        AutomationProperties.Name="{Binding [Str_154], Source={x:Static i18n:I18nService.Instance}}">
                                     <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                                         <PathIcon Data="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
                                                   Width="18" Height="18"
-                                                  Foreground="{DynamicResource NavButtonSubBrush}"/>
-                                        <TextBlock Text="{Binding [Str_154], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding IsSidebarExpanded}"/>
+                                                  Foreground="{Binding #SponsorNavigation.Foreground}"/>
+                                        <TextBlock Text="{Binding [Str_154], Source={x:Static i18n:I18nService.Instance}}" Foreground="{Binding #SponsorNavigation.Foreground}" IsVisible="{Binding IsSidebarExpanded}"/>
                                     </StackPanel>
                                 </Button>
                                 <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToSettingsCommand}">
@@ -517,7 +525,7 @@
                                     </StackPanel>
                                 </Button>
                                 <!-- 版本号精准对齐并在折叠时隐去 -->
-                                <TextBlock Text="v1.5.7"
+                                <TextBlock Text="v1.5.8"
                                            FontSize="11" 
                                            Foreground="{DynamicResource ThemeTextSubBrush}" 
                                            Opacity="0.6" 

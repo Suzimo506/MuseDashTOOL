@@ -5,6 +5,34 @@
              x:DataType="vm:WelcomeViewModel">
 
     <UserControl.Resources>
+        <x:String x:Key="ProjectUrl">https://github.com/Suzimo506/MuseDashTOOL</x:String>
+        <ControlTheme x:Key="HangingBanner" TargetType="Button">
+            <Setter Property="ClipToBounds" Value="False"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid Width="46" RowDefinitions="*,100" Background="Transparent" RenderTransformOrigin="50%,0%">
+                        <Grid.Transitions>
+                            <Transitions>
+                                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" Easing="QuinticEaseOut"/>
+                            </Transitions>
+                        </Grid.Transitions>
+                        <Border Width="2" Background="{TemplateBinding Foreground}" Opacity="0.85"/>
+                        <Border Grid.Row="1" Background="{TemplateBinding Background}" CornerRadius="14">
+                            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" IsHitTestVisible="False"/>
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Grid">
+                <Setter Property="RenderTransform" Value="scale(1.04)"/>
+            </Style>
+            <Style Selector="^:pressed /template/ Grid">
+                <Setter Property="RenderTransform" Value="scale(0.98)"/>
+            </Style>
+        </ControlTheme>
         <!-- 快捷卡片按钮主题 -->
         <ControlTheme x:Key="QuickCardBtn" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
@@ -373,6 +401,31 @@
                 </Grid>
             </StackPanel>
 
+            <Grid Grid.Column="1" ColumnDefinitions="*,Auto,*" VerticalAlignment="Top" Margin="0,-10,0,0">
+                <Border Grid.Column="1" Width="106" IsHitTestVisible="False"/>
+                <Viewbox Grid.Column="2" StretchDirection="DownOnly" HorizontalAlignment="Right" VerticalAlignment="Top" ClipToBounds="True">
+                    <StackPanel Orientation="Horizontal" Spacing="12" Margin="6,0,6,12">
+                        <Button x:Name="SupportBanner" Theme="{StaticResource HangingBanner}" Height="122" Background="#CB1B68" Foreground="#FFB6D6"
+                                Command="{Binding NavigateToCommand}" CommandParameter="Sponsor"
+                                AutomationProperties.Name="求赞助">
+                            <StackPanel Spacing="7">
+                                <PathIcon Width="16" Height="15" Foreground="{Binding #SupportBanner.Foreground}" Data="M12 21.35L10.55 20.03C5.4 15.36 2 12.28 2 8.5C2 5.42 4.42 3 7.5 3C9.24 3 10.91 3.81 12 5.09C13.09 3.81 14.76 3 16.5 3C19.58 3 22 5.42 22 8.5C22 12.28 18.6 15.36 13.45 20.03Z"/>
+                                <TextBlock Text="求&#10;赞&#10;助" Foreground="White" FontSize="14" LineHeight="17" FontWeight="Bold" TextAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="StarBanner" Theme="{StaticResource HangingBanner}" Height="134" Background="#7143D8" Foreground="#C6C0FF"
+                                Command="{Binding OpenUrlCommand}" CommandParameter="{StaticResource ProjectUrl}"
+                                AutomationProperties.Name="求Star">
+                            <StackPanel Spacing="5">
+                                <PathIcon Width="17" Height="17" Foreground="#FFDA45" Data="M12,1 L15.4,8 L23,9 L17.5,14.4 L18.8,22 L12,18.4 L5.2,22 L6.5,14.4 L1,9 L8.6,8 Z"/>
+                                <TextBlock Text="求" FontSize="14" FontWeight="Bold" Foreground="White" TextAlignment="Center"/>
+                                <TextBlock Text="Star" FontSize="14" FontWeight="Bold" Foreground="White" TextAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Viewbox>
+            </Grid>
+
             <!-- ====== 底部：相关链接横向排列 ====== -->
             <Border Grid.Row="1" Grid.ColumnSpan="2"
                     CornerRadius="14"
@@ -385,7 +438,7 @@
                     <!-- GitHub -->
                     <Button Grid.Column="0" Theme="{StaticResource BottomLinkBtn}"
                             Command="{Binding OpenUrlCommand}"
-                            CommandParameter="https://github.com/Suzimo506/MuseDashTOOL">
+                            CommandParameter="{StaticResource ProjectUrl}">
                         <StackPanel Orientation="Horizontal" Spacing="10">
                             <Border Width="28" Height="28" CornerRadius="8"
                                     Background="#18FF69B4" VerticalAlignment="Center">
@@ -457,7 +510,7 @@
                             Margin="24,0"/>
 
                     <!-- 打赏按钮 -->
-                    <Button Grid.Column="6" Theme="{StaticResource BottomLinkBtn}"
+                    <Button x:Name="SupportLink" Grid.Column="6" Theme="{StaticResource BottomLinkBtn}"
                             Command="{Binding NavigateToCommand}"
                             CommandParameter="Sponsor"
                             VerticalAlignment="Center"
@@ -467,11 +520,11 @@
                             <Border Width="28" Height="28" CornerRadius="8"
                                     Background="#18FF69B4" VerticalAlignment="Center">
                                 <PathIcon Data="M945.230769 433.230769h78.769231v78.769231h-78.769231zM866.461538 512h78.769231v78.769231h-78.769231zM787.692308 590.769231h78.76923v78.769231h-78.76923zM708.923077 669.538462h78.769231v78.76923h-78.769231zM630.153846 748.307692h78.769231v78.769231h-78.769231zM551.384615 827.076923h78.769231v78.769231h-78.769231zM472.615385 905.846154h78.76923v78.769231h-78.76923zM393.846154 827.076923h78.769231v78.769231h-78.769231zM315.076923 748.307692h78.769231v78.769231h-78.769231zM236.307692 669.538462h78.769231v78.76923h-78.769231zM157.538462 590.769231h78.76923v78.769231H157.538462zM78.769231 512h78.769231v78.769231H78.769231zM0 433.230769h78.769231v78.769231H0zM945.230769 354.461538h78.769231v78.769231h-78.769231zM945.230769 275.692308h78.769231v78.76923h-78.769231zM945.230769 196.923077h78.769231v78.769231h-78.769231zM866.461538 433.230769h78.769231v78.769231h-78.769231zM866.461538 354.461538h78.769231v78.769231h-78.769231zM866.461538 275.692308h78.769231v78.76923h-78.769231zM866.461538 196.923077h78.769231v78.769231h-78.769231z M866.461538 118.153846h78.769231v78.769231h-78.769231z M787.692308 512h78.76923v78.769231h-78.76923z M787.692308 433.230769h78.76923v78.769231h-78.76923z M787.692308 354.461538h78.76923v78.769231h-78.76923z M787.692308 275.692308h78.76923v78.76923h-78.76923z M787.692308 196.923077h78.76923v78.769231h-78.76923z M787.692308 118.153846h78.76923v78.769231h-78.76923z M787.692308 39.384615h78.76923v78.769231h-78.76923z M708.923077 590.769231h78.769231v78.769231h-78.769231z M708.923077 512h78.769231v78.769231h-78.769231z M708.923077 433.230769h78.769231v78.769231h-78.769231z M708.923077 354.461538h78.769231v78.769231h-78.769231z M708.923077 275.692308h78.769231v78.76923h-78.769231z M708.923077 196.923077h78.769231v78.769231h-78.769231z M708.923077 118.153846h78.769231v78.769231h-78.769231z M708.923077 39.384615h78.769231v78.769231h-78.769231z M630.153846 669.538462h78.769231v78.76923h-78.769231z M630.153846 590.769231h78.769231v78.769231h-78.769231z M630.153846 512h78.769231v78.769231h-78.769231z M630.153846 433.230769h78.769231v78.769231h-78.769231z M630.153846 354.461538h78.769231v78.769231h-78.769231z M630.153846 275.692308h78.769231v78.76923h-78.769231z M630.153846 196.923077h78.769231v78.769231h-78.769231z M630.153846 118.153846h78.769231v78.769231h-78.769231z M630.153846 39.384615h78.769231v78.769231h-78.769231z M551.384615 748.307692h78.769231v78.769231h-78.769231z M551.384615 669.538462h78.769231v78.76923h-78.769231z M551.384615 590.769231h78.769231v78.769231h-78.769231z M551.384615 512h78.769231v78.769231h-78.769231z M551.384615 433.230769h78.769231v78.769231h-78.769231z M551.384615 354.461538h78.769231v78.769231h-78.769231z M551.384615 275.692308h78.769231v78.76923h-78.769231z M551.384615 196.923077h78.769231v78.769231h-78.769231z M551.384615 118.153846h78.769231v78.769231h-78.769231z M472.615385 827.076923h78.76923v78.769231h-78.76923z M472.615385 748.307692h78.76923v78.769231h-78.76923z M472.615385 669.538462h78.76923v78.76923h-78.76923z M472.615385 590.769231h78.76923v78.769231h-78.76923z M472.615385 512h78.76923v78.769231h-78.76923z M472.615385 433.230769h78.76923v78.769231h-78.76923z M472.615385 354.461538h78.76923v78.769231h-78.76923z M472.615385 275.692308h78.76923v78.76923h-78.76923z M472.615385 196.923077h78.76923v78.769231h-78.76923z M393.846154 748.307692h78.769231v78.769231h-78.769231z M393.846154 669.538462h78.769231v78.76923h-78.769231z M393.846154 590.769231h78.769231v78.769231h-78.769231z M393.846154 512h78.769231v78.769231h-78.769231z M393.846154 433.230769h78.769231v78.769231h-78.769231z M393.846154 354.461538h78.769231v78.769231h-78.769231z M393.846154 275.692308h78.769231v78.76923h-78.769231z M393.846154 196.923077h78.769231v78.769231h-78.769231z M393.846154 118.153846h78.769231v78.769231h-78.769231z M315.076923 669.538462h78.769231v78.76923h-78.769231z M315.076923 590.769231h78.769231v78.769231h-78.769231z M315.076923 512h78.769231v78.769231h-78.769231z M315.076923 433.230769h78.769231v78.769231h-78.769231z M315.076923 354.461538h78.769231v78.769231h-78.769231z M315.076923 275.692308h78.769231v78.76923h-78.769231z M315.076923 196.923077h78.769231v78.769231h-78.769231z M315.076923 118.153846h78.769231v78.769231h-78.769231z M315.076923 39.384615h78.769231v78.769231h-78.769231z M236.307692 590.769231h78.769231v78.769231h-78.769231z M236.307692 512h78.769231v78.769231h-78.769231z M236.307692 433.230769h78.769231v78.769231h-78.769231z M236.307692 354.461538h78.769231v78.769231h-78.769231z M236.307692 275.692308h78.769231v78.76923h-78.769231z M236.307692 196.923077h78.769231v78.769231h-78.769231z M236.307692 118.153846h78.769231v78.769231h-78.769231z M236.307692 39.384615h78.769231v78.769231h-78.769231z M157.538462 512h78.76923v78.769231H157.538462z M157.538462 433.230769h78.76923v78.769231H157.538462z M157.538462 354.461538h78.76923v78.769231H157.538462z M157.538462 275.692308h78.76923v78.76923H157.538462z M157.538462 196.923077h78.76923v78.769231H157.538462z M157.538462 118.153846h78.76923v78.769231H157.538462z M157.538462 39.384615h78.76923v78.769231H157.538462z M78.769231 433.230769h78.769231v78.769231H78.769231z M78.769231 354.461538h78.769231v78.769231H78.769231z M78.769231 275.692308h78.769231v78.76923H78.769231z M78.769231 196.923077h78.769231v78.769231H78.769231z M78.769231 118.153846h78.769231v78.769231H78.769231z M0 354.461538h78.769231v78.769231H0z M0 275.692308h78.769231v78.76923H0z M0 196.923077h78.769231v78.769231H0z"
-                                          Width="14" Height="14" Foreground="#FF5566"/>
+                                          Width="14" Height="14" Foreground="{Binding #SupportLink.Foreground}"/>
                             </Border>
                             <StackPanel Spacing="1" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding [Str_338], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                                           Foreground="{Binding #SupportLink.Foreground}"/>
                                 <TextBlock Text="{Binding [Str_252], Source={x:Static i18n:I18nService.Instance}}" FontSize="10"
                                            Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
                             </StackPanel>
@@ -508,7 +561,7 @@
                             Margin="24,0"/>
 
                     <!-- 右侧版本号 -->
-                    <TextBlock Grid.Column="11" Text="v1.5.7" FontSize="11"
+                    <TextBlock Grid.Column="11" Text="v1.5.8" FontSize="11"
                                Foreground="{DynamicResource ThemeTextTertiaryBrush}"
                                VerticalAlignment="Center" Opacity="0.5"
                                x:CompileBindings="False"

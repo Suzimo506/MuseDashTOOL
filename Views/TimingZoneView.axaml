@@ -1,0 +1,215 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:helpers="using:MdModManager.Helpers"
+             xmlns:controls="using:MdModManager.Views.Controls"
+             xmlns:i18n="using:MdModManager.Services"
+             xmlns:vm="using:MdModManager.ViewModels"
+             xmlns:models="using:MdModManager.Models"
+             xmlns:loader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
+             x:Class="MdModManager.Views.TimingZoneView"
+             x:DataType="vm:TimingZoneViewModel">
+    <UserControl.Styles>
+        <Style Selector="Border.Card">
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+            <Setter Property="BorderBrush" Value="#15FF8EBE"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="RenderTransform" Value="scale(1.0)"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut"/>
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.25"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.Card:pointerover">
+            <Setter Property="RenderTransform" Value="scale(1.015)"/>
+            <Setter Property="BorderBrush" Value="#CCFF8EBE"/>
+        </Style>
+        <Style Selector="Button.SortBtn">
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
+            <Setter Property="Foreground" Value="#cccccc"/>
+            <Setter Property="BorderBrush" Value="#3a3a3a"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Name="MySortPresenter" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}" Content="{TemplateBinding Content}" Padding="{TemplateBinding Padding}" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.SortBtn:pointerover /template/ ContentPresenter#MySortPresenter"><Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}"/><Setter Property="BorderBrush" Value="#4a4a4a"/></Style>
+        <Style Selector="Button.SortBtn:pressed /template/ ContentPresenter#MySortPresenter"><Setter Property="Background" Value="{DynamicResource ControlPressedBgBrush}"/><Setter Property="BorderBrush" Value="#5a5a5a"/></Style>
+        <Style Selector="Button.SortBtn.Active"><Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/><Setter Property="FontWeight" Value="Bold"/></Style>
+        <Style Selector="Button.SortBtn:disabled"><Setter Property="Opacity" Value="0.55"/></Style>
+        <Style Selector="Border.Shine">
+            <Style.Animations>
+                <Animation Duration="0:0:2.8" IterationCount="Infinite">
+                    <KeyFrame Cue="0%"><Setter Property="TranslateTransform.X" Value="-42"/></KeyFrame>
+                    <KeyFrame Cue="60%"><Setter Property="TranslateTransform.X" Value="95"/></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="TranslateTransform.X" Value="95"/></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+    </UserControl.Styles>
+    <Grid RowDefinitions="Auto,Auto,*">
+        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,14">
+            <StackPanel Spacing="4">
+                <TextBlock Text="喵斯兔专区" FontSize="22" FontWeight="Bold" Foreground="{StaticResource PageTitleGradientBrush}"/>
+                <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}"/>
+            </StackPanel>
+            <Button Grid.Column="1" Classes="SortBtn Active" Command="{Binding OpenTimingUploadCommand}"
+                    AutomationProperties.Name="上传谱面" VerticalAlignment="Center" Padding="14,7"
+                    ToolTip.Tip="在本机浏览器中打开上传页，上传期间请保持喵斯兔运行">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <PathIcon Data="M11 5.8V16H13V5.8L17 9.8L18.4 8.4L12 2L5.6 8.4L7 9.8ZM3 14H5V20H19V14H21V22H3Z" Width="14" Height="14" Foreground="{DynamicResource SvgIconBrush}"/>
+                    <TextBlock Text="上传谱面" FontWeight="SemiBold" Foreground="{DynamicResource SvgIconBrush}"/>
+                </StackPanel>
+            </Button>
+        </Grid>
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,14">
+            <TextBox Text="{Binding SearchText}" Watermark="搜索谱面名称、曲师或谱师..." Padding="10,8"
+                     MaxLength="100" VerticalAlignment="Center">
+                <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding SearchCommand}"/></TextBox.KeyBindings>
+                <TextBox.InnerLeftContent>
+                    <Button Theme="{StaticResource PagingIconBtn}" Command="{Binding SearchCommand}" Padding="0"
+                            AutomationProperties.Name="搜索" ToolTip.Tip="搜索">
+                        <PathIcon Data="M909.6 854.5L649.9 594.8C690.2 542.7 712 479 712 412c0-80.2-31.3-155.4-87.9-212.1C567.2 143.9 492.3 112 413 112s-154.2 31.9-211.1 88.9C145.5 257.5 114 332.7 114 412c0 79.3 31.3 154.5 88 211.4C259.3 680.3 334.4 712 413 712c67 0 130.6-21.8 182.7-62l259.7 259.6a8.2 8.2 0 0 0 11.6 0l42.6-42.6a8.2 8.2 0 0 0 0-11.5zM570.4 570.4C528 612.7 471.8 636 412 636s-116-23.3-158.4-65.6C211.3 528 188 471.8 188 412s23.3-116.1 65.6-158.4C296 211.3 352.2 188 412 188s116.1 23.2 158.4 65.6S636 352.2 636 412s-23.3 116.1-65.6 158.4z" Foreground="#888888" Width="16" Height="16" Margin="4,0,0,0"/>
+                    </Button>
+                </TextBox.InnerLeftContent>
+                <TextBox.InnerRightContent><Button Command="{Binding ClearSearchCommand}" IsVisible="{Binding SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Theme="{StaticResource PagingIconBtn}" Margin="0,0,6,0" AutomationProperties.Name="清空搜索"><TextBlock Text="{Binding [Str_021], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource SvgIconBrush}"/></Button></TextBox.InnerRightContent>
+            </TextBox>
+            <Border Grid.Column="1" Background="{DynamicResource CardBgBrush}" Margin="10,0,0,0" Padding="8,4" CornerRadius="12" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Button Command="{Binding FirstCommand}" Theme="{StaticResource PagingIconBtn}" ToolTip.Tip="{Binding [Str_022], Source={x:Static i18n:I18nService.Instance}}">
+                        <PathIcon Data="M321.53 929m-41.47 0l0 0q-41.47 0-41.47-41.47l0-747.06q0-41.47 41.47-41.47l0 0q41.47 0 41.47 41.47l0 747.06q0 41.47-41.47 41.47Z M787.26 170L411.44 514.25l375.82 344.21a39.32 39.32 0 0 1 13.11 29c0 36.51-48.2 54.79-76.38 29L348.17 572.2c-34.95-32-34.95-83.9 0-115.9L724 112.08c28.18-25.81 76.38-7.53 76.38 29A39.33 39.33 0 0 1 787.26 170z" Foreground="{DynamicResource SvgIconBrush}" Width="14" Height="14"/>
+                    </Button>
+                    <Button Command="{Binding PreviousCommand}" Theme="{StaticResource PagingIconBtn}" ToolTip.Tip="{Binding [Str_023], Source={x:Static i18n:I18nService.Instance}}">
+                        <PathIcon Data="M704 944c-10.88 0-22.4-3.84-31.36-11.52l-448-384c-10.88-8.96-16.64-22.4-16.64-36.48s6.4-27.52 16.64-36.48l448-384c19.84-17.28 50.56-14.72 67.84 5.12s14.72 50.56-5.12 67.84L329.6 512l405.76 347.52c19.84 17.28 22.4 47.36 5.12 67.84-9.6 10.88-23.04 16.64-36.48 16.64z" Foreground="{DynamicResource SvgIconBrush}" Width="16" Height="16"/>
+                    </Button>
+                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding [Str_024], Source={x:Static i18n:I18nService.Instance}}" Foreground="{DynamicResource ThemeTextSubBrush}" VerticalAlignment="Center" FontSize="11"/>
+                        <TextBlock Text="{Binding Page}" Foreground="{DynamicResource SvgIconBrush}" FontWeight="ExtraBold" FontSize="12" VerticalAlignment="Center"/>
+                        <TextBlock Text="/" Foreground="{DynamicResource ThemeTextSubBrush}" VerticalAlignment="Center" FontSize="11"/><TextBlock Text="{Binding TotalPages}" Foreground="{DynamicResource ThemeTextSubBrush}" VerticalAlignment="Center" FontSize="11"/><TextBlock Text="{Binding [Str_025], Source={x:Static i18n:I18nService.Instance}}" Foreground="{DynamicResource ThemeTextSubBrush}" VerticalAlignment="Center" FontSize="11"/>
+                    </StackPanel>
+                    <Button Command="{Binding NextCommand}" Theme="{StaticResource PagingIconBtn}" ToolTip.Tip="{Binding [Str_026], Source={x:Static i18n:I18nService.Instance}}">
+                        <PathIcon Data="M288 944c10.88 0 22.4-3.84 31.36-11.52l448-384c10.88-8.96 16.64-22.4 16.64-36.48s-6.4-27.52-16.64-36.48l-448-384c-19.84-17.28-50.56-14.72-67.84 5.12s-14.72 50.56 5.12 67.84L662.4 512l-405.76 347.52c-19.84 17.28-22.4 47.36-5.12 67.84 9.6 10.88 23.04 16.64 36.48 16.64z" Foreground="{DynamicResource SvgIconBrush}" Width="16" Height="16"/>
+                    </Button>
+                    <Button Command="{Binding LastCommand}" Theme="{StaticResource PagingIconBtn}" ToolTip.Tip="{Binding [Str_027], Source={x:Static i18n:I18nService.Instance}}">
+                        <PathIcon Data="M706.19 106m41.47 0l0 0q41.47 0 41.47 41.47l0 747.06q0 41.47-41.47 41.47l0 0q-41.47 0-41.47-41.47l0-747.06q0-41.47 41.47-41.47Z M240.46 865l375.81-344.25-375.81-344.21a39.32 39.32 0 0 1-13.11-29c0-36.51 48.2-54.79 76.38-29L679.55 462.8c35 32 35 83.9 0 115.9L303.73 922.92c-28.18 25.81-76.38 7.53-76.38-29A39.33 39.33 0 0 1 240.46 865z" Foreground="{DynamicResource SvgIconBrush}" Width="14" Height="14"/>
+                    </Button>
+                </StackPanel>
+            </Border>
+            <Button Grid.Column="2" Theme="{StaticResource PagingIconBtn}" Command="{Binding RefreshCommand}"
+                    IsEnabled="{Binding !IsLoading}" ToolTip.Tip="刷新" AutomationProperties.Name="刷新" Margin="8,0,0,0">
+                <PathIcon Data="M512 0c141.385 0 269.41 57.308 362.039 149.937l83.945-83.945c15.114-15.114 40.941-4.417 40.941 16.971v271.074c0 14.137-11.46 25.597-25.597 25.597h-271.074c-21.388 0-32.085-25.827-16.971-40.941l95.539-95.539c-73.491-73.491-174.607-118.956-286.039-118.956-224.234 0-406.403 182.169-406.403 406.403s182.169 406.403 406.403 406.403c141.385 0 269.41-57.308 362.039-149.937 15.114-15.114 40.941-4.417 40.941 16.971s-10.826 31.11-25.94 46.224c-109.117 109.117-259.945 176.431-426.452 176.431-335.791 0-608-272.209-608-608s272.209-608 608-608z" Width="16" Height="16" Foreground="{DynamicResource SvgIconBrush}"/>
+            </Button>
+        </Grid>
+        <Grid Grid.Row="2">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="20"
+                        IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="{Binding Message}" FontSize="18" Foreground="{DynamicResource ThemeTextSubBrush}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding Hint}" FontSize="13" Foreground="{DynamicResource ThemeTextTertiaryBrush}" HorizontalAlignment="Center"
+                               IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                </StackPanel>
+                <Button IsVisible="{Binding !IsLoading}" Command="{Binding RefreshCommand}"
+                        Background="{DynamicResource ControlBgBrush}"
+                        Foreground="{DynamicResource SvgIconBrush}"
+                        BorderBrush="{DynamicResource SvgIconBrush}"
+                        BorderThickness="1"
+                        CornerRadius="16"
+                        Padding="30,8"
+                        HorizontalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon Data="M512 0c141.385 0 269.41 57.308 362.039 149.937l83.945-83.945c15.114-15.114 40.941-4.417 40.941 16.971v271.074c0 14.137-11.46 25.597-25.597 25.597h-271.074c-21.388 0-32.085-25.827-16.971-40.941l95.539-95.539c-73.491-73.491-174.607-118.956-286.039-118.956-224.234 0-406.403 182.169-406.403 406.403s182.169 406.403 406.403 406.403c141.385 0 269.41-57.308 362.039-149.937 15.114-15.114 40.941-4.417 40.941 16.971s-10.826 31.11-25.94 46.224c-109.117 109.117-259.945 176.431-426.452 176.431-335.791 0-608-272.209-608-608s272.209-608 608-608z" Width="14" Height="14"/>
+                        <TextBlock Text="{Binding [Str_062], Source={x:Static i18n:I18nService.Instance}}" FontWeight="Bold"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                          IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNullOrEmpty}}">
+                <ItemsControl ItemsSource="{Binding Charts}" Grid.Row="0" Margin="0,16,0,0">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ChartGridColumns}" HorizontalAlignment="Stretch"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="models:TimingZoneChart">
+                            <Border Classes="Card" CornerRadius="10" Margin="8,4,8,12" VerticalAlignment="Top" ClipToBounds="True">
+                                <Grid RowDefinitions="Auto,*">
+                                    <Border Grid.Row="0" Height="170" ClipToBounds="True" CornerRadius="10,10,0,0">
+                                        <Panel>
+                                            <Border Background="{DynamicResource AccentSoftBrush}">
+                                                <PathIcon Data="M9 3L21 1V16A4 4 0 1 1 19 12.54V6L9 8V19A4 4 0 1 1 7 15.54V3.4Z"
+                                                          Width="44" Height="44" Foreground="{DynamicResource ThemeAccentBrush}" Opacity="0.55"/>
+                                            </Border>
+                                            <loader:AdvancedImage Source="{Binding CustomCoverUrl}" Stretch="UniformToFill"/>
+                                            <Border IsVisible="{Binding HasTiming}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6,0,0,6" CornerRadius="8" ClipToBounds="True" Width="67" Height="20">
+                                                <Border.Background>
+                                                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,70%">
+                                                        <GradientStop Color="#BA2169" Offset="0"/>
+                                                        <GradientStop Color="#7C40D4" Offset="0.5"/>
+                                                        <GradientStop Color="#007E95" Offset="1"/>
+                                                    </LinearGradientBrush>
+                                                </Border.Background>
+                                                <Panel>
+                                                    <Border Classes="Shine" Width="32" HorizontalAlignment="Left">
+                                                        <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
+                                                        <Border.Background>
+                                                            <LinearGradientBrush StartPoint="0%,10%" EndPoint="100%,60%">
+                                                                <GradientStop Color="#00FFFFFF" Offset="0"/>
+                                                                <GradientStop Color="#A0FFFFFF" Offset="0.5"/>
+                                                                <GradientStop Color="#00FFFFFF" Offset="1"/>
+                                                            </LinearGradientBrush>
+                                                        </Border.Background>
+                                                    </Border>
+                                                    <TextBlock Text="✦ Timing" FontWeight="Bold" Foreground="White" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                                </Panel>
+                                            </Border>
+                                            <Border Background="#CC000000" CornerRadius="8" Padding="6,2" Margin="0,0,6,6"
+                                                    HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                                                <TextBlock Text="{Binding ZoneSizeText}" FontSize="11" Foreground="White"/>
+                                            </Border>
+                                        </Panel>
+                                    </Border>
+                                    <StackPanel Grid.Row="1" Margin="12,10,12,10" Spacing="4">
+                                        <controls:MarqueeText Text="{Binding Title}" HighlightText="{Binding Title}" SearchText="{Binding SearchText}" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}" Height="20" IsScrollingEnabled="{Binding $parent[UserControl].((vm:TimingZoneViewModel)DataContext).EnableMarquee}" ToolTip.Tip="{Binding Title}"/>
+                                         <!-- 曲师 -->
+                                         <TextBlock Text="{Binding DisplayArtist}"
+                                                    helpers:TextBlockHelper.HighlightText="{Binding DisplayArtist}"
+                                                    helpers:TextBlockHelper.SearchText="{Binding SearchText}"
+                                                    MinHeight="16"
+                                                    FontSize="11" Foreground="{DynamicResource ThemeTextSubBrush}"
+                                                    TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                                    ToolTip.Tip="{Binding DisplayArtist}"/>
+                                         <!-- 谱师 -->
+                                         <TextBlock Text="{Binding DisplayCharter}"
+                                                    helpers:TextBlockHelper.HighlightText="{Binding DisplayCharter}"
+                                                    helpers:TextBlockHelper.SearchText="{Binding SearchText}"
+                                                    MinHeight="16"
+                                                    FontSize="11" Foreground="{DynamicResource ThemeTextSubBrush}"
+                                                    TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                                    ToolTip.Tip="{Binding DisplayCharter}"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0" Spacing="8" MinHeight="16">
+                                            <TextBlock Text="{Binding Bpm, StringFormat='BPM: \{0\}'}" IsVisible="{Binding Bpm, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" FontSize="11" MaxWidth="76" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource ThemeTextTertiaryBrush}" VerticalAlignment="Center"/>
+                                            <ItemsControl ItemsSource="{Binding DifficultyLabels}" VerticalAlignment="Center"><ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><Border Background="#26F25D9C" BorderBrush="#80F25D9C" BorderThickness="1" CornerRadius="4" Padding="5,1"><TextBlock Text="{Binding}" FontSize="10" Foreground="#FF8EBE" FontWeight="SemiBold"/></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="72" Margin="0,4,0,0">
+                                            <Button Theme="{StaticResource PagingIconBtn}" Command="{Binding $parent[UserControl].((vm:TimingZoneViewModel)DataContext).WithdrawCommand}"
+                                                    CommandParameter="{Binding}" IsVisible="{Binding IsOwnUpload}" ToolTip.Tip="删除您上传的谱面" AutomationProperties.Name="删除谱面">
+                                                <PathIcon Data="M9 2H15L16 4H21V6H3V4H8ZM5 8H19L18 21H6ZM9 10V19H11V10ZM13 10V19H15V10Z"
+                                                          Foreground="{DynamicResource SvgIconBrush}" Width="18" Height="18"/>
+                                            </Button>
+                                            <Button AutomationProperties.Name="下载谱面" Theme="{StaticResource PagingIconBtn}" HorizontalAlignment="Center" Command="{Binding $parent[UserControl].((vm:TimingZoneViewModel)DataContext).DownloadChartCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding [Str_033], Source={x:Static i18n:I18nService.Instance}}"><PathIcon Data="M498.347 824.32l-296.96-296.96c-11.947-11.947-3.414-34.133 13.653-34.133h160.427c11.946 0 20.48-8.534 20.48-20.48V54.613c0-11.946 8.533-20.48 20.48-20.48h189.44c11.946 0 20.48 8.534 20.48 20.48v418.134c0 11.946 8.533 20.48 20.48 20.48h160.426c18.774 0 27.307 22.186 13.654 34.133L525.653 824.32c-6.826 6.827-20.48 6.827-27.306 0z" Foreground="{DynamicResource SvgIconBrush}" Width="20" Height="20"/></Button>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

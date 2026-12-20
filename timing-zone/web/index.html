@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>上传谱面 · 喵斯兔专区</title>
+  <link rel="icon" href="logo.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="mdm.js" defer></script>
+  <script src="upload.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="logo.png" alt="" width="68" height="68">
+      <div><h1>喵斯兔</h1><span>MUSEDASHTOOL</span></div>
+    </header>
+    <form id="login">
+      <h2>登录后上传谱面</h2>
+      <p>使用邮箱验证码登录，无需设置密码。</p>
+      <label for="email">邮箱地址</label>
+      <input id="email" type="email" autocomplete="email" placeholder="请输入您的邮箱" required maxlength="254">
+      <label for="code">验证码</label>
+      <div class="code-row">
+        <input id="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="6 位数字" required>
+        <button id="send" type="button">获取验证码</button>
+      </div>
+      <button id="signin" type="submit">登录并继续</button>
+      <p class="privacy">邮箱用于登录和防滥用，不会公开。喵斯兔会同时核对游戏公开档案、设备签名和网络请求频率。</p>
+    </form>
+    <div id="user" hidden><span id="identity"></span><button id="logout" type="button">退出登录</button></div>
+    <section id="drop" aria-label="上传谱面" hidden>
+      <div class="inside">
+        <svg viewBox="0 0 148 96" width="148" height="96" aria-hidden="true">
+          <g fill="none" stroke="#f8b0c8" stroke-linecap="round" stroke-width="3">
+            <path d="M5 55h34M12 65h30M109 34h26M113 44h30"/>
+          </g>
+          <g transform="rotate(-9 74 45)" stroke="#753956" stroke-width="3" stroke-linejoin="round">
+            <rect x="46" y="13" width="63" height="74" rx="10" fill="#b9ede4"/>
+            <path d="M48 7h33l19 19v43q0 10-10 10H48q-10 0-10-10V17Q38 7 48 7Z" fill="#fff"/>
+            <path d="M81 7v13q0 6 6 6h13" fill="#ffd0df"/>
+            <path d="M64 56V34l22-4v22M64 40l22-4" fill="#f777a8"/>
+            <g fill="#f777a8"><ellipse cx="57" cy="56" rx="7" ry="5"/><ellipse cx="79" cy="52" rx="7" ry="5"/></g>
+          </g>
+          <path fill="#eb6998" d="M119 6q1 11 11 12-10 1-11 12-2-11-11-12 9-1 11-12M25 21q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8"/>
+        </svg>
+        <h2 id="title">拖动谱面到这里</h2>
+        <p id="detail">单个 .mdm 文件 · 最大 50 MB</p>
+        <p id="local-hint">先在本地预览，确认后再上传</p>
+        <button id="choose" type="button">选择谱面</button>
+      </div>
+      <div id="preview" hidden>
+        <div class="heading">
+          <h2 id="stage" tabindex="-1">确认谱面</h2>
+          <button class="quiet" id="replace" type="button">重新选择</button>
+        </div>
+        <div class="song">
+          <img id="cover" alt="谱面封面" width="122" height="122">
+          <div>
+            <div class="tags"><strong id="timing" class="timing">Timing</strong><span id="bpm"></span></div>
+            <h3 id="song"></h3>
+            <p id="artist"></p>
+          </div>
+        </div>
+        <table aria-label="各难度谱面信息">
+          <thead><tr><th>难度</th><th>谱师</th><th>Note 数量</th></tr></thead>
+          <tbody id="sheets"></tbody>
+        </table>
+        <div id="tracks"></div>
+        <div class="media-line"><b>视频</b><span id="video-info"></span></div>
+        <video controls playsinline preload="metadata" hidden></video>
+        <div class="confirm">
+          <div class="filename"><b id="name"></b><p id="size"></p></div>
+          <button id="submit" type="button">确认上传</button>
+        </div>
+        <progress hidden max="100" aria-label="上传进度"></progress>
+      </div>
+      <input hidden id="file" type="file" accept=".mdm">
+    </section>
+    <p role="status" aria-live="polite" id="status"></p>
+    <div class="hint">
+      <span>目前暂时仅支持上传<strong class="timing">Timing</strong>谱面</span>
+      <a class="editor" href="https://qun.qq.com/universal-share/share?ac=1&amp;authKey=YhHRlhAB7QZyQ3FcX4Sy2QOD1XdUyMu26%2FRGmr8IBvYxvSv5hnl7YKB%2FjQ0Z5l2K&amp;busi_data=eyJncm91cENvZGUiOiIzMzE1Njg3ODMiLCJ0b2tlbiI6IlMyUktWUXFJU1lVelZaUENLYktvWWtvY2FyRVZnK1ZRMW14amRGRlFyMndKS2JpcFIyRFlMd1hkSHh4WDNWSU0iLCJ1aW4iOiIxOTc1ODM4NjAyIn0%3D&amp;data=nL9sb2jFJvI5JGoPB-pW8rqOIE09UChRBB6KDjicxobhAjZhLFkuz1FK-iqA5CEEiPM-jVsvOCYbH1hnJ_9o-Q&amp;svctype=4&amp;tempid=h5_group_info" target="_blank" rel="noopener noreferrer" title="打开喵斯兔 QQ 交流群">
+        获取最新版制谱器
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 12l8-8M4 4h8v8"/>
+        </svg>
+      </a>
+    </div>
+    <footer>
+      <p>我们正在筹备一个<strong>免登录</strong>、<strong>低限制</strong>、<strong>下载快</strong>的谱面分享与下载网站，您现在看到的是它的基础形态，由于资金有限，目前仅支持上传与下载<strong class="timing">Timing</strong>谱面。您的赞助会帮助这个网站更快问世。</p>
+      <a class="sponsor" href="musedashtool://sponsor" title="打开喵斯兔的赞助界面">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 21C9 18 2 13.5 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 5.5-7 10-10 13Z"/>
+        </svg>
+        赞助喵斯兔
+      </a>
+      <p id="sponsor-help" hidden>如果没有自动打开，请先启动新版喵斯兔，再点击赞助按钮。</p>
+    </footer>
+  </main>
+</body>
+</html>

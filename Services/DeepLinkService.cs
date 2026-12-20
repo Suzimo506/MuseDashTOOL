@@ -6,6 +6,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using MdModManager.Models;
+using MdModManager.ViewModels;
 using Microsoft.Win32;
 
 namespace MdModManager.Services;
@@ -14,9 +15,9 @@ public sealed class DeepLinkService
 {
     private const string LegacyScheme = "euterpe";
 
-    // 单实例激活哨兵：第二个实例通过命名管道把该串发给主实例以唤醒窗口。
-    // 走管道而非系统 scheme，因此无需注册到注册表。
     private const string ActivationScheme = "musedashtool";
+    public const string SponsorUri = "musedashtool://sponsor";
+
     public Task SetupAsync()
     {
         try
@@ -24,6 +25,16 @@ public sealed class DeepLinkService
             var processPath = Environment.ProcessPath;
             if (string.IsNullOrEmpty(processPath))
                 return Task.CompletedTask;
+
+            // 只为当前用户注册，网页入口只接受赞助页
+            if (string.Equals(System.IO.Path.GetFileName(processPath), "MuseDashTOOL.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                using var protocol = Registry.CurrentUser.CreateSubKey($@"Software\Classes\{ActivationScheme}");
+                protocol.SetValue("", "URL:MuseDashTOOL");
+                protocol.SetValue("URL Protocol", "");
+                using var open = protocol.CreateSubKey(@"shell\open\command");
+                open.SetValue("", $"\"{processPath}\" --web \"%1\"");
+            }
 
             using var commandKey = Registry.CurrentUser.OpenSubKey($@"Software\Classes\{LegacyScheme}\shell\open\command");
             if (commandKey?.GetValue(string.Empty) is string command &&
@@ -57,6 +68,14 @@ public sealed class DeepLinkService
         }
 
         ActivateMainWindow(true);
+        if (string.Equals(uri.TrimEnd('/'), SponsorUri, StringComparison.OrdinalIgnoreCase))
+        {
+            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop &&
+                desktop.MainWindow?.DataContext is MainWindowViewModel vm)
+                vm.OpenSponsorFromLink();
+            return;
+        }
+
         if (TryParseGlobalSearchRequest(parsed, out var request))
         {
             Ioc.Default.GetRequiredService<INavigationService>().RequestNavigateToGlobalChartSearch(request);

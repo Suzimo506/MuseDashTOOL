@@ -25,6 +25,7 @@ public partial class MainWindowViewModel : ObservableObject
         "MuseDashEnsemble"
     ];
     private bool _isInitialized;
+    private bool _pendingSponsor;
     private bool _hasCheckedBetterMdConflicts;
     private MdenGlobalSearchRequest? _pendingGlobalSearchRequest;
     private MdenGlobalSearchRequest? _queuedGlobalSearchRequest;
@@ -390,7 +391,12 @@ public partial class MainWindowViewModel : ObservableObject
         _isInitialized = true;
         var pendingGlobalSearch = _pendingGlobalSearchRequest ?? _navigationService?.ConsumePendingGlobalChartSearch();
         _pendingGlobalSearchRequest = null;
-        if (pendingGlobalSearch != null)
+        if (_pendingSponsor)
+        {
+            _pendingSponsor = false;
+            OpenSponsorFromLink();
+        }
+        else if (pendingGlobalSearch != null)
         {
             await NavigateToGlobalChartSearchWithRequestAsync(pendingGlobalSearch);
         }
@@ -1157,6 +1163,17 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    internal void OpenSponsorFromLink()
+    {
+        if (!_isInitialized)
+        {
+            _pendingSponsor = true;
+            return;
+        }
+        if (CurrentPage is not SponsorViewModel && !IsNavigationBlocked() && NavigateToSponsorCommand.CanExecute(null))
+            NavigateToSponsorCommand.Execute(null);
+    }
+
     [RelayCommand]
     private async Task NavigateToSponsorAsync(object? parameter)
     {
@@ -1305,6 +1322,17 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private async Task NavigateToTimingZoneAsync()
+    {
+        if (IsNavigationBlocked()) return;
+        CleanupCurrentPage();
+        IsChartDownloadMenuExpanded = true;
+        var vm = Ioc.Default.GetRequiredService<TimingZoneViewModel>();
+        CurrentPage = vm;
+        await vm.InitializeAsync(_currentPageCts!.Token);
+    }
+
+    [RelayCommand]
     public async Task NavigateToGlobalChartSearchAsync()
     {
         CleanupCurrentPage();
@@ -1373,6 +1401,9 @@ public partial class MainWindowViewModel : ObservableObject
                     break;
                 case nameof(ChartDownloadViewModel):
                     _ = NavigateToChartDownloadAsync();
+                    break;
+                case nameof(TimingZoneViewModel):
+                    _ = NavigateToTimingZoneAsync();
                     break;
                 case nameof(GlobalChartSearchViewModel):
                     _ = NavigateToGlobalChartSearchAsync();
@@ -1520,7 +1551,7 @@ public partial class MainWindowViewModel : ObservableObject
     // ──────────────────────────────────────────────────────────
 
     /// <summary>当前程序版本号（与 UpdateService.CurrentVersion 保持一致）</summary>
-    private const string CurrentAppVersion = "1.5.7";
+    private const string CurrentAppVersion = "1.5.8";
 
     /// <summary>初始化所有红点提示状态</summary>
     private void InitializeBadges()

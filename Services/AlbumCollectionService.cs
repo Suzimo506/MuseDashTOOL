@@ -114,7 +114,9 @@ public class AlbumCollectionService : IAlbumCollectionService
         "小火-Aioser的个人仓库",
         "不是给佬的厕所",
         "小鸟的鸟窝",
-        "Akrswoop的烧心早点铺"
+        "Akrswoop的烧心早点铺",
+        "史蒂夫的谱面仓库",
+        "疯狂妍世界三分钟一局巨爽巨解压"
     };
 
     public static readonly HashSet<string> PersonalRepositoryNames = new(PersonalRepositoryDisplayOrder, StringComparer.OrdinalIgnoreCase);

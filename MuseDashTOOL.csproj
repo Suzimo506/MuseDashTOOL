@@ -10,9 +10,9 @@
     <RootNamespace>MdModManager</RootNamespace>
     <AssemblyName>MuseDashTOOL</AssemblyName>
     <ApplicationIcon>Assets\MuseDashTOOL.ico</ApplicationIcon>
-    <Version>1.5.7</Version>
-    <AssemblyVersion>1.5.7</AssemblyVersion>
-    <FileVersion>1.5.7</FileVersion>
+    <Version>1.5.8</Version>
+    <AssemblyVersion>1.5.8</AssemblyVersion>
+    <FileVersion>1.5.8</FileVersion>
     <PublishSingleFile>true</PublishSingleFile>
     <PublishTrimmed>false</PublishTrimmed>
     <SelfContained>true</SelfContained>
@@ -25,9 +25,13 @@
     <DebugSymbols>false</DebugSymbols>
     <StripSymbols>true</StripSymbols>
     <NoWarn>$(NoWarn);NU1900</NoWarn>
+    <TimingZoneUrl Condition="'$(TimingZoneUrl)' == ''">https://lemon.jiazuidi.com/mdt/timing/v1/</TimingZoneUrl>
   </PropertyGroup>
 
   <ItemGroup>
+    <AssemblyMetadata Include="TimingZoneUrl" Value="$(TimingZoneUrl)" Condition="'$(TimingZoneUrl)' != ''" />
+    <EmbeddedResource Include="timing-zone\web\index.html;timing-zone\web\style.css;timing-zone\web\upload.js;timing-zone\web\mdm.js;timing-zone\web\logo.png"
+                      LogicalName="MdModManager.TimingWeb.%(Filename)%(Extension)" />
     <None Include="chart-upload-config.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('chart-upload-config.json')" />
     <AvaloniaResource Include="Assets\**" Exclude="Assets\classdata.tpk;Assets\Preview.png;Assets\Embedded\**" />
     <EmbeddedResource Include="Assets\classdata.tpk" />
@@ -62,6 +66,7 @@
     <PackageReference Include="NAudio.Vorbis" Version="1.5.0" />
     <PackageReference Include="SharpZipLib" Version="1.4.2" />
     <PackageReference Include="System.Reactive" Version="6.1.0" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="9.0.0" />
   </ItemGroup>
 
   <ItemGroup>
@@ -69,4 +74,4 @@
   </ItemGroup>
 </Project>
 
-<!-- v1.5.7 -->
+<!-- v1.5.8 -->

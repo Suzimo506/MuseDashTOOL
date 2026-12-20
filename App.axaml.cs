@@ -66,6 +66,7 @@ public partial class App : Application
 
             desktop.Exit += (s, e) =>
             {
+                TimingUploadPage.Close();
                 Ioc.Default.GetService<IUpdateService>()?.ApplyPendingUpdate();
             };
         }
@@ -143,6 +144,7 @@ public partial class App : Application
         services.AddSingleton<ReplayService>();
         services.AddTransient<ChartUploadViewModel>();
         services.AddSingleton<ChartDownloadViewModel>();
+        services.AddSingleton<TimingZoneViewModel>();
         services.AddTransient<GlobalChartSearchViewModel>();
         services.AddTransient<DownloadManagerViewModel>();
         services.AddTransient<AccountViewModel>();

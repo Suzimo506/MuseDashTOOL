@@ -28,6 +28,7 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
     private readonly HttpClient _downloadHttp = HttpHelper.CreateOptimizedClient(TimeSpan.FromSeconds(600), TimeSpan.FromSeconds(15));
     // 并发控制器：最多同时下载 10 个谱面
     private readonly SemaphoreSlim _concurrencySemaphore = new(10, 10);
+    private readonly SemaphoreSlim _zoneSemaphore = new(2, 2);
     private readonly ConcurrentDictionary<DownloadTaskItem, DownloadCompletionRequest> _completionRequests = new();
 
     public ObservableCollection<DownloadTaskItem> Tasks { get; } = new();
@@ -100,7 +101,8 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
 
         int count = 1;
         // 避让队列冲突或会话已下载路径
-        while (Tasks.Any(t => t.DestinationPath == finalPath) || SessionDownloadedFiles.Contains(Path.GetFullPath(finalPath)))
+        while (Tasks.Any(t => t.DestinationPath == finalPath) || SessionDownloadedFiles.Contains(Path.GetFullPath(finalPath))
+               || (chart is TimingZoneChart && File.Exists(finalPath)))
         {
             finalPath = Path.Combine(targetDir, $"{baseName} ({count++}).mdm");
         }
@@ -206,6 +208,7 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
         UpdateDownloadInfo(item);
 
         bool acquired = false;
+        var gate = item.Chart is TimingZoneChart ? _zoneSemaphore : _concurrencySemaphore;
         CancellationTokenSource? currentCts = null;
         try
         {
@@ -215,7 +218,7 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
             currentCts = item.Cts;
             var ct = currentCts.Token;
 
-            await _concurrencySemaphore.WaitAsync(ct);
+            await gate.WaitAsync(ct);
             acquired = true;
 
             item.Status = DownloadStatus.Downloading;
@@ -223,7 +226,7 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
 
             int retryCount = 0;
             var useOptimizedIpStrategy = UsesOptimizedIpStrategy(item.Chart.DownloadUrl);
-            var maxRetryCount = useOptimizedIpStrategy ? 10 : 3;
+            var maxRetryCount = item.Chart is TimingZoneChart ? 0 : useOptimizedIpStrategy ? 10 : 3;
 
             while (retryCount <= maxRetryCount)
             {
@@ -248,7 +251,10 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
 
                     await DownloadToFileAsync(item, ct);
 
-                    var validationError = await ValidateMdmIntegrityAsync(item.PartialDownloadPath, ct);
+                    var validationError = item.Chart is TimingZoneChart &&
+                        !await TimingZoneService.CheckHashAsync(item.PartialDownloadPath, item.Chart.Id, ct)
+                        ? "专区文件摘要不匹配"
+                        : await ValidateMdmIntegrityAsync(item.PartialDownloadPath, ct);
                     if (validationError != null)
                     {
                         retryCount++;
@@ -367,7 +373,7 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
         finally
         {
             if (acquired)
-                _concurrencySemaphore.Release();
+                gate.Release();
 
             if (item.Status == DownloadStatus.Canceled)
                 CleanupCanceledDownload(item);
@@ -405,7 +411,9 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
                 request.Headers.IfRange = ifRange;
         }
 
-        using var response = await _downloadHttp.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        using var response = item.Chart is TimingZoneChart
+            ? await TimingZoneService.SendAsync(request, item.Chart.Id, ct)
+            : await _downloadHttp.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         RuntimeLog.Write("DownloadManager", $"Download response: title='{item.Chart.Title}', status={(int)response.StatusCode} {response.StatusCode}, url='{item.Chart.DownloadUrl}'");
 
         if (item.DownloadedBytes > 0 && response.StatusCode == HttpStatusCode.OK)
@@ -658,7 +666,7 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
     {
         var translatedReason = TranslateDownloadErrorMessage(reason);
         item.Status = DownloadStatus.Error;
-        item.ErrorMessage = useOptimizedIpStrategy
+        item.ErrorMessage = useOptimizedIpStrategy || item.Chart is TimingZoneChart
             ? translatedReason
             : "当前下载源连续失败，请切换下载源或手动下载。";
         UpdateDownloadInfo(item);
