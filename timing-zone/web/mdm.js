@@ -98,6 +98,7 @@ const readMdm = (() => {
       sheets.push({slot,level,charter:info["levelDesigner"+slot] || info.levelDesigner || "未填写",...sheet});
     }
     check(sheets.length, "未找到 map1–5.bms");
+    check(sheets.some(s=>s.level && s.level !== "0"), "谱面至少需要一个可选难度");
     async function media(name) {
       if (!name) return null;
       const data = await entries.get(name)();

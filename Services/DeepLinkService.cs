@@ -13,8 +13,6 @@ namespace MdModManager.Services;
 
 public sealed class DeepLinkService
 {
-    private const string LegacyScheme = "euterpe";
-
     private const string ActivationScheme = "musedashtool";
     public const string SponsorUri = "musedashtool://sponsor";
 
@@ -34,13 +32,6 @@ public sealed class DeepLinkService
                 protocol.SetValue("URL Protocol", "");
                 using var open = protocol.CreateSubKey(@"shell\open\command");
                 open.SetValue("", $"\"{processPath}\" --web \"%1\"");
-            }
-
-            using var commandKey = Registry.CurrentUser.OpenSubKey($@"Software\Classes\{LegacyScheme}\shell\open\command");
-            if (commandKey?.GetValue(string.Empty) is string command &&
-                command.Contains(processPath, StringComparison.OrdinalIgnoreCase))
-            {
-                Registry.CurrentUser.DeleteSubKeyTree($@"Software\Classes\{LegacyScheme}", throwOnMissingSubKey: false);
             }
         }
         catch (Exception ex)

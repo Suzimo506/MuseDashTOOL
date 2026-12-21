@@ -14,6 +14,15 @@ public sealed class TimingZoneChart : MdmcChart
     [JsonIgnore]
     public string DownloadCountText => DownloadCount.ToString("N0");
 
+    [JsonPropertyName("uploader")]
+    public string Uploader { get; set; } = "未知";
+
+    [JsonPropertyName("hasPreview")]
+    public bool HasPreview { get; set; }
+
+    [JsonIgnore]
+    public string UploadedText => UploadedAt?.ToLocalTime().ToString("yyyy-MM-dd  HH:mm") ?? "未知";
+
     [JsonPropertyName("size")]
     public long ZoneSize { get; set; }
 

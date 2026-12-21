@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Security.Cryptography;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -26,7 +27,8 @@ public class UpdateService : IUpdateService
     private readonly HttpClient _httpClient;
     private readonly IConfigService _configService;
     private readonly INotificationService _notificationService;
-    private string? _pendingUpdateFile;
+    private PendingUpdate? _pendingUpdate;
+    private sealed record PendingUpdate(string File, string Digest);
     private int _hasStartedChecking;
 
     public UpdateService(IConfigService configService, INotificationService notificationService)
@@ -124,40 +126,23 @@ public class UpdateService : IUpdateService
 
     private async Task DownloadAndApplyUpdate(GitHubRelease release)
     {
-        string? downloadUrl = null;
-        string? fileName = null;
-
-        // 优先寻找 zip 压缩包（从 v1.2.6 起发布 zip 格式）
-        foreach (var asset in release.Assets)
+        var asset = release.Assets.FirstOrDefault(a => a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            ?? release.Assets.FirstOrDefault(a => a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
+        if (asset == null || string.IsNullOrEmpty(asset.BrowserDownloadUrl))
         {
-            if (asset.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-            {
-                downloadUrl = asset.BrowserDownloadUrl;
-                fileName = asset.Name;
-                break;
-            }
-        }
-
-        // 如果没有 zip，再尝试寻找 exe 资源（兼容旧版本发布）。
-        if (string.IsNullOrEmpty(downloadUrl))
-        {
-            foreach (var asset in release.Assets)
-            {
-                if (asset.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-                {
-                    downloadUrl = asset.BrowserDownloadUrl;
-                    fileName = asset.Name;
-                    break;
-                }
-            }
-        }
-
-        if (string.IsNullOrEmpty(downloadUrl) || string.IsNullOrEmpty(fileName))
-        {
-            RuntimeLog.Write("UpdateService", $"发现新版本 {release.TagName}，但 release 中没有可下载的 exe 或 zip 资源。");
-            _notificationService.ShowFailure("更新失败", "发现了新版本，但没有找到可下载的安装包。");
+            _notificationService.ShowFailure("更新失败", "没有找到可下载的安装包。");
             return;
         }
+
+        // 摘要和大小仅取自直连 GitHub 的发布元数据。镜像只负责传输文件。
+        if (asset.Size <= 0 || asset.Digest is not { Length: 71 } digest ||
+            !digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) || !digest.Skip(7).All(Uri.IsHexDigit))
+        {
+            _notificationService.ShowFailure("已停止自动更新", "官方发布信息缺少有效的 SHA-256 校验值或文件大小。");
+            return;
+        }
+        string downloadUrl = asset.BrowserDownloadUrl;
+        string fileName = asset.Name;
 
         var progressNotif = _notificationService.ShowPersistentProgress("发现新版本，正在后台下载更新...");
         RuntimeLog.Write("UpdateService", $"开始下载更新包：{downloadUrl}");
@@ -165,7 +150,7 @@ public class UpdateService : IUpdateService
         string proxiedUrl = GitHubMirrorHelper.ApplyMirror(downloadUrl, _configService.Config.DownloadSource);
         RuntimeLog.Write("UpdateService", $"实际下载地址：{proxiedUrl}");
 
-        var tempFile = Path.Combine(Path.GetTempPath(), "MuseDashTOOL_New" + Path.GetExtension(fileName));
+        var tempFile = Path.Combine(Path.GetTempPath(), "MuseDashTOOL_" + Guid.NewGuid().ToString("N") + Path.GetExtension(fileName));
 
         long downloadedBytes = 0;
         long totalBytes = 0;
@@ -247,6 +232,8 @@ public class UpdateService : IUpdateService
                 // 看门狗保护机制：使用 WaitAsync 限制网络流的读取，超过 15 秒无数据传输即视为假死或超时，断开并触发捕获异常进入下次重修
                 while ((read = await src.ReadAsync(buffer, 0, buffer.Length).WaitAsync(TimeSpan.FromSeconds(15))) > 0)
                 {
+                    if (read > asset.Size - downloadedBytes)
+                        throw new InvalidDataException("更新包超出官方发布大小");
                     await dst.WriteAsync(buffer, 0, read);
                     downloadedBytes += read;
                     
@@ -259,16 +246,30 @@ public class UpdateService : IUpdateService
                 
                 await dst.FlushAsync();
                 
-                // --- 下载成功 ---
+                await dst.DisposeAsync();
+                await using (var check = File.OpenRead(tempFile))
+                {
+                    if (check.Length != asset.Size ||
+                        !Convert.ToHexString(await SHA256.HashDataAsync(check)).Equals(digest[7..], StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("更新包与官方发布的 SHA-256 或大小不一致");
+                }
+
                 _notificationService.RemoveNotification(progressNotif);
                 
-                _pendingUpdateFile = tempFile;
+                _pendingUpdate = new PendingUpdate(tempFile, digest[7..]);
                 RuntimeLog.Write("UpdateService", $"更新包下载完成，已保存到临时文件：{tempFile}");
                 
                 _notificationService.ShowSuccess("新版本下载完成");
                 Avalonia.Threading.Dispatcher.UIThread.Post(async () => await ShowUpdateReadyDialogAsync());
                 
                 return; // 下载完全结束，成功退出该方法和外层的最外围重试循环
+            }
+            catch (InvalidDataException ex)
+            {
+                _notificationService.RemoveNotification(progressNotif);
+                _notificationService.ShowFailure("已停止自动更新", ex.Message + "，请切换下载源。");
+                try { File.Delete(tempFile); } catch (IOException) { }
+                return;
             }
             catch (Exception ex)
             {
@@ -329,89 +330,65 @@ public class UpdateService : IUpdateService
         }
     }
 
-    public void ApplyPendingUpdate()
-    {
-        if (!string.IsNullOrEmpty(_pendingUpdateFile) && File.Exists(_pendingUpdateFile))
-        {
-            ApplyUpdateInternal();
-        }
-    }
+    public void ApplyPendingUpdate() => ApplyUpdateInternal();
 
     private void ApplyUpdateInternal()
     {
-        if (string.IsNullOrEmpty(_pendingUpdateFile)) return;
-
-        CreateUpdaterScript(_pendingUpdateFile);
-
-        // 启动更新脚本后立即退出当前进程，让脚本接管替换和重启。
-        Process.Start(new ProcessStartInfo
+        var pending = Interlocked.Exchange(ref _pendingUpdate, null);
+        if (pending == null || !File.Exists(pending.File) || Environment.ProcessPath is not { } exe) return;
+        try
         {
-            FileName = "updater.bat",
-            UseShellExecute = true,
-            CreateNoWindow = true
-        });
-
-        Environment.Exit(0);
+            var start = new ProcessStartInfo
+            {
+                FileName = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
+                WorkingDirectory = Environment.SystemDirectory,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            // 文件路径只作为数据传递，避免将用户名或安装路径拼入脚本。
+            start.Environment["MDT_UPDATE_PARENT"] = Environment.ProcessId.ToString();
+            start.Environment["MDT_UPDATE_FILE"] = pending.File;
+            start.Environment["MDT_UPDATE_SHA256"] = pending.Digest;
+            start.Environment["MDT_UPDATE_TARGET"] = exe;
+            start.ArgumentList.Add("-NoProfile");
+            start.ArgumentList.Add("-NonInteractive");
+            start.ArgumentList.Add("-Command");
+            start.ArgumentList.Add(InstallUpdate);
+            using var updater = Process.Start(start);
+            if (updater != null) Environment.Exit(0);
+        }
+        catch (Exception ex)
+        {
+            RuntimeLog.Write("UpdateService", $"无法启动更新程序：{ex.Message}");
+        }
     }
 
-    private void CreateUpdaterScript(string newFile)
-    {
-        var currentExe = Process.GetCurrentProcess().MainModule?.FileName;
-        if (currentExe == null) return;
-
-        var processName = Process.GetCurrentProcess().ProcessName;
-        var appDir = Path.GetDirectoryName(currentExe) ?? Environment.CurrentDirectory;
-        var isZip = newFile.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
-
-        string script;
-        if (isZip)
-        {
-            // ZIP 模式：解压覆盖整个目录，然后重启
-            script = $@"
-@echo off
-setlocal enabledelayedexpansion
-set ""retryCount=0""
-:loop
-taskkill /f /im {processName}.exe > nul 2>&1
-timeout /t 1 /nobreak > nul
-powershell -NoProfile -Command ""Expand-Archive -Path '{newFile}' -DestinationPath '{appDir}' -Force"" 2>nul
-if errorlevel 1 (
-    set /a ""retryCount+=1""
-    if !retryCount! lss 10 (
-        goto loop
-    )
-)
-del ""{newFile}"" > nul 2>&1
-start """" ""{currentExe}""
-del ""%~f0""
-";
+    // 等待当前实例退出，锁定并再次核对安装包，避免下载完成到退出之间文件被替换。
+    private const string InstallUpdate = """
+        $ErrorActionPreference = 'Stop'
+        $previousModules = $env:PSModulePath
+        $env:PSModulePath = [IO.Path]::Combine($PSHOME, 'Modules')
+        $source = $env:MDT_UPDATE_FILE
+        $target = $env:MDT_UPDATE_TARGET
+        $folder = [IO.Path]::GetDirectoryName($target)
+        $parent = Get-Process -Id ([int]$env:MDT_UPDATE_PARENT) -ErrorAction SilentlyContinue
+        if ($parent -and !$parent.WaitForExit(30000)) { exit 1 }
+        $file = [IO.File]::OpenRead($source)
+        try {
+            if ((Get-FileHash -InputStream $file -Algorithm SHA256).Hash -ne $env:MDT_UPDATE_SHA256) { exit 1 }
+            if ([IO.Path]::GetExtension($source) -eq '.zip') {
+                Expand-Archive -LiteralPath $source -DestinationPath $folder -Force
+            } else {
+                [IO.File]::Copy($source, $target, $true)
+            }
+        } finally {
+            $file.Dispose()
         }
-        else
-        {
-            // EXE 模式：直接替换单文件
-            script = $@"
-@echo off
-setlocal enabledelayedexpansion
-set ""retryCount=0""
-:loop
-taskkill /f /im {processName}.exe > nul 2>&1
-timeout /t 1 /nobreak > nul
-move /y ""{newFile}"" ""{currentExe}""
-if errorlevel 1 (
-    set /a ""retryCount+=1""
-    if !retryCount! lss 10 (
-        goto loop
-    )
-)
-start """" ""{currentExe}""
-del ""%~f0""
-";
-        }
-
-        // 使用 GBK 编码写入脚本，避免 cmd.exe 在中文路径下出现乱码。
-        var encoding = System.Text.Encoding.GetEncoding(936);
-        File.WriteAllText("updater.bat", script, encoding);
-    }
+        [IO.File]::Delete($source)
+        $env:PSModulePath = $previousModules
+        $env:MDT_UPDATE_FILE = $env:MDT_UPDATE_PARENT = $env:MDT_UPDATE_TARGET = $env:MDT_UPDATE_SHA256 = $null
+        Start-Process -FilePath $target -WorkingDirectory $folder
+        """;
 
     private class GitHubRelease
     {
@@ -422,6 +399,8 @@ del ""%~f0""
     private class GitHubAsset
     {
         public string Name { get; set; } = string.Empty;
+        public long Size { get; set; }
+        public string? Digest { get; set; }
         public string BrowserDownloadUrl { get; set; } = string.Empty;
     }
 }

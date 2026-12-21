@@ -288,9 +288,6 @@ public partial class AlbumCollectionView : UserControl
         if (_blindBoxRoot != null) _blindBoxRoot.KeyDown -= OnBlindBoxKeyDown;
         _blindBoxRoot = null;
         var vm = (ChartBlindBoxViewModel)BlindBoxHost.Children[0].DataContext!;
-        if (DataContext is AlbumCollectionViewModel { ChartDownload: var download } &&
-            download.IsDuplicateDialogOpen && download.DuplicateDialogTarget is { } target && vm.Charts.Contains(target))
-            download.ConfirmSingleDownloadActionCommand.Execute("skip");
 
         BlindBoxHost.Children.Clear();
         BlindBoxHost.IsVisible = false;

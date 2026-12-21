@@ -12,12 +12,34 @@ public sealed partial class TimingZoneViewModel(
     IConfigService config,
     INotificationService notifications,
     IDownloadManagerService downloads,
-    IChartIndexService index) : ObservableObject
+    ChartDownloadViewModel player) : ObservableObject
 {
     private CancellationToken _pageToken;
     private CancellationTokenSource? _request;
     private string _query = "";
     public bool EnableMarquee => config.Config.EnableChartNameMarquee;
+    public string AccountLabel => TimingUploadPage.AccountName ?? "未登录";
+    public bool IsSignedIn => TimingUploadPage.AccountName != null;
+    private void OnAccountChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+    {
+        OnPropertyChanged(nameof(AccountLabel));
+        OnPropertyChanged(nameof(IsSignedIn));
+    });
+
+    [RelayCommand]
+    private async Task LogoutAsync()
+    {
+        try
+        {
+            await TimingUploadPage.LogoutAsync();
+            notifications.ShowSuccess("已退出喵斯兔账号");
+        }
+        catch (InvalidOperationException e) when (IsSignedIn) { notifications.ShowFailure("暂时无法退出", e.Message); }
+        catch (Exception) { notifications.ShowFailure("本机已退出", "未能确认远端退出，服务端会话将自动过期"); }
+    }
+
+    [RelayCommand(CanExecute = nameof(TransfersEnabled), AllowConcurrentExecutions = true)]
+    private Task PreviewAsync(TimingZoneChart chart) => player.TogglePreviewCommand.ExecuteAsync(chart);
 
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private string _message = "";
@@ -25,7 +47,7 @@ public sealed partial class TimingZoneViewModel(
     [ObservableProperty] private string _status = "正在连接专区…";
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(OpenTimingUploadCommand))]
     private bool _uploadEnabled;
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(DownloadChartCommand), nameof(WithdrawCommand))]
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(DownloadChartCommand), nameof(WithdrawCommand), nameof(PreviewCommand))]
     private bool _transfersEnabled;
     [ObservableProperty] private bool _isLoading;
     [ObservableProperty] private IList<TimingZoneChart> _charts = [];
@@ -38,6 +60,10 @@ public sealed partial class TimingZoneViewModel(
     {
         TimingUploadPage.Uploaded -= OnUploaded;
         TimingUploadPage.Uploaded += OnUploaded;
+        TimingUploadPage.AccountChanged -= OnAccountChanged;
+        TimingUploadPage.AccountChanged += OnAccountChanged;
+        OnPropertyChanged(nameof(AccountLabel));
+        OnPropertyChanged(nameof(IsSignedIn));
         _pageToken = ct;
         SearchText = _query;
         return LoadAsync(Page, _query);
@@ -98,6 +124,7 @@ public sealed partial class TimingZoneViewModel(
 
     private async Task LoadAsync(int page, string query)
     {
+        player.StopPlayback();
         _request?.Cancel();
         using var request = CancellationTokenSource.CreateLinkedTokenSource(_pageToken);
         _request = request;
@@ -119,8 +146,8 @@ public sealed partial class TimingZoneViewModel(
             TotalPages = result.totalPages;
             TransfersEnabled = result.transfersEnabled;
             UploadEnabled = TransfersEnabled && result.uploadEnabled;
-            Status = UploadEnabled ? "上传需邮箱登录 · 下载自动验证游戏账号和设备"
-                : TransfersEnabled ? "下载自动验证游戏账号和设备 · 上传暂未开放"
+            Status = UploadEnabled ? "上传需要登录喵斯兔账号，下载无需登录，暂时有下载次数限制"
+                : TransfersEnabled ? "上传暂未开放，下载无需登录，暂时有下载次数限制"
                 : "当前仅开放浏览 · 上传与下载暂未开放";
             Charts = result.charts;
             Message = Charts.Count > 0 ? "" : query.Length > 0
@@ -163,15 +190,24 @@ public sealed partial class TimingZoneViewModel(
     [RelayCommand(CanExecute = nameof(TransfersEnabled))]
     private async Task DownloadChartAsync(TimingZoneChart chart)
     {
+        var ct = _pageToken;
         var window = (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow as MainWindow;
         try
         {
-            if (config.Config.EnableDownloadDuplicateCheck && index.FindDuplicatesByTitle(chart.Title).Count > 0 &&
-                (window == null || !await window.ShowConfirmMessageBoxAsync("已存在同名谱面，仍要下载并保留两份吗？")))
-                return;
+            if (config.Config.EnableDownloadDuplicateCheck)
+            {
+                var copy = await ChartDuplicateService.FindZoneCopyAsync(config.Config.GamePath, chart, ct);
+                ct.ThrowIfCancellationRequested();
+                if (copy != null && (window == null ||
+                    !await new DuplicateChartDialog(chart, copy).ShowDialog<bool>(window)))
+                    return;
+            }
+            ct.ThrowIfCancellationRequested();
             await TimingZoneService.VerifyAsync();
+            ct.ThrowIfCancellationRequested();
             downloads.EnqueueDownload(chart);
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception e)
         {
             if (window != null) await window.ShowMessageBoxAsync(e.Message);

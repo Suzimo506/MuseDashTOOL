@@ -23,8 +23,119 @@ internal sealed class TimingUploadPage
     private readonly CancellationTokenSource _stop = new();
     private readonly string _key = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
     private readonly string _origin;
-    private int _busy;
+    private static int _busy;
     public static event Action? Uploaded;
+    public static event Action? AccountChanged;
+    private sealed record MailSession(string Grant, long Expires, string? Username, bool Remember)
+    {
+        // 浏览器只接触本机代号，长期凭证留在客户端。
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string Handle => Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Grant)));
+    }
+
+    // 邮箱登录独立于 30 分钟的回环 HTTP 服务。所有状态变更均在 Gate 内完成。
+    private static MailSession? _login;
+    private static string? _loadedPath;
+    private static CancellationTokenSource? _expiry;
+
+    public static string? AccountName
+    {
+        get
+        {
+            lock (Gate)
+                return CurrentLogin() is { } s ? s.Username ?? "待设置用户名" : null;
+        }
+    }
+
+    private static MailSession? CurrentLogin()
+    {
+        var path = TimingZoneService.MailSessionPath();
+        if (path != _loadedPath)
+        {
+            _loadedPath = path;
+            _login = null;
+            if (path != null && File.Exists(path))
+            {
+                try
+                {
+                    var data = ProtectedData.Unprotect(File.ReadAllBytes(path),
+                        System.Text.Encoding.UTF8.GetBytes(path), DataProtectionScope.CurrentUser);
+                    if (JsonSerializer.Deserialize<MailSession>(data) is { Remember: true, Grant.Length: 43 } saved)
+                        _login = saved;
+                }
+                catch (Exception e) when (e is IOException or CryptographicException or JsonException or UnauthorizedAccessException)
+                {
+                    RuntimeLog.Write("TimingLogin", $"无法恢复本机登录：{e.GetType().Name}");
+                }
+            }
+            ScheduleExpiry();
+        }
+        if (_login != null && _login.Expires <= DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+            SetLogin(null);
+        return _login;
+    }
+
+    private static void SetLogin(MailSession? session)
+    {
+        _login = session;
+        ScheduleExpiry();
+        if (_loadedPath is not { } path) return;
+        try
+        {
+            if (session?.Remember != true)
+            {
+                File.Delete(path);
+                return;
+            }
+            var encrypted = ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(session),
+                System.Text.Encoding.UTF8.GetBytes(path), DataProtectionScope.CurrentUser);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, encrypted);
+        }
+        catch (Exception e) when (e is IOException or CryptographicException or UnauthorizedAccessException)
+        {
+            RuntimeLog.Write("TimingLogin", $"无法更新本机登录：{e.GetType().Name}");
+        }
+    }
+
+    private static void ScheduleExpiry()
+    {
+        _expiry?.Cancel();
+        _expiry?.Dispose();
+        _expiry = null;
+        if (_login is not { } session) return;
+        var seconds = session.Expires - DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        if (seconds <= 0) return;
+        _expiry = new CancellationTokenSource();
+        _ = WatchExpiryAsync(session, _expiry.Token);
+    }
+
+    private static async Task WatchExpiryAsync(MailSession session, CancellationToken ct)
+    {
+        try
+        {
+            var delay = DateTimeOffset.FromUnixTimeSeconds(session.Expires) - DateTimeOffset.UtcNow;
+            if (delay > TimeSpan.Zero) await Task.Delay(delay, ct);
+        }
+        catch (OperationCanceledException) { return; }
+        lock (Gate)
+        {
+            if (ct.IsCancellationRequested || !ReferenceEquals(_login, session)) return;
+            SetLogin(null);
+        }
+        AccountChanged?.Invoke();
+    }
+
+    private void UpdateLogin(MailSession? session, string? path)
+    {
+        lock (Gate)
+        {
+            if (_current != this || path == null || path != _loadedPath || TimingZoneService.MailSessionPath() != path)
+                return;
+            SetLogin(session);
+        }
+        AccountChanged?.Invoke();
+    }
 
     public static string Open()
     {
@@ -35,6 +146,27 @@ internal sealed class TimingUploadPage
             // 片段只交给本机标签页，浏览器不会将它发给服务器
             return page._origin + "/#" + page._key;
         }
+    }
+
+    public static async Task LogoutAsync()
+    {
+        MailSession login;
+        lock (Gate)
+        {
+            if (CurrentLogin() is not { } session) return;
+            if (Interlocked.Exchange(ref _busy, 1) != 0)
+                throw new InvalidOperationException("上传页正在处理请求，请完成后再退出");
+            login = session;
+            SetLogin(null);
+        }
+        try
+        {
+            AccountChanged?.Invoke();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var result = await TimingZoneService.MailAsync("mail/logout", "{}"u8.ToArray(), login.Grant, timeout.Token);
+            result.EnsureSuccessStatusCode();
+        }
+        finally { Interlocked.Exchange(ref _busy, 0); }
     }
 
     public static void Close()
@@ -67,6 +199,7 @@ internal sealed class TimingUploadPage
                 if (_current == this) _current = null;
                 _listener.Close();
             }
+            AccountChanged?.Invoke();
         });
         _ = ListenAsync();
     }
@@ -105,7 +238,8 @@ internal sealed class TimingUploadPage
             }
 
             if (request.HttpMethod == "POST" && request.RawUrl is
-                "/api/upload" or "/api/mail/send" or "/api/mail/verify" or "/api/mail/logout")
+                "/api/upload" or "/api/mail/send" or "/api/mail/verify" or "/api/mail/logout" or
+                "/api/mail/username" or "/api/mail/permissions" or "/api/mail/session")
             {
                 await RelayAsync(request, response);
                 return;
@@ -148,9 +282,28 @@ internal sealed class TimingUploadPage
         }
         var route = request.RawUrl!["/api/".Length..];
         bool upload = route == "upload";
-        var grant = request.Headers["X-Zone-Upload"] ?? "";
-        if ((upload || route == "mail/logout") && (grant.Length != 43 ||
-            !grant.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')))
+        var handle = request.Headers["X-Zone-Upload"] ?? "";
+        MailSession? login;
+        string? path;
+        lock (Gate)
+        {
+            login = CurrentLogin();
+            path = _loadedPath;
+        }
+        var grant = login?.Grant ?? "";
+        if (route == "mail/session")
+        {
+            // 仅持有本机页面凭证的请求可以恢复会话。
+            response.ContentType = "application/json";
+            var active = login is not null && login.Expires > DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            var bytes = active ? JsonSerializer.SerializeToUtf8Bytes(new
+                { grant=login!.Handle, expires=login.Expires, username=login.Username }) : "{}"u8.ToArray();
+            response.ContentLength64 = bytes.Length;
+            await response.OutputStream.WriteAsync(bytes, _stop.Token);
+            return;
+        }
+        bool needsLogin = upload || route is "mail/logout" or "mail/username" or "mail/permissions";
+        if (needsLogin && (login == null || login.Handle != handle || login.Expires <= DateTimeOffset.UtcNow.ToUnixTimeSeconds()))
         {
             await ErrorAsync(response, 403, "请先登录邮箱");
             return;
@@ -180,11 +333,21 @@ internal sealed class TimingUploadPage
 
         try
         {
+            lock (Gate)
+            {
+                if (needsLogin && CurrentLogin()?.Grant != grant) login = null;
+            }
+            if (needsLogin && login == null)
+            {
+                await ErrorAsync(response, 403, "账号已退出，请重新登录");
+                return;
+            }
             _stop.CancelAfter(Lifetime);
+            if (route == "mail/logout") UpdateLogin(null, path);
             // 本机临时会话和任意浏览器请求头都不转发
             using var result = upload
                 ? await SendFileAsync(request, grant)
-                : await SendMailAsync(request, route, route == "mail/logout" ? grant : "");
+                : await SendMailAsync(request, route, needsLogin ? grant : "");
             if (result.Content.Headers.ContentType?.MediaType != "application/json" ||
                 ((int)result.StatusCode != (upload ? 201 : 200) && (int)result.StatusCode < 400))
             {
@@ -192,6 +355,27 @@ internal sealed class TimingUploadPage
                 return;
             }
             var data = await result.Content.ReadAsByteArrayAsync(_stop.Token);
+            if (result.IsSuccessStatusCode && route is ("mail/verify" or "mail/username"))
+            {
+                using var doc = JsonDocument.Parse(data);
+                var root = doc.RootElement;
+                var name = root.GetProperty("username").GetString();
+                if (route == "mail/verify")
+                {
+                    var signedIn = new MailSession(root.GetProperty("grant").GetString()!,
+                        root.GetProperty("expires").GetInt64(), name,
+                        root.TryGetProperty("remember", out var remember) && remember.ValueKind == JsonValueKind.True);
+                    UpdateLogin(signedIn, path);
+                    data = JsonSerializer.SerializeToUtf8Bytes(new
+                    {
+                        grant = signedIn.Handle, expires = signedIn.Expires, username = name,
+                        canUploadStandard = root.TryGetProperty("canUploadStandard", out var allowed) && allowed.GetBoolean()
+                    });
+                }
+                else UpdateLogin(login! with { Username = name }, path);
+            }
+            if (needsLogin && result.StatusCode == HttpStatusCode.Forbidden)
+                UpdateLogin(null, path);
             if (result.StatusCode == HttpStatusCode.Created)
             {
                 try { data = TimingZoneService.SaveReceipt(data); }

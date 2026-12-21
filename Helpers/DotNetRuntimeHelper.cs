@@ -8,33 +8,34 @@ public static class DotNetRuntimeHelper
 {
     public static bool IsDotNet6Installed()
     {
-        return HasDotNet6InstallInProgramFiles(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)) ||
-               HasDotNet6InstallInProgramFiles(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86));
-    }
-
-    private static bool HasDotNet6InstallInProgramFiles(string programFilesPath)
-    {
-        if (string.IsNullOrWhiteSpace(programFilesPath))
-            return false;
-
-        var dotnetRoot = Path.Combine(programFilesPath, "dotnet");
-        return HasVersion6Directory(Path.Combine(dotnetRoot, "shared", "Microsoft.NETCore.App")) ||
-               HasVersion6Directory(Path.Combine(dotnetRoot, "shared", "Microsoft.WindowsDesktop.App")) ||
-               HasVersion6Directory(Path.Combine(dotnetRoot, "sdk"));
-    }
-
-    private static bool HasVersion6Directory(string directoryPath)
-    {
+        if (!OperatingSystem.IsWindows()) return false;
+        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        if (HasRuntime(Path.Combine(programFiles, "dotnet"))) return true;
         try
         {
-            if (!Directory.Exists(directoryPath))
-                return false;
-
-            return Directory.EnumerateDirectories(directoryPath)
-                .Select(Path.GetFileName)
-                .Any(name => !string.IsNullOrWhiteSpace(name) && name.StartsWith("6.", StringComparison.Ordinal));
+            using var registry = Microsoft.Win32.RegistryKey.OpenBaseKey(
+                Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry32);
+            using var key = registry.OpenSubKey(@"SOFTWARE\dotnet\Setup\InstalledVersions\x64");
+            return key?.GetValue("InstallLocation") is string root && HasRuntime(root);
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return false;
+        }
+    }
+
+    internal static bool HasRuntime(string root)
+    {
+        if (!Path.IsPathFullyQualified(root)) return false;
+        var shared = Path.Combine(root, "shared", "Microsoft.NETCore.App");
+        try
+        {
+            return Directory.Exists(shared) && Directory.EnumerateDirectories(shared, "6.0.*")
+                .Any(dir => Version.TryParse(Path.GetFileName(dir), out _) &&
+                            File.Exists(Path.Combine(dir, "coreclr.dll")) &&
+                            File.Exists(Path.Combine(dir, "hostpolicy.dll")));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return false;
         }

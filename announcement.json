@@ -12,12 +12,12 @@
         "cancel_button_text_en": "Don't Remind Again"
     },
     {
-        "id": "1.5.7",
+        "id": "1.5.8",
         "is_enabled": true,
-        "title": "喵斯兔v1.5.7更新!",
-        "title_en": "MuseDashTOOL 1.5.7 Update",
-        "content": "谱面管理新增“迁移非mdm谱面”按键，可将含有 BMS 文件的解包谱面打包为 MDM，并迁移到 Custom_Albums。\n谱师仓库新增Akrswoop的烧心早点铺",
-        "content_en": "Chart Manager now has a ‘Migrate non-MDM charts’ button that packages unpacked charts containing BMS files as MDM and moves them to Custom_Albums.\nAkrswoop的烧心早点铺 has been added to Charter Repositories.",
+        "title": "喵斯兔 v1.5.8｜专区开放上传与下载！",
+        "title_en": "MuseDashTOOL v1.5.8 | Chart sharing is open!",
+        "content": "喵斯兔专区现已开放上传与下载！\n\n打开「谱面下载」里的「喵斯兔专区」，就能浏览、下载大家分享的 Timing 谱面。\n\n如果你也做了 Timing 谱面，欢迎点击「上传谱面」，把自己的作品分享给更多玩家。期待在专区看到你的作品！\n\n这次喵斯兔也换了新面貌。首页和侧边栏重新排了版，谱面和回放卡片上的信息也更清晰了。",
+        "content_en": "You can now upload and download charts in the MuseDashTOOL Zone!\n\nOpen Chart Downloads and select MuseDashTOOL Zone to browse and download Timing charts shared by other players.\n\nMade a Timing chart of your own? Click Upload Chart to share it with the community. We’d love to play it!\n\nWe’ve also refreshed the home page and sidebar and made chart and replay cards easier to read.",
         "action_button_text": "进入新版喵斯兔",
         "action_button_text_en": "Enter New MuseDashTOOL",
         "cancel_button_text": "不再显示该弹窗",

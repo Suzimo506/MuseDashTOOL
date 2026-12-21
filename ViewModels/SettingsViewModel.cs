@@ -6,7 +6,6 @@ using ICSharpCode.SharpZipLib.Zip;
 using System.IO;
 using System.Net;
 using System.Net.Http;
-using System.Text;
 using System.Linq;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -773,7 +772,7 @@ public partial class SettingsViewModel : ObservableObject
         await InstallCustomChartsFromGuideAsync(confirmBeforeInstall: true);
     }
 
-    public async System.Threading.Tasks.Task InstallCustomChartsFromGuideAsync(bool confirmBeforeInstall = false)
+    public async Task InstallCustomChartsFromGuideAsync(bool confirmBeforeInstall = false, bool startup = false)
     {
         if (!await CustomChartInstallerLock.WaitAsync(0))
         {
@@ -783,7 +782,7 @@ public partial class SettingsViewModel : ObservableObject
 
         try
         {
-            await InstallCustomChartsCoreAsync(confirmBeforeInstall);
+            await InstallCustomChartsCoreAsync(confirmBeforeInstall, startup);
         }
         finally
         {
@@ -791,253 +790,110 @@ public partial class SettingsViewModel : ObservableObject
         }
     }
 
-    private async System.Threading.Tasks.Task InstallCustomChartsCoreAsync(bool confirmBeforeInstall)
+    private async Task InstallCustomChartsCoreAsync(bool confirmBeforeInstall, bool startup)
     {
-        if (string.IsNullOrWhiteSpace(_configService.Config.GamePath) || !Directory.Exists(_configService.Config.GamePath))
-        {
-            _notificationService?.ShowFailure("一键安装自制谱", "游戏路径未设置");
-            return;
-        }
-
-        if (!IsDotNet6Installed())
-        {
-            await ShowDotNet6InstallGuideAsync();
-            return;
-        }
-
-        if (confirmBeforeInstall && !await ConfirmCustomChartInstallerAsync())
-            return;
-
-        await DownloadAndExtractCustomChartInstallerAsync();
-    }
-
-    private bool IsDotNet6Installed()
-    {
-        return DotNetRuntimeHelper.IsDotNet6Installed();
-    }
-
-    private async System.Threading.Tasks.Task ShowDotNet6InstallGuideAsync()
-    {
-        const string dotNet6DownloadUrl = "https://dotnet.microsoft.com/en-us/download/dotnet/thank-you/sdk-6.0.428-windows-x64-installer";
-        const string installMessage = "请在打开的浏览器页面中下载.net6，下载完成后一定要双击图中的这个exe，走完安装程序";
-
-        try
-        {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = dotNet6DownloadUrl,
-                UseShellExecute = true
-            });
-        }
-        catch (System.Exception ex)
-        {
-            System.Console.WriteLine($"[SettingsViewModel] Open .NET 6 download page error: {ex.Message}");
-        }
-
-        if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop
-            && desktop.MainWindow is MdModManager.Views.MainWindow mainWindow)
-        {
-            await mainWindow.ShowMessageBoxWithImageAsync(installMessage, "avares://MuseDashTOOL/Assets/Step.png");
-        }
-        else
-        {
-            _notificationService?.ShowFailure("环境检查", installMessage);
-        }
-    }
-
-    private async System.Threading.Tasks.Task DownloadAndExtractCustomChartInstallerAsync()
-    {
-        var downloadUrl = BuildCustomChartInstallerUrl();
-        if (string.IsNullOrWhiteSpace(downloadUrl))
-        {
-            _notificationService?.ShowFailure("一键安装自制谱", "镜像域名未加载，请重启软件或检查 mirror-domains.json");
-            return;
-        }
-
         var gamePath = _configService.Config.GamePath;
-        var tempDir = Path.Combine(Path.GetTempPath(), "MuseDashTOOL_CustomChartInstaller");
-        var tempZipPath = Path.Combine(tempDir, CustomChartInstallerFileName);
-        DownloadNotification? notification = null;
+        if (!new GamePathService().IsValidGamePath(gamePath))
+        {
+            _notificationService?.ShowFailure("一键安装自制谱", "请先选择有效的游戏目录。");
+            return;
+        }
 
+        DownloadNotification? notification = null;
         try
         {
-            Directory.CreateDirectory(tempDir);
-            if (File.Exists(tempZipPath))
-                File.Delete(tempZipPath);
+            var env = await Task.Run(() => CustomChartEnvironment.Inspect(gamePath));
+            if (startup && env.Ready) return;
+            if ((startup || confirmBeforeInstall || !env.HasRuntime) && !await ConfirmCustomChartInstallerAsync(env))
+                return;
+            if (env.Ready || gamePath != _configService.Config.GamePath) return;
 
-            notification = _notificationService?.ShowPersistentProgress("谱面迁移中");
-            var mlService = CommunityToolkit.Mvvm.DependencyInjection.Ioc.Default.GetService<IMelonLoaderService>();
-            if (mlService != null)
+            if (env.NeedsPackage) EnsureGameClosed();
+            notification = _notificationService?.ShowPersistentProgress("正在检查自制谱环境…");
+            if (!env.HasRuntime)
             {
-                await mlService.UninstallAsync();
+                await DotNetRuntimeInstaller.EnsureInstalledAsync((message, progress) =>
+                {
+                    if (notification == null) return;
+                    notification.Message = message;
+                    notification.ProgressValue = progress;
+                });
             }
 
-            var migrationResult = await CustomChartMigrationService.MigrateAsync(gamePath);
-            LogEuterpeMigration(migrationResult);
+            if (gamePath != _configService.Config.GamePath) return;
+            env = await Task.Run(() => CustomChartEnvironment.Inspect(gamePath));
+            if (!env.HasRuntime) throw new InvalidOperationException("未检测到 .NET 6 Runtime x64。");
+            if (env.NeedsPackage)
+                await DownloadAndExtractCustomChartInstallerAsync(gamePath, notification);
 
-            if (notification != null) notification.Message = "正在下载自制谱安装包...";
-            RuntimeLog.Write("SettingsViewModel", $"开始下载自制谱安装包：{downloadUrl}");
-
-            await DownloadFileWithProgressAsync(downloadUrl, tempZipPath, notification);
-
-            if (notification != null)
-            {
-                notification.Message = "正在解压自制谱安装包...";
-                notification.ProgressValue = 100;
-            }
-
-            await System.Threading.Tasks.Task.Run(() =>
-            {
-                if (!ZipHasEntries(tempZipPath))
-                    throw new InvalidDataException("压缩包为空");
-
-                ExtractZipWithEncodingFallback(tempZipPath, gamePath);
-            });
-
-            _notificationService?.ShowSuccess("自制谱安装包安装完成");
-            RuntimeLog.Write("SettingsViewModel", $"自制谱安装包已解压到游戏目录：{gamePath}");
-
-            if (migrationResult.Errors.Count > 0)
-            {
-                _notificationService?.ShowFailure(
-                    "谱面迁移未完全完成",
-                    $"已迁移 {migrationResult.MigratedChartCount} 个谱面，{migrationResult.Errors.Count} 个项目处理失败，原文件已保留");
-            }
-            else if (migrationResult.RemovedModCount > 0 || migrationResult.MigratedChartCount > 0)
-            {
-                _notificationService?.ShowSuccess($"谱面迁移完成：{migrationResult.MigratedChartCount} 个谱面");
-            }
+            var result = await Task.Run(() => CustomChartEnvironment.Inspect(gamePath));
+            if (!result.Ready) throw new InvalidOperationException("安装后仍有缺失项，请重新检查自制谱环境。");
+            _notificationService?.ShowSuccess("自制谱环境已就绪");
+        }
+        catch (OperationCanceledException ex) when (ex.InnerException is System.ComponentModel.Win32Exception)
+        {
+            _notificationService?.ShowInfo(ex.Message);
         }
         catch (Exception ex)
         {
-            RuntimeLog.Write("SettingsViewModel", $"自制谱安装包安装失败：{ex}");
+            RuntimeLog.Write("SettingsViewModel", $"自制谱环境安装失败：{ex}");
             _notificationService?.ShowFailure("一键安装自制谱", ex.Message);
         }
         finally
         {
+            if (notification != null) _notificationService?.RemoveNotification(notification);
+        }
+    }
+
+    private static void EnsureGameClosed()
+    {
+        var processes = System.Diagnostics.Process.GetProcessesByName("MuseDash");
+        foreach (var process in processes) process.Dispose();
+        if (processes.Length > 0)
+            throw new InvalidOperationException("请先关闭 Muse Dash，再到设置中点击一键安装自制谱。");
+    }
+
+    private async Task DownloadAndExtractCustomChartInstallerAsync(string gamePath, DownloadNotification? notification)
+    {
+        var url = BuildCustomChartInstallerUrl();
+        if (string.IsNullOrWhiteSpace(url))
+            throw new InvalidOperationException("镜像域名未加载，请重启软件或检查 mirror-domains.json");
+
+        var temp = Directory.CreateTempSubdirectory("MuseDashTOOL-charts-");
+        var path = Path.Combine(temp.FullName, CustomChartInstallerFileName);
+        try
+        {
             if (notification != null)
-                _notificationService?.RemoveNotification(notification);
-
-            try
             {
-                if (File.Exists(tempZipPath))
-                    File.Delete(tempZipPath);
+                notification.Message = "正在下载自制谱安装包…";
+                notification.ProgressValue = 0;
             }
-            catch (Exception ex)
+            await DownloadFileWithProgressAsync(url, path, notification);
+            if (notification != null) notification.Message = "正在校验并补齐缺失组件…";
+            await Task.Run(() =>
             {
-                RuntimeLog.Write("SettingsViewModel", $"清理自制谱安装包临时文件失败：{ex.Message}");
-            }
+                if (gamePath != _configService.Config.GamePath || !new GamePathService().IsValidGamePath(gamePath))
+                    throw new InvalidOperationException("游戏目录已变化，请重新安装。");
+                EnsureGameClosed();
+                CustomChartPackage.Install(path, gamePath, CustomChartEnvironment.Inspect(gamePath));
+            });
+        }
+        finally
+        {
+            try { File.Delete(path); temp.Delete(); }
+            catch (Exception ex) { RuntimeLog.Write("SettingsViewModel", ex.Message); }
         }
     }
 
-    private static void LogEuterpeMigration(CustomChartMigrationResult result)
+    private static Task<bool> ConfirmCustomChartInstallerAsync(CustomChartEnvironment environment)
     {
-        if (result.RemovedModCount == 0 && result.MigratedChartCount == 0 && result.Errors.Count == 0)
-            return;
-
-        RuntimeLog.Write(
-            "SettingsViewModel",
-            $"Euterpe 迁移结果：删除模组 {result.RemovedModCount} 个，迁移谱面 {result.MigratedChartCount} 个，失败 {result.Errors.Count} 个");
-
-        foreach (var error in result.Errors)
-            RuntimeLog.Write("SettingsViewModel", error);
-    }
-
-    private static async System.Threading.Tasks.Task<bool> ConfirmCustomChartInstallerAsync()
-    {
-        string message = MdModManager.Services.I18nService.Instance["Str_405"] ?? "是否开始一键安装自制谱？";
-
         if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop
-            && desktop.MainWindow is MdModManager.Views.MainWindow mainWindow)
+            && desktop.MainWindow is { } mainWindow)
         {
-            return await mainWindow.ShowConfirmMessageBoxAsync(message);
+            return new Views.CustomChartSetupDialog(environment).ShowDialog<bool>(mainWindow);
         }
 
-        return true;
-    }
-
-    private static bool ZipHasEntries(string zipPath)
-    {
-        using var stream = File.OpenRead(zipPath);
-        using var zip = new ICSharpCode.SharpZipLib.Zip.ZipFile(stream);
-        return zip.Count > 0;
-    }
-
-    private static void ExtractZipWithEncodingFallback(string zipPath, string destinationDirectory)
-    {
-        var codecs = new[]
-        {
-            ICSharpCode.SharpZipLib.Zip.StringCodec.FromEncoding(Encoding.UTF8),
-            ICSharpCode.SharpZipLib.Zip.StringCodec.FromEncoding(Encoding.GetEncoding("gb18030")),
-            ICSharpCode.SharpZipLib.Zip.StringCodec.FromEncoding(Encoding.GetEncoding(932))
-        };
-
-        Exception? lastException = null;
-        foreach (var codec in codecs)
-        {
-            try
-            {
-                ExtractZipWithCodec(zipPath, destinationDirectory, codec, allowSuspiciousNames: false);
-                return;
-            }
-            catch (InvalidDataException ex) when (ex.Message.Contains("文件名编码", StringComparison.Ordinal))
-            {
-                lastException = ex;
-            }
-        }
-
-        // 最后兜底：即使名字包含问号也解压，避免因为极少数符号阻塞整个安装。
-        ExtractZipWithCodec(zipPath, destinationDirectory, codecs[0], allowSuspiciousNames: true);
-    }
-
-    private static void ExtractZipWithCodec(
-        string zipPath,
-        string destinationDirectory,
-        ICSharpCode.SharpZipLib.Zip.StringCodec codec,
-        bool allowSuspiciousNames)
-    {
-        var destinationRoot = Path.GetFullPath(destinationDirectory);
-        if (!destinationRoot.EndsWith(Path.DirectorySeparatorChar))
-            destinationRoot += Path.DirectorySeparatorChar;
-
-        using var stream = File.OpenRead(zipPath);
-        using var zip = new ICSharpCode.SharpZipLib.Zip.ZipFile(stream, leaveOpen: false, codec);
-        var buffer = new byte[81920];
-
-        foreach (ICSharpCode.SharpZipLib.Zip.ZipEntry entry in zip)
-        {
-            if (!entry.IsFile)
-                continue;
-
-            var entryName = entry.Name.Replace('\\', '/').TrimStart('/');
-            if (!allowSuspiciousNames && IsSuspiciousZipEntryName(entryName))
-                throw new InvalidDataException("文件名编码疑似不正确，正在尝试其它编码。");
-
-            var fullPath = Path.GetFullPath(Path.Combine(destinationRoot, entryName));
-            if (!fullPath.StartsWith(destinationRoot, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("压缩包包含不安全的路径。");
-
-            Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
-            using var input = zip.GetInputStream(entry);
-            using var output = new FileStream(fullPath, FileMode.Create, FileAccess.Write, FileShare.None, buffer.Length);
-            int read;
-            while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
-            {
-                output.Write(buffer, 0, read);
-            }
-        }
-    }
-
-    private static bool IsSuspiciousZipEntryName(string value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return true;
-
-        var fileName = Path.GetFileName(value);
-        return value.Contains('\uFFFD', StringComparison.Ordinal) ||
-               value.Contains("", StringComparison.Ordinal) ||
-               fileName.Contains("??", StringComparison.Ordinal) ||
-               fileName.Contains("", StringComparison.Ordinal);
+        return Task.FromResult(false);
     }
 
     private static string BuildCustomChartInstallerUrl()

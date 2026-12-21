@@ -34,6 +34,7 @@ button:active { transform:translateY(3px); box-shadow:0 1px 0 #ac2d60 }
 button:disabled { opacity:.6; cursor:wait }
 progress { width:60%; margin-top:18px; accent-color:#d83f79 }
 .hint { margin-top:24px; display:flex; align-items:center; justify-content:center; gap:14px; font-size:13px; color:#84435f }
+#timing-notice { margin:4px auto 0; max-width:490px; padding:0 6px; font-size:12px; line-height:1.75; color:#80425c; text-wrap:balance }
 a { display:inline-flex; align-items:center; justify-content:center; color:#a5265c; font-weight:700; text-decoration:none }
 .editor { gap:2px; min-height:32px }
 .editor::before { content:""; width:1px; height:14px; margin-right:12px; background:#c37a97 }
@@ -122,25 +123,30 @@ video { width:100%; max-height:260px; border-radius:12px; background:#341727 }
   #artist { font-size:13px }
 }
 
-#login {
+.auth {
   width:min(450px,100%); margin:auto; text-align:left; padding:30px clamp(20px,5vw,36px) 24px;
   border-radius:28px; background:white; box-shadow:0 5px 0 #edacc3,0 16px 36px #bc48751f;
 }
-#login h2 { margin:0 0 8px; text-align:center; font-size:23px }
-#login p { text-align:center; line-height:1.65; font-size:13px }
-#login label { display:block; font-size:14px; font-weight:bold; margin:20px 0 8px }
-#login input {
+.auth h2 { margin:0 0 8px; text-align:center; font-size:23px }
+.auth p { text-align:center; line-height:1.65; font-size:13px }
+.auth label { display:block; font-size:14px; font-weight:bold; margin:20px 0 8px }
+.auth input:not([type=checkbox]) {
   width:100%; min-width:0; padding:12px 14px; line-height:1.35; font-family:inherit;
   font-size:16px; color:#59273f; background:#fff9fb; border:1px solid #edc6d6; border-radius:13px;
 }
-#login input::placeholder { color:#977084; font-size:14px }
+.auth input::placeholder { color:#977084; font-size:14px }
 .code-row { display:flex; gap:10px }
 #send, #logout { margin:0; white-space:nowrap; box-shadow:none; color:#a5265c; background:#ffebf3;
   font-size:14px; border-radius:13px; padding:0 15px }
 #send:hover, #logout:hover { background:#ffdeed }
 #signin { width:100%; margin:24px 0 19px }
-#login .privacy { text-align:left; color:#86556d; font-size:12px }
+.auth .privacy { text-align:left; color:#86556d; font-size:12px }
 #user { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 8px 12px; font-size:14px }
 #identity { text-overflow:ellipsis; overflow:hidden; white-space:nowrap }
 #logout { padding:6px 12px; background:#fff9fb }
 @media(max-width:390px) { #send { padding:0 10px; font-size:13px } }
+
+.auth .ack { display:flex; align-items:center; gap:9px; cursor:pointer; line-height:1.6; font-size:13px; font-weight:500 }
+.auth .ack input { flex:none; width:17px; height:17px; margin:0; accent-color:#cc376f }
+#naming #nameHint { margin-top:8px; color:#86556d; text-align:left; font-size:12px }
+#saveName { width:100%; margin:14px 0 8px; padding-inline:12px }

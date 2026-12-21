@@ -81,6 +81,24 @@
             <Setter Property="CornerRadius" Value="50"/>
             <Setter Property="ClipToBounds" Value="True"/>
         </Style>
+        <Style Selector="Border.ChartBadge">
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.ChartBadge TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+        <Style Selector="StackPanel.Judgements Border">
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="7,3"/>
+        </Style>
+        <Style Selector="StackPanel.Judgements TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
         <Style Selector="PathIcon.Note">
             <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
             <Setter Property="Data" Value="M9 3L21 1V16A4 4 0 1 1 19 12.54V6L9 8V19A4 4 0 1 1 7 15.54V3.4Z"/>
@@ -150,23 +168,42 @@
             <Grid Grid.Column="1" IsVisible="{Binding HasSelectedRoom}" RowDefinitions="Auto,*" RowSpacing="14">
                 <Border Classes="Surface" Padding="14">
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-                        <Border Width="70" Height="70" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
+                        <Border Width="70" Height="70" CornerRadius="35" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
                             <Panel>
+                                <Panel.Clip>
+                                    <EllipseGeometry Rect="0,0,70,70"/>
+                                </Panel.Clip>
                                 <PathIcon Classes="Note" Width="30" Height="30"/>
                                 <loader:AdvancedImage Source="{Binding SelectedRoom.CoverUrl}" Stretch="UniformToFill"
+                                                      RenderOptions.BitmapInterpolationMode="HighQuality"
                                                       IsVisible="{Binding SelectedRoom.CoverUrl, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                             </Panel>
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="7">
                             <TextBlock Text="{Binding SelectedRoom.Name}" ToolTip.Tip="{Binding SelectedRoom.Name}" FontSize="20" FontWeight="Bold"
                                        TextTrimming="CharacterEllipsis" Foreground="{DynamicResource CardTextMainBrush}"/>
-                            <TextBlock Classes="Detail" Text="{Binding SelectedRoom.CurrentBattleEntry}" FontSize="14" ToolTip.Tip="{Binding SelectedRoom.CurrentBattleEntry}"/>
+                            <Grid ColumnDefinitions="Auto,*">
+                                <Border Classes="ChartBadge" Background="#463260"
+                                        IsVisible="{Binding SelectedRoom.OfficialUid, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                    <TextBlock Foreground="#E2C7FF" Text="{Binding [OnlineLobby_OfficialChart], Source={x:Static i18n:I18nService.Instance}}"/>
+                                </Border>
+                                <Border Classes="ChartBadge" Background="#57263F" IsVisible="{Binding SelectedRoom.IsCustomChart}">
+                                    <TextBlock Foreground="#FF9CC7" Text="{Binding [OnlineLobby_CustomChart], Source={x:Static i18n:I18nService.Instance}}"/>
+                                </Border>
+                                <TextBlock Grid.Column="1" Classes="Detail" Text="{Binding SelectedRoom.CurrentBattleEntry}" FontSize="14"
+                                           ToolTip.Tip="{Binding SelectedRoom.CurrentBattleEntry}"/>
+                            </Grid>
                         </StackPanel>
                         <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="3">
                             <TextBlock Text="{Binding SelectedRoom.StatusText}" FontSize="14" FontWeight="Bold"
                                        Foreground="{Binding SelectedRoom.StatusBrush}" HorizontalAlignment="Right"/>
                             <TextBlock Classes="Detail" Text="{Binding SelectedRoom.PlaylistLabelText}" FontSize="12" HorizontalAlignment="Right"/>
-                            <TextBlock Classes="Detail" Text="{Binding SelectedRoom.WatcherText}" FontSize="12" HorizontalAlignment="Right"/>
+                            <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right"
+                                        ToolTip.Tip="{Binding SelectedRoom.WatcherText}" AutomationProperties.Name="{Binding SelectedRoom.WatcherText}">
+                                <PathIcon Width="15" Height="11" VerticalAlignment="Center" Foreground="{DynamicResource CardTextSubBrush}"
+                                          Data="F0 M0 9 Q4 1 12 1 Q20 1 24 9 Q20 17 12 17 Q4 17 0 9 Z M2.3 9 Q6 3 12 3 Q18 3 21.7 9 Q18 15 12 15 Q6 15 2.3 9 Z M8.5 9 A3.5 3.5 0 1 0 15.5 9 A3.5 3.5 0 1 0 8.5 9 Z"/>
+                                <TextBlock Classes="Detail" Text="{Binding SelectedRoom.WatcherCount}" FontSize="12"/>
+                            </StackPanel>
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -210,7 +247,26 @@
                                             </Grid>
                                             <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,9,0,0" ColumnSpacing="6"
                                                   IsVisible="{Binding Battle, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                                <TextBlock Classes="Detail" Text="{Binding JudgeText}" FontSize="12" ToolTip.Tip="{Binding JudgeText}"/>
+                                                <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"
+                                                         ToolTip.Tip="{Binding JudgeText}" AutomationProperties.Name="{Binding JudgeText}">
+                                                    <StackPanel Classes="Judgements" Orientation="Horizontal" Spacing="5">
+                                                        <Border Background="#423524">
+                                                            <TextBlock Foreground="#FFDA86" Text="{Binding Battle.Perfects, StringFormat='P {0}'}"/>
+                                                        </Border>
+                                                        <Border Background="#1D3C39">
+                                                            <TextBlock Foreground="#83E7C6" Text="{Binding Battle.Greats, StringFormat='G {0}'}"/>
+                                                        </Border>
+                                                        <Border Background="#233650">
+                                                            <TextBlock Foreground="#91C9FF" Text="{Binding Battle.Earlies, StringFormat='E {0}'}"/>
+                                                        </Border>
+                                                        <Border Background="#392D4F">
+                                                            <TextBlock Foreground="#D1B3FF" Text="{Binding Battle.Lates, StringFormat='L {0}'}"/>
+                                                        </Border>
+                                                        <Border Background="#492633">
+                                                            <TextBlock Foreground="#FF91A5" Text="{Binding Battle.Misses, StringFormat='M {0}'}"/>
+                                                        </Border>
+                                                    </StackPanel>
+                                                </Viewbox>
                                                 <Border Grid.Column="1" Background="{DynamicResource AccentSoftBrush}" CornerRadius="5" Padding="6,1" IsVisible="{Binding IsFc}">
                                                     <TextBlock Text="FC" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource ThemeAccentBrush}"/>
                                                 </Border>
@@ -383,14 +439,14 @@
                         <PathIcon Width="15" Height="15" Margin="12,33,0,0" VerticalAlignment="Top" HorizontalAlignment="Left"
                                   Foreground="{DynamicResource ThemeAccentBrush}" Data="M10 0Q11 9 20 10Q11 11 10 20Q9 11 0 10Q9 9 10 0"/>
                         <PathIcon Classes="Note" Width="22" Height="22" Margin="0,10,6,0" VerticalAlignment="Top" HorizontalAlignment="Right"/>
-                        <Border Classes="Portrait" HorizontalAlignment="Left" Margin="28,18,0,0" Width="72" Height="72" RenderTransform="rotate(-12deg)">
-                            <Image Source="{Binding LobbyLeft}" Stretch="UniformToFill"/>
+                        <Border Classes="Portrait" HorizontalAlignment="Left" Margin="28,18,0,0" Width="72" Height="72">
+                            <Image Source="/Assets/Lobby/062.png" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                         </Border>
-                        <Border Classes="Portrait" HorizontalAlignment="Right" Margin="0,18,28,0" Width="72" Height="72" RenderTransform="rotate(12deg)">
-                            <Image Source="{Binding LobbyRight}" Stretch="UniformToFill"/>
+                        <Border Classes="Portrait" HorizontalAlignment="Right" Margin="0,18,28,0" Width="72" Height="72">
+                            <Image Source="/Assets/Lobby/069.png" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                         </Border>
                         <Border Classes="Portrait" BorderBrush="{DynamicResource ThemeAccentBrush}" Width="92" Height="92" Margin="0,0,0,12">
-                            <Image Source="{Binding LobbyCenter}" Stretch="UniformToFill"/>
+                            <Image Source="/Assets/Lobby/063.png" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                         </Border>
                     </Grid>
                     <TextBlock Text="{Binding [OnlineLobby_NoRooms], Source={x:Static i18n:I18nService.Instance}}"

@@ -276,7 +276,7 @@ public sealed class ModUpdateService : IModUpdateService
                 Name = dependencyName,
                 FileName = dependencyFileName,
                 GameVersion = "*",
-                Source = "Euterpe"
+                Source = ModInfo.MirrorSource
             };
     }
 
@@ -348,7 +348,7 @@ public sealed class ModUpdateService : IModUpdateService
             return ResolveDownloadReference(remoteInfo.DownloadLink, defaultFolder, remoteInfo.Source);
         }
 
-        return remoteInfo.Source == "Euterpe"
+        return remoteInfo.Source == ModInfo.MirrorSource
             ? BuildMirrorDownloadUrl($"{defaultFolder}/{fileName}")
             : BuildGiteeDownloadUrl($"{defaultFolder}/{fileName}");
     }
@@ -367,7 +367,7 @@ public sealed class ModUpdateService : IModUpdateService
             relativePath = $"{defaultFolder}/{relativePath}";
         }
 
-        return source == "Euterpe"
+        return source == ModInfo.MirrorSource
             ? BuildMirrorDownloadUrl(relativePath)
             : BuildGiteeDownloadUrl(relativePath);
     }

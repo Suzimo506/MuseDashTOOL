@@ -19,6 +19,7 @@ public class ConfigService : IConfigService
 {
     private readonly string _configFolderPath;
     private readonly string _configFilePath;
+    private readonly System.Threading.SemaphoreSlim _writeLock = new(1, 1);
 
     public AppConfig Config { get; private set; } = new AppConfig();
 
@@ -75,24 +76,30 @@ public class ConfigService : IConfigService
 
     public async Task SaveAsync()
     {
+        await _writeLock.WaitAsync();
         try
         {
-            if (!Directory.Exists(_configFolderPath))
-            {
-                Directory.CreateDirectory(_configFolderPath);
-            }
-
+            Directory.CreateDirectory(_configFolderPath);
             var json = JsonSerializer.Serialize(Config, AppJsonContext.Default.AppConfig);
-            await File.WriteAllTextAsync(_configFilePath, json);
+            // 同一目录内替换，避免并发保存或更新中断时留下半份配置。
+            var temp = _configFilePath + ".tmp";
+            await File.WriteAllTextAsync(temp, json);
+            File.Move(temp, _configFilePath, overwrite: true);
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Failed to save config: {ex}");
+            RuntimeLog.Write("ConfigService", $"保存配置失败：{ex.Message}");
+        }
+        finally
+        {
+            _writeLock.Release();
         }
     }
 
     private static void NormalizeLegacyConfig(AppConfig config)
     {
+        // 教程选项和公告屏蔽记录独立于程序版本。
+        config.SuppressedAnnouncements ??= new();
 
         // 旧下载源迁移：github.com / kkgithub.com / ghproxy.net 等已废弃，统一迁移到 suzimo + 高速DNS
         var ds = config.DownloadSource;

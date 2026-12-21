@@ -135,6 +135,7 @@ public partial class EnsembleLobbyRoom : ObservableObject
     [ObservableProperty] private string _currentBattleEntry = "";
     [ObservableProperty] private bool _isSelected;
     [ObservableProperty] private string _officialUid = "";
+    [ObservableProperty] private bool _isCustomChart;
     [ObservableProperty] private string? _coverUrl;
     [ObservableProperty] private ObservableCollection<EnsembleLobbyPlayer> _players = new();
     [ObservableProperty] private ObservableCollection<EnsembleLobbyChat> _chats = new();

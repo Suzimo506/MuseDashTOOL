@@ -82,7 +82,7 @@ public class LocalModService : ILocalModService
     }
 
     /// <summary>
-    /// 读取 Muse Dash 的游戏版本号（bundleVersion），与 Euterpe 采用相同方式：
+    /// 读取 Muse Dash 的游戏版本号（bundleVersion）：
     /// 解析 MuseDash_Data/globalgamemanagers 文件的 PlayerSettings.bundleVersion 字段。
     /// 失败时返回空字符串，兼容性检测将被跳过（所有 mod 视为兼容）。
     /// </summary>
@@ -218,6 +218,7 @@ public class LocalModService : ILocalModService
                 mod.Name = Path.GetFileNameWithoutExtension(filePath);
             }
 
+            if (LegacyChartSource.Matches(mod.Name)) mod.Name = LegacyChartSource.DisplayName;
             return mod;
         }
         catch (Exception ex)

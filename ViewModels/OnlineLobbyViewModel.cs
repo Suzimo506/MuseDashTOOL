@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using MDEN.Protocol;
 using MDEN.Protocol.Enums;
 using MDEN.Protocol.Messages.Mdt;
+using MDEN.Protocol.Rules;
 using MdModManager.Models;
 using MdModManager.Services;
 
@@ -51,9 +52,6 @@ public partial class OnlineLobbyViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private string _viewerChatText = "";
     [ObservableProperty] private string _viewerChatCooldownText = "";
 
-    public Avalonia.Media.IImage? LobbyLeft => GameArtwork.Character(4);
-    public Avalonia.Media.IImage? LobbyCenter => GameArtwork.Character(0);
-    public Avalonia.Media.IImage? LobbyRight => GameArtwork.Character(8);
     public IReadOnlyList<string> Phrases => PhraseKeys.Select(L).ToArray();
     public bool SelectedNodeHasRooms => SelectedNode?.HasRooms == true;
     public bool HasSelectedRoom => SelectedRoom != null;
@@ -441,8 +439,17 @@ public partial class OnlineLobbyViewModel : ViewModelBase, IDisposable
         room.IsPlaying = lobby.IsPlaying;
         room.Goal = lobby.Goal;
         room.WatcherCount = lobby.WatcherCount;
-        room.CurrentBattleEntry = FormatEntry(lobby.CurrentBattleEntry, out var uid);
-        room.OfficialUid = uid;
+        var entry = lobby.CurrentBattleEntry;
+        if (string.IsNullOrWhiteSpace(entry)) entry = lobby.TenziSelectedEntry;
+        if (string.IsNullOrWhiteSpace(entry) && lobby.Playlist is { Length: > 0 } playlist
+            && lobby.CurrentPlaylistEntry < playlist.Length)
+            entry = playlist[lobby.CurrentPlaylistEntry];
+        room.CurrentBattleEntry = FormatEntry(entry, out var chartKey);
+        // 按联机协议识别，缺少标识的旧条目不按曲名或封面猜测。
+        room.OfficialUid = ChartSelectionRules.IsRecommendableOfficialUid(chartKey) ? chartKey : "";
+        room.IsCustomChart = ChartSelectionRules.IsCustomChartKey(chartKey)
+            || chartKey.StartsWith("999-", StringComparison.Ordinal)
+            || chartKey.StartsWith("UID-999", StringComparison.OrdinalIgnoreCase);
         MergePlayers(room, lobby.Players ?? Array.Empty<MdtLobbyPlayerEntry>());
         if (lobby.Chats != null)
         {
@@ -848,14 +855,9 @@ public partial class OnlineLobbyViewModel : ViewModelBase, IDisposable
 
     private static string ResolveMuseDashUid()
     {
-        var uid = MuseDashAccountService.CachedAccountInfo?.Uid;
-        if (string.IsNullOrWhiteSpace(uid))
-        {
-            uid = MuseDashAccountService.ReadAccountInfo()?.Uid;
-        }
-
-        var normalizedUid = MdtIdentity.NormalizeUid(uid);
-        return normalizedUid.Length > MdtIdentity.MaxUidLength ? string.Empty : normalizedUid;
+        // 手填 UID 仅用于查档，不能用于大厅发言。
+        var uid = MuseDashAccountService.ReadRegistryAccountInfo()?.Uid;
+        return uid is { Length: 32 } && uid.All(char.IsAsciiHexDigit) ? uid : string.Empty;
     }
 
     private static string NormalizeViewerChatText(string value)
@@ -866,14 +868,13 @@ public partial class OnlineLobbyViewModel : ViewModelBase, IDisposable
             .Replace("\n", "");
     }
 
-    private static string FormatEntry(string? entry, out string uid)
+    private static string FormatEntry(string? entry, out string chartKey)
     {
-        uid = "";
+        chartKey = "";
         if (string.IsNullOrWhiteSpace(entry)) return L("OnlineLobby_NoSongSelected");
 
         var parts = entry.Split('#');
-        if (MDEN.Protocol.Rules.ChartSelectionRules.IsRecommendableOfficialUid(parts[0]))
-            uid = parts[0];
+        chartKey = parts[0];
         if (parts.Length >= 4 && int.TryParse(parts[1], out var difficulty))
         {
             return $"{DecodeEntryPart(parts[3])} #{difficulty}";

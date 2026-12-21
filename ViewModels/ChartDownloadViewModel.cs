@@ -152,36 +152,23 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
     public bool CanLoadPrev => CurrentPage > 1 && !IsLoading;
 
     // ── 音频播放 ──────────────────────────────────────────────────────────────
-    private WaveOutEvent? _waveOut;
+    private IWavePlayer? _waveOut;
     private MdmcChart? _playingChart;
     private CancellationTokenSource? _stopCts;
     private CancellationTokenSource? _loadCts;  // 用于取消正在下载的音频
     private CancellationTokenSource? _listCts;  // 用于取消正在搜索/加载的列表
-
-    private readonly IChartIndexService _chartIndexService;
-
-    [ObservableProperty]
-    private bool _isDuplicateDialogOpen;
-
-    [ObservableProperty]
-    private MdmcChart? _duplicateDialogTarget;
-
-    [ObservableProperty]
-    private List<ChartInfo> _duplicateDialogItems = new();
 
     // ─────────────────────────────────────────────────────────────────────────
     public ChartDownloadViewModel(
         IChartDownloadService downloadService,
         IConfigService configService,
         INotificationService notificationService,
-        IDownloadManagerService downloadManagerService,
-        IChartIndexService chartIndexService)
+        IDownloadManagerService downloadManagerService)
     {
         _downloadService = downloadService;
         _configService = configService;
         _notificationService = notificationService;
         _downloadManagerService = downloadManagerService;
-        _chartIndexService = chartIndexService;
     }
 
     // 页面缓存: Key 为 "sort|order|query|page"
@@ -558,18 +545,6 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
             }
         }
 
-        if (_configService.Config.EnableDownloadDuplicateCheck)
-        {
-            var duplicates = _chartIndexService.FindDuplicatesByTitle(chart.Title);
-            if (duplicates.Count > 0)
-            {
-                DuplicateDialogTarget = chart;
-                DuplicateDialogItems = duplicates;
-                IsDuplicateDialogOpen = true;
-                return;
-            }
-        }
-
         ExecuteEnqueueDownload(chart);
     }
 
@@ -588,42 +563,6 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
             ? $"已添加到下载列表: 《{chart.Title}》" 
             : $"Added to download list: \"{chart.Title}\"";
         _notificationService.ShowSuccess(successMsg);
-    }
-
-    /// <summary>确认单谱面查重拦截后的操作</summary>
-    [RelayCommand]
-    private void ConfirmSingleDownloadAction(string action)
-    {
-        IsDuplicateDialogOpen = false;
-        var chart = DuplicateDialogTarget;
-        if (chart == null) return;
-
-        if (action == "overwrite")
-        {
-            foreach (var local in DuplicateDialogItems)
-            {
-                try
-                {
-                    if (System.IO.File.Exists(local.FilePath))
-                    {
-                        System.IO.File.Delete(local.FilePath);
-                    }
-                    _chartIndexService.RemoveFromIndex(local.FilePath);
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"[ChartDownload] Failed to delete duplicate local chart {local.FilePath}: {ex.Message}");
-                }
-            }
-            ExecuteEnqueueDownload(chart);
-        }
-        else if (action == "both")
-        {
-            ExecuteEnqueueDownload(chart);
-        }
-
-        DuplicateDialogTarget = null;
-        DuplicateDialogItems.Clear();
     }
 
     // ── 私有辅助方法 ──────────────────────────────────────────────────────────
@@ -876,6 +815,41 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
         _loadCts = new CancellationTokenSource();
         var ct = _loadCts.Token;
 
+        if (chart is TimingZoneChart zone)
+        {
+            // 使用专区签名请求，缓冲时也允许点停。切歌和离开页面共用 StopPlayback。
+            _playingChart = zone;
+            zone.IsPlaying = true;
+            var stage = "请求音频";
+            try
+            {
+                var bytes = await TimingZoneService.PreviewAsync(zone.Id, ct);
+                stage = "解码音频";
+                var volume = Math.Clamp((float)_configService.Config.ChartPreviewVolume, 0, 1);
+                var pcm = await Task.Run(() => DecodePreview(bytes, volume, ct), ct);
+                ct.ThrowIfCancellationRequested();
+                stage = "打开播放设备";
+                await StartAudioStreamAsync(pcm, ".pcm", zone, ct);
+            }
+            catch (Exception ex)
+            {
+                if (!ct.IsCancellationRequested)
+                {
+                    StopPlayback();
+                    RuntimeLog.Write("TimingPreview", $"{stage}失败：{ex.GetType().Name} (0x{ex.HResult:X8})，{ex.TargetSite?.Name}");
+                    _notificationService.ShowFailure("试听失败", (stage, ex) switch
+                    {
+                        ("请求音频", OperationCanceledException) => "试听请求超时，请稍后重试",
+                        ("请求音频", InvalidOperationException or InvalidDataException) => ex.Message,
+                        ("请求音频", _) => "未能获取试听音频，请检查网络后重试",
+                        ("解码音频", _) => "无法解码这首歌的试听音频",
+                        _ => "无法启动音频输出，请检查 Windows 默认播放设备"
+                    });
+                }
+            }
+            return;
+        }
+
         int retryCount = 0;
         while (retryCount < 2)
         {
@@ -944,27 +918,78 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
         }
     }
 
+    // 专区统一提供 44.1 kHz 双声道 MP3。直接解码为 PCM，避免依赖系统 ACM 及设备音量接口。
+    private static byte[] DecodePreview(byte[] mp3, float volume, CancellationToken ct)
+    {
+        using var input = new MemoryStream(mp3, writable: false);
+        using var decoder = new NLayer.MpegFile(input);
+        if (decoder.SampleRate != 44100 || decoder.Channels != 2)
+            throw new InvalidDataException("试听音频参数异常");
+        using var output = new MemoryStream();
+        var samples = new float[8192];
+        var buffer = new short[samples.Length];
+        int count;
+        while ((count = decoder.ReadSamples(samples, 0, samples.Length)) > 0)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (output.Length + count * 2 > 44100 * 4 * 21)
+                throw new InvalidDataException("试听时长异常");
+            for (int i = 0; i < count; i++)
+                buffer[i] = (short)(Math.Clamp(samples[i] * volume, -1f, 1f) * short.MaxValue);
+            output.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(buffer.AsSpan(0, count)));
+        }
+        if (output.Length == 0) throw new InvalidDataException("试听音频为空");
+        return output.ToArray();
+    }
+
     private async Task StartAudioStreamAsync(byte[] bytes, string ext, MdmcChart chart, CancellationToken ct)
     {
         if (ct.IsCancellationRequested) return;
 
-        var ms = new MemoryStream(bytes);
-        IWaveProvider waveProvider = CreateWaveProvider(ms, ext);
-
-        _waveOut = new WaveOutEvent();
-        _waveOut.Init(waveProvider);
-        _waveOut.Volume = (float)_configService.Config.ChartPreviewVolume;
+        var ms = new MemoryStream(bytes, writable: false);
+        var isZone = chart is TimingZoneChart;
+        IWaveProvider waveProvider = isZone
+            ? new RawSourceWaveStream(ms, new WaveFormat(44100, 16, 2))
+            : CreateWaveProvider(ms, ext);
+        IWavePlayer output = new WaveOutEvent();
+        try
+        {
+            try { output.Init(waveProvider); }
+            catch (Exception e) when (isZone)
+            {
+                RuntimeLog.Write("TimingPreview", $"WaveOut 初始化失败，改用 WASAPI：{e.GetType().Name}");
+                output.Dispose();
+                ms.Position = 0;
+                output = new WasapiOut();
+                output.Init(waveProvider);
+            }
+            if (!isZone) output.Volume = (float)_configService.Config.ChartPreviewVolume;
+            _waveOut = output;
+        }
+        catch
+        {
+            output.Dispose();
+            (waveProvider as IDisposable)?.Dispose();
+            ms.Dispose();
+            throw;
+        }
 
         var cts = _stopCts = new CancellationTokenSource();
         var provider = waveProvider;
 
-        _waveOut.PlaybackStopped += (_, _) =>
+        output.PlaybackStopped += (_, args) =>
         {
             if (!cts.IsCancellationRequested)
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
+                    if (cts.IsCancellationRequested) return;
                     if (_playingChart == chart)
                     {
+                        if (isZone && args.Exception is { } error)
+                        {
+                            RuntimeLog.Write("TimingPreview", $"播放中断：{error.GetType().Name} (0x{error.HResult:X8})");
+                            _notificationService.ShowFailure("试听失败", "音频播放中断，请检查默认播放设备");
+                        }
                         _playingChart = null;
                         PreviewStatusText = string.Empty;
                         UpdateStatusMessage();
@@ -975,7 +1000,13 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
             ms.Dispose();
         };
 
-        _waveOut.Play();
+        try { output.Play(); }
+        catch
+        {
+            (provider as IDisposable)?.Dispose();
+            ms.Dispose();
+            throw;
+        }
         _playingChart = chart;
         chart.IsPlaying = true;
 

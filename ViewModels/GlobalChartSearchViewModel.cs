@@ -32,7 +32,6 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
     private readonly IConfigService _configService;
     private readonly INotificationService _notificationService;
     private readonly IDownloadManagerService _downloadManagerService;
-    private readonly IChartIndexService _chartIndexService;
 
     private readonly List<GlobalChartSearchResult> _allResults = new();
     private readonly List<GlobalChartSearchResult> _filteredResults = new();
@@ -95,15 +94,6 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
     private double? _requestedScrollY;
 
     [ObservableProperty]
-    private bool _isDuplicateDialogOpen;
-
-    [ObservableProperty]
-    private GlobalChartSearchResult? _duplicateDialogTarget;
-
-    [ObservableProperty]
-    private List<ChartInfo> _duplicateDialogItems = new();
-
-    [ObservableProperty]
     private GlobalChartSource? _selectedSource;
 
     public bool CanLoadNext => CurrentPage < TotalPages && !IsLoading;
@@ -114,14 +104,12 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
         IGlobalChartSearchService searchService,
         IConfigService configService,
         INotificationService notificationService,
-        IDownloadManagerService downloadManagerService,
-        IChartIndexService chartIndexService)
+        IDownloadManagerService downloadManagerService)
     {
         _searchService = searchService;
         _configService = configService;
         _notificationService = notificationService;
         _downloadManagerService = downloadManagerService;
-        _chartIndexService = chartIndexService;
     }
 
     partial void OnCurrentPageChanged(int value)
@@ -346,54 +334,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
             return;
         }
 
-        var title = result.Title;
-        if (_configService.Config.EnableDownloadDuplicateCheck)
-        {
-            var duplicates = _chartIndexService.FindDuplicatesByTitle(title);
-            if (duplicates.Count > 0)
-            {
-                DuplicateDialogTarget = result;
-                DuplicateDialogItems = duplicates;
-                IsDuplicateDialogOpen = true;
-                return;
-            }
-        }
-
         await ExecuteDownloadAsync(result);
-    }
-
-    [RelayCommand]
-    private async Task ConfirmSingleDownloadActionAsync(string action)
-    {
-        IsDuplicateDialogOpen = false;
-        var result = DuplicateDialogTarget;
-        if (result == null)
-            return;
-
-        if (action == "overwrite")
-        {
-            foreach (var local in DuplicateDialogItems)
-            {
-                try
-                {
-                    if (File.Exists(local.FilePath))
-                        File.Delete(local.FilePath);
-                    _chartIndexService.RemoveFromIndex(local.FilePath);
-                }
-                catch (Exception ex)
-                {
-                    RuntimeLog.Write("GlobalSearchVM", $"Failed to delete duplicate '{local.FilePath}': {ex.Message}");
-                }
-            }
-            await ExecuteDownloadAsync(result);
-        }
-        else if (action == "both")
-        {
-            await ExecuteDownloadAsync(result);
-        }
-
-        DuplicateDialogTarget = null;
-        DuplicateDialogItems.Clear();
     }
 
     private Task ExecuteDownloadAsync(GlobalChartSearchResult result)

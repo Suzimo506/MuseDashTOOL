@@ -59,6 +59,7 @@ public partial class App : Application
             // 所有网络、注册表和磁盘扫描都等窗口打开后执行，避免其中任一项卡住首帧。
             mainWindow.Opened += (s, e) =>
             {
+                Avalonia.Threading.Dispatcher.UIThread.Post(Program.RendererReady, Avalonia.Threading.DispatcherPriority.Background);
                 RuntimeLog.Write("App", "主窗口已打开，开始后台初始化。");
                 _ = InitializeMainWindowAsync(mainWindow);
                 _ = RunDeferredStartupAsync(desktop);

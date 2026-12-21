@@ -67,16 +67,11 @@ public sealed class EnsembleLobbyService : IEnsembleLobbyService
 
         try
         {
+            // 没有游戏账号时只旁观。互动凭证由服务端按当前账号签发，每次连接单独申请。
+            var ticket = normalizedUid.Length == 0 ? null :
+                await TimingZoneService.GetObserverTicketAsync(normalizedUid, ct).ConfigureAwait(false);
             await connection.ConnectAsync(endpoint.Host, endpoint.Port, ct).ConfigureAwait(false);
             connection.StartReceiveLoop();
-            var observeTimestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            var observeNonce = Guid.NewGuid().ToString("N");
-            var observeSignature = MdtObserverAuth.CreateSignature(
-                normalizedUid,
-                senderName,
-                observeTimestamp,
-                observeNonce,
-                MdtObserverAuth.DefaultSharedSecret);
 
             var observed = await connection.SendRequestAsync<MdtObserveRequest, MdtObserveResponse>(
                 OpCodes.MdtObserveReq,
@@ -86,9 +81,9 @@ public sealed class EnsembleLobbyService : IEnsembleLobbyService
                     SupportsSnapshotDeltas = true,
                     Uid = normalizedUid,
                     ClientName = senderName,
-                    TimestampUnixMs = observeTimestamp,
-                    Nonce = observeNonce,
-                    Signature = observeSignature
+                    TimestampUnixMs = ticket?.TimestampUnixMs ?? 0,
+                    Nonce = ticket?.Nonce ?? string.Empty,
+                    Signature = ticket?.Signature ?? string.Empty
                 },
                 ct).ConfigureAwait(false);
 

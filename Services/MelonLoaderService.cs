@@ -52,9 +52,10 @@ public class MelonLoaderService : IMelonLoaderService
         }
     }
 
-    public string? GetCurrentVersion()
+    public string? GetCurrentVersion() => ReadVersion(_configService.Config.GamePath);
+
+    internal static string? ReadVersion(string? gamePath)
     {
-        var gamePath = _configService.Config.GamePath;
         if (string.IsNullOrEmpty(gamePath)) return null;
 
         var paths = new[]

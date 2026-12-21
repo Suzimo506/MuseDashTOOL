@@ -4,6 +4,7 @@ namespace MdModManager.Models;
 
 public class ModInfo
 {
+    public const string MirrorSource = "Mirror";
     // 字段名与 Gitee Mods.json 实际返回的小写 JSON key 精确匹配
     // AOT Source Generator 不支持 PropertyNameCaseInsensitive，必须逐字相同
     [JsonPropertyName("name")]
@@ -47,7 +48,7 @@ public class ModInfo
     [JsonPropertyName("sha256")]
     public string SHA256 { get; set; } = "";
 
-    /// <summary>来源：Gitee / Euterpe</summary>
+    /// <summary>来源：Gitee / Mirror</summary>
     public string Source { get; set; } = "Gitee";
 }
 

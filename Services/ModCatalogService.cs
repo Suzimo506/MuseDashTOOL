@@ -31,7 +31,7 @@ public class ModCatalogService : IModCatalogService
     }
 
     /// <summary>
-    /// 获取 Mod 列表。当前使用硬编码的 Euterpe 静态数据。
+    /// 获取 Mod 列表。优先使用远程目录，失败时回退到内置数据。
     /// 预留给未来固定的获取地址。
     /// </summary>
     public async Task<List<ModInfo>> GetModsAsync(bool forceRefresh = false, CancellationToken cancellationToken = default)
@@ -40,7 +40,7 @@ public class ModCatalogService : IModCatalogService
 
         try
         {
-            List<EuterpeModEntry>? list = null;
+            List<CatalogEntry>? list = null;
             try
             {
                 using var client = MdModManager.Helpers.HttpHelper.CreateOptimizedClient(TimeSpan.FromSeconds(10));
@@ -60,7 +60,7 @@ public class ModCatalogService : IModCatalogService
             if (list == null && !TryParseCatalog(StaticJsonData, out list))
                 return new List<ModInfo>();
 
-            _cachedMods = list.Select(e => new ModInfo
+            _cachedMods = list.Where(e => !LegacyChartSource.Matches(e.Name)).Select(e => new ModInfo
             {
                 Name = e.Name ?? "",
                 Version = e.CurrentVersion ?? "",
@@ -76,7 +76,7 @@ public class ModCatalogService : IModCatalogService
                 GameVersion = e.GameVersion ?? "*",
                 DependentMods = e.ModDependencies ?? e.ModDependenciesSnake ?? [],
                 DependentLibs = e.LibDependencies ?? e.LibDependenciesSnake ?? [],
-                Source = "Euterpe"
+                Source = ModInfo.MirrorSource
             }).ToList();
 
             return _cachedMods;
@@ -88,9 +88,9 @@ public class ModCatalogService : IModCatalogService
         }
     }
 
-    private static bool TryParseCatalog(string jsonData, out List<EuterpeModEntry> list)
+    private static bool TryParseCatalog(string jsonData, out List<CatalogEntry> list)
     {
-        list = new List<EuterpeModEntry>();
+        list = new List<CatalogEntry>();
 
         try
         {
@@ -114,8 +114,8 @@ public class ModCatalogService : IModCatalogService
                 return false;
             }
 
-            list = JsonSerializer.Deserialize<List<EuterpeModEntry>>(modsElement.GetRawText(), CatalogJsonOptions)
-                   ?? new List<EuterpeModEntry>();
+            list = JsonSerializer.Deserialize<List<CatalogEntry>>(modsElement.GetRawText(), CatalogJsonOptions)
+                   ?? new List<CatalogEntry>();
             return true;
         }
         catch (Exception ex)
@@ -125,8 +125,8 @@ public class ModCatalogService : IModCatalogService
         }
     }
 
-    // Euterpe JSON 条目的反序列化辅助类
-    private class EuterpeModEntry
+    // 模组目录 JSON 条目的反序列化辅助类
+    private class CatalogEntry
     {
         [JsonPropertyName("mid")] public int Mid { get; set; }
         [JsonPropertyName("name")] public string? Name { get; set; }
@@ -168,7 +168,7 @@ public class ModCatalogService : IModCatalogService
         ["RomajiSongName"] = "https://github.com/Asgragrt/RomajiSongName"
     };
 
-    private static string ResolveHomePage(EuterpeModEntry entry)
+    private static string ResolveHomePage(CatalogEntry entry)
     {
         if (entry.Author?.Contains("bnfour", StringComparison.OrdinalIgnoreCase) == true)
             return BnfourModsHomePage;

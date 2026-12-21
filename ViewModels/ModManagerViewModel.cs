@@ -24,7 +24,6 @@ public partial class ModManagerViewModel : ObservableObject
     private readonly INotificationService _notificationService;
     private readonly ModStagingService _stagingService;
     private readonly INavigationService _navigationService;
-    private bool _hasShownTutorial;
 
     // 后台定时器：检测游戏进程，游戏关闭后自动将暂存文件移入 Mods 文件夹
     private Timer? _stagingWatcherTimer;
@@ -200,23 +199,7 @@ public partial class ModManagerViewModel : ObservableObject
     {
         IsLoading = true;
 
-        // 检测并弹出Mod管理界面教程
-        if (!_hasShownTutorial && !_configService.Config.SuppressModManagerTutorial)
-        {
-            _hasShownTutorial = true;
-            var mainWindow = Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop ? desktop.MainWindow : null;
-            if (mainWindow != null)
-            {
-                var title = I18nService.Instance["Tutorial_Title"] ?? "教程提示";
-                var message = I18nService.Instance["Tutorial_ModManager"];
-                bool dontRemind = await Views.TutorialDialog.ShowDialogAsync(mainWindow, title, message);
-                if (dontRemind)
-                {
-                    _configService.Config.SuppressModManagerTutorial = true;
-                    await _configService.SaveAsync();
-                }
-            }
-        }
+        await Views.NoticePanel.TipsAsync(_configService, Views.NoticePanel.Guide.Mods);
 
         try
         {
@@ -348,10 +331,10 @@ public partial class ModManagerViewModel : ObservableObject
             {
                 Name = ".NET 6 Runtime",
                 Author = "Microsoft",
-                Version = "SDK 6.0.428",
+                Version = DotNetRuntimeInstaller.Version + " x64",
                 Description = "自制谱游玩必备环境",
-                HomePage = "https://dotnet.microsoft.com/zh-cn/download/dotnet/thank-you/sdk-6.0.428-windows-x64-installer",
-                DownloadLink = "https://builds.dotnet.microsoft.com/dotnet/Sdk/6.0.428/dotnet-sdk-6.0.428-win-x64.exe",
+                HomePage = DotNetRuntimeInstaller.Url,
+                DownloadLink = DotNetRuntimeInstaller.Url,
                 FileName = "dotnet6-runtime-placeholder",
                 GameVersion = "*"
             };
@@ -363,7 +346,7 @@ public partial class ModManagerViewModel : ObservableObject
                 FilePath = "",
                 IsDisabled = false,
                 RemoteInfo = dotnetInfo,
-                IsLocallyInstalled = false,
+                IsLocallyInstalled = DotNetRuntimeHelper.IsDotNet6Installed(),
                 IsIncompatible = false
             });
 
@@ -928,7 +911,7 @@ public partial class ModManagerViewModel : ObservableObject
             Name = dependencyName,
             FileName = dependencyFileName,
             GameVersion = "*",
-            Source = "Euterpe"
+            Source = ModInfo.MirrorSource
         };
     }
 
@@ -993,7 +976,7 @@ public partial class ModManagerViewModel : ObservableObject
             return ResolveDownloadReference(remoteInfo.DownloadLink, defaultFolder, remoteInfo.Source);
         }
 
-        return remoteInfo.Source == "Euterpe"
+        return remoteInfo.Source == ModInfo.MirrorSource
             ? BuildMirrorDownloadUrl($"{defaultFolder}/{fileName}")
             : BuildGiteeDownloadUrl($"{defaultFolder}/{fileName}");
     }
@@ -1012,7 +995,7 @@ public partial class ModManagerViewModel : ObservableObject
             relativePath = $"{defaultFolder}/{relativePath}";
         }
 
-        return source == "Euterpe"
+        return source == ModInfo.MirrorSource
             ? BuildMirrorDownloadUrl(relativePath)
             : BuildGiteeDownloadUrl(relativePath);
     }

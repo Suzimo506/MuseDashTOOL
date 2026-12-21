@@ -47,6 +47,18 @@
 2. 解压到任意目录（**请勿解压到游戏根目录**）。
 3. 运行 `MuseDashTOOL.exe`，首次启动请按提示选择游戏所在目录。
 
+### 从源码构建
+
+在 Windows x64 上安装 .NET 9 SDK。联机大厅依赖外部的 `MDEN.Protocol`，需使用支持大厅增量快照（`MdtSnapshotCodec`）和服务端观察票据的兼容版本。协议源码和 DLL 均不随本仓库分发。
+
+若已有单独构建的协议库，请从仓库根目录运行下面的 PowerShell 命令，并将示例路径替换为实际路径。
+
+```powershell
+dotnet publish MuseDashTOOL.csproj -c Release -r win-x64 --self-contained true -p:MdenProtocolDll="C:\deps\MDEN.Protocol.dll"
+```
+
+若协议项目位于 `..\MuseDashEnsemble\MDEN\MDEN.Protocol\MDEN.Protocol.csproj`，省略 `-p:MdenProtocolDll` 即可使用项目引用。生成的单文件程序位于 `publish_output\MuseDashTOOL.exe`。上传页随客户端编译，修改 `timing-zone/web` 后需要重新构建。
+
 ## ☕ 打赏支持
 
 如果你觉得喵斯兔对你有帮助，并且希望支持它的后续维护（如QQ群谱面云存储、加速域名租赁、CDN和后续开发等），可以通过以下方式打赏作者。即使不打赏，作者也承诺**喵斯兔将永久免费并长期维护**！(๑>◡<๑)

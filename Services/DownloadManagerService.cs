@@ -29,6 +29,8 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
     // 并发控制器：最多同时下载 10 个谱面
     private readonly SemaphoreSlim _concurrencySemaphore = new(10, 10);
     private readonly SemaphoreSlim _zoneSemaphore = new(2, 2);
+    private readonly SemaphoreSlim _installGate = new(1, 1);
+    private long _libraryVersion;
     private readonly ConcurrentDictionary<DownloadTaskItem, DownloadCompletionRequest> _completionRequests = new();
 
     public ObservableCollection<DownloadTaskItem> Tasks { get; } = new();
@@ -46,9 +48,9 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
         _chartService = chartService;
     }
 
-    public void EnqueueDownload(MdmcChart chart)
+    public void EnqueueDownload(MdmcChart chart, DownloadBatch? batch = null)
     {
-        EnqueueDownloadInternal(chart, null);
+        EnqueueDownloadInternal(chart, null, batch);
     }
 
     public Task<DownloadCompletionResult> EnqueueDownloadAndWaitAsync(
@@ -60,7 +62,7 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
         return request.Task;
     }
 
-    private void EnqueueDownloadInternal(MdmcChart chart, DownloadCompletionRequest? completion)
+    private void EnqueueDownloadInternal(MdmcChart chart, DownloadCompletionRequest? completion, DownloadBatch? batch = null)
     {
         Dispatcher.UIThread.Post(() =>
         {
@@ -71,7 +73,7 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
                 return;
             }
 
-            var item = new DownloadTaskItem(chart);
+            var item = new DownloadTaskItem(chart) { Batch = batch };
             item.DestinationPath = GetUniqueDestinationPath(chart);
             item.PartialDownloadPath = GetPartialDownloadPath(item.DestinationPath);
             if (completion != null)
@@ -101,8 +103,8 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
 
         int count = 1;
         // 避让队列冲突或会话已下载路径
-        while (Tasks.Any(t => t.DestinationPath == finalPath) || SessionDownloadedFiles.Contains(Path.GetFullPath(finalPath))
-               || (chart is TimingZoneChart && File.Exists(finalPath)))
+        while (Tasks.Any(t => string.Equals(t.DestinationPath, finalPath, StringComparison.OrdinalIgnoreCase)) ||
+               SessionDownloadedFiles.Contains(Path.GetFullPath(finalPath)) || File.Exists(finalPath))
         {
             finalPath = Path.Combine(targetDir, $"{baseName} ({count++}).mdm");
         }
@@ -249,7 +251,7 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
 
                     RuntimeLog.Write("DownloadManager", $"Download start/resume: title='{item.Chart.Title}', url='{item.Chart.DownloadUrl}', downloaded={item.DownloadedBytes}, retry={retryCount}");
 
-                    await DownloadToFileAsync(item, ct);
+                    var ticket = await DownloadToFileAsync(item, ct);
 
                     var validationError = item.Chart is TimingZoneChart &&
                         !await TimingZoneService.CheckHashAsync(item.PartialDownloadPath, item.Chart.Id, ct)
@@ -274,7 +276,7 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
                         return;
                     }
 
-                    MoveCompletedDownload(item.PartialDownloadPath, item.DestinationPath);
+                    if (!await InstallDownloadedAsync(item, ct)) return;
                     var completionValidationError = await ValidateCompletionRequestAsync(item, ct);
                     if (completionValidationError != null)
                     {
@@ -287,6 +289,8 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
                         return;
                     }
 
+                    if (!string.IsNullOrEmpty(ticket))
+                        _ = TimingZoneService.ConfirmDownloadAsync(item.Chart.Id, ticket);
                     item.Status = DownloadStatus.Completed;
                     item.Progress = 100;
                     _notificationService.ShowSuccess($"《{item.Chart.Title}》下载完成");
@@ -385,7 +389,7 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
         }
     }
 
-    private async Task DownloadToFileAsync(DownloadTaskItem item, CancellationToken ct)
+    private async Task<string?> DownloadToFileAsync(DownloadTaskItem item, CancellationToken ct)
     {
         if (item.DownloadedBytes > 0)
         {
@@ -411,9 +415,13 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
                 request.Headers.IfRange = ifRange;
         }
 
-        using var response = item.Chart is TimingZoneChart
-            ? await TimingZoneService.SendAsync(request, item.Chart.Id, ct)
-            : await _downloadHttp.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        string? ticket = null;
+        HttpResponseMessage result;
+        if (item.Chart is TimingZoneChart)
+            (result, ticket) = await TimingZoneService.SendAsync(request, item.Chart.Id, ct);
+        else
+            result = await _downloadHttp.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        using var response = result;
         RuntimeLog.Write("DownloadManager", $"Download response: title='{item.Chart.Title}', status={(int)response.StatusCode} {response.StatusCode}, url='{item.Chart.DownloadUrl}'");
 
         if (item.DownloadedBytes > 0 && response.StatusCode == HttpStatusCode.OK)
@@ -463,6 +471,7 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
         }
 
         await dst.FlushAsync(ct);
+        return ticket;
     }
 
     private static RangeConditionHeaderValue? CreateIfRangeHeader(DownloadTaskItem item)
@@ -566,15 +575,60 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
         return destinationPath + ".download";
     }
 
-    private static void MoveCompletedDownload(string partialPath, string destinationPath)
+    private async Task<bool> InstallDownloadedAsync(DownloadTaskItem item, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(partialPath) || string.IsNullOrWhiteSpace(destinationPath))
-            return;
+        // Serialize only the final decision and rename, so simultaneous results cannot miss one another.
+        await _installGate.WaitAsync(ct);
+        try
+        {
+            var batch = item.Batch;
+            var check = batch == null ? _configService.Config.EnableDownloadDuplicateCheck
+                                      : _configService.Config.EnableBatchDownloadDuplicateCheck;
+            if (check && item.Chart is not TimingZoneChart && batch?.KeepCopies != true)
+            {
+                if (batch != null && batch.IndexVersion != _libraryVersion)
+                {
+                    batch.FilesBySize = null;
+                    batch.IndexVersion = _libraryVersion;
+                }
+                var copy = await ChartDuplicateService.FindDownloadedCopyAsync(item, ct);
+                ct.ThrowIfCancellationRequested();
+                if (copy != null && !await KeepDuplicateAsync(item, copy, ct))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    TryDeleteFile(item.PartialDownloadPath);
+                    item.Progress = 100;
+                    item.Status = DownloadStatus.Completed;
+                    CompleteDownloadRequest(item, true, Path.Combine(Path.GetDirectoryName(item.DestinationPath)!, copy), null);
+                    Dispatcher.UIThread.Post(() => Tasks.Remove(item));
+                    return false;
+                }
+            }
+            ct.ThrowIfCancellationRequested();
+            var length = new FileInfo(item.PartialDownloadPath).Length;
+            File.Move(item.PartialDownloadPath, item.DestinationPath);
+            _libraryVersion++;
+            if (batch != null && batch.IndexVersion == _libraryVersion - 1)
+            {
+                ChartDuplicateService.Track(batch, item.DestinationPath, length);
+                batch.IndexVersion = _libraryVersion;
+            }
+            return true;
+        }
+        finally { _installGate.Release(); }
+    }
 
-        if (File.Exists(destinationPath))
-            File.Delete(destinationPath);
-
-        File.Move(partialPath, destinationPath);
+    private async Task<bool> KeepDuplicateAsync(DownloadTaskItem item, string copy, CancellationToken ct)
+    {
+        if (item.Batch?.KeepCopies is bool keep) return keep;
+        if (_completionRequests.ContainsKey(item)) return false;
+        if (Avalonia.Application.Current?.ApplicationLifetime is not Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime
+            { MainWindow: { } owner }) return false;
+        var dialog = new Views.DuplicateChartDialog(item.Chart, copy, item.Batch != null);
+        var result = await dialog.ShowDialog<bool>(owner);
+        ct.ThrowIfCancellationRequested();
+        if (item.Batch != null && dialog.ApplyToBatch) item.Batch.KeepCopies = result;
+        return result;
     }
 
     private async Task<string?> ValidateCompletionRequestAsync(DownloadTaskItem item, CancellationToken ct)
@@ -611,32 +665,12 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
     {
         TryDeleteFile(item.PartialDownloadPath);
 
-        if (IsIncompleteOrInvalidMdm(item.DestinationPath))
-            TryDeleteFile(item.DestinationPath);
-
         item.DownloadedBytes = 0;
         item.TotalBytes = 0;
         item.Progress = 0;
         item.ErrorMessage = string.Empty;
         item.ResumeEntityTag = null;
         item.ResumeLastModified = null;
-    }
-
-    private static bool IsIncompleteOrInvalidMdm(string? path)
-    {
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
-            return false;
-
-        try
-        {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920);
-            using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: false);
-            return zip.Entries.Count == 0;
-        }
-        catch
-        {
-            return true;
-        }
     }
 
     private static bool UsesOptimizedIpStrategy(string? downloadUrl)
@@ -662,6 +696,25 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
         await Task.Delay(TimeSpan.FromSeconds(3), ct);
     }
 
+    private bool _showingDownloadLimit;
+    private void ShowDownloadLimit(string message)
+    {
+        Dispatcher.UIThread.Post(async () =>
+        {
+            if (_showingDownloadLimit) return;
+            if (Avalonia.Application.Current?.ApplicationLifetime is not
+                Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime
+                { MainWindow: Views.MainWindow window })
+            {
+                _notificationService.ShowFailure("下载失败", message);
+                return;
+            }
+            _showingDownloadLimit = true;
+            try { await window.ShowMessageBoxAsync(message); }
+            finally { _showingDownloadLimit = false; }
+        });
+    }
+
     private void HandleFinalFailure(DownloadTaskItem item, bool useOptimizedIpStrategy, string reason)
     {
         var translatedReason = TranslateDownloadErrorMessage(reason);
@@ -670,7 +723,10 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
             ? translatedReason
             : "当前下载源连续失败，请切换下载源或手动下载。";
         UpdateDownloadInfo(item);
-        _notificationService.ShowFailure("下载失败", item.ErrorMessage);
+        if (item.Chart is TimingZoneChart && reason.StartsWith("已超出下载限制", StringComparison.Ordinal))
+            ShowDownloadLimit(reason);
+        else
+            _notificationService.ShowFailure("下载失败", item.ErrorMessage);
         CompleteDownloadRequest(item, false, null, item.ErrorMessage);
     }
 

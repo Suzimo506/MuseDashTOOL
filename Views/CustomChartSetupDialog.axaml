@@ -1,0 +1,75 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="MdModManager.Views.CustomChartSetupDialog"
+        Width="486" SizeToContent="Height" CanResize="False" WindowStartupLocation="CenterOwner"
+        SystemDecorations="None" Background="Transparent" TransparencyLevelHint="Transparent"
+        Foreground="{DynamicResource ThemeTextMainBrush}" ShowInTaskbar="False">
+    <Window.Styles>
+        <Style Selector="Button">
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Padding" Value="20,0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
+        </Style>
+        <Style Selector="Button:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}"/>
+        </Style>
+        <Style Selector="Button.primary">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Background" Value="{DynamicResource ThemeAccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+        </Style>
+        <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ThemeAccentBrushPointerOver}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+        </Style>
+        <Style Selector="Button:pressed /template/ ContentPresenter">
+            <Setter Property="Opacity" Value="0.8"/>
+        </Style>
+        <Style Selector="TextBlock.status">
+            <Setter Property="Foreground" Value="{DynamicResource SoftDangerBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="TextBlock.status.ready">
+            <Setter Property="Foreground" Value="{DynamicResource SoftSuccessBrush}"/>
+        </Style>
+    </Window.Styles>
+    <Border Background="{DynamicResource DialogBgBrush}" CornerRadius="16" Padding="26"
+            BorderThickness="1" BorderBrush="{DynamicResource ShellOutlineBrush}">
+        <StackPanel>
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" PointerPressed="DragHeader">
+                <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="12" Width="44" Height="44">
+                    <PathIcon Width="23" Height="23" Foreground="{DynamicResource ThemeAccentBrush}"
+                              Data="M9 4 L22 1 V16 A4 3.5 0 1 1 20 13 V6 L11 8 V19 A4 3.5 0 1 1 9 16 Z"/>
+                </Border>
+                <TextBlock Grid.Column="1" x:Name="Heading" FontSize="21" FontWeight="Bold" VerticalAlignment="Center"/>
+                <Button Grid.Column="2" x:Name="Dismiss" Width="32" Height="32" Padding="0" Background="Transparent" Click="Cancel">
+                    <PathIcon Width="13" Height="13" Data="M0 1.5 L1.5 0 7 5.5 12.5 0 14 1.5 8.5 7 14 12.5 12.5 14 7 8.5 1.5 14 0 12.5 5.5 7 Z"/>
+                </Button>
+            </Grid>
+            <TextBlock x:Name="Summary" TextWrapping="Wrap" LineHeight="21" Margin="0,16,0,12"
+                       Foreground="{DynamicResource ThemeTextSubBrush}"/>
+            <Border Background="{DynamicResource ControlBgBrush}" CornerRadius="12" Padding="16,14">
+                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="14" ColumnSpacing="10">
+                    <TextBlock Text="MelonLoader" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="1" Classes="status" x:Name="Loader"/>
+                    <TextBlock Grid.Row="1" x:Name="EntryLabel"/>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Classes="status" x:Name="Entry"/>
+                    <TextBlock Grid.Row="2" Text="BetterMD"/>
+                    <TextBlock Grid.Row="2" Grid.Column="1" Classes="status" x:Name="Mod"/>
+                    <TextBlock Grid.Row="3" Text=".NET 6 Runtime x64"/>
+                    <TextBlock Grid.Row="3" Grid.Column="1" Classes="status" x:Name="Runtime"/>
+                </Grid>
+            </Border>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,20,0,0">
+                <Button x:Name="Later" IsCancel="True" Click="Cancel"/>
+                <Button x:Name="Install" Classes="primary" Click="Confirm"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

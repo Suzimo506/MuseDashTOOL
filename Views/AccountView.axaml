@@ -139,7 +139,7 @@
                 <TextBlock Classes="Caption" Text="{Binding [Str_001], Source={x:Static i18n:I18nService.Instance}}"/>
                 <TextBlock Classes="Stat" Text="{Binding RecordsCount}"/>
             </StackPanel>
-            <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center">
+            <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center" ToolTip.Tip="{Binding GoldSHint}">
                 <TextBlock Classes="Caption" Text="{Binding [Str_002], Source={x:Static i18n:I18nService.Instance}}"/>
                 <TextBlock Classes="Stat" Text="{Binding PerfectsCount}"/>
             </StackPanel>

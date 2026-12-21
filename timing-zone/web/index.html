@@ -15,9 +15,9 @@
       <img src="logo.png" alt="" width="68" height="68">
       <div><h1>喵斯兔</h1><span>MUSEDASHTOOL</span></div>
     </header>
-    <form id="login">
+    <form id="login" class="auth">
       <h2>登录后上传谱面</h2>
-      <p>使用邮箱验证码登录，无需设置密码。</p>
+      <p>首次验证邮箱后将自动注册喵斯兔账号。</p>
       <label for="email">邮箱地址</label>
       <input id="email" type="email" autocomplete="email" placeholder="请输入您的邮箱" required maxlength="254">
       <label for="code">验证码</label>
@@ -25,10 +25,23 @@
         <input id="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="6 位数字" required>
         <button id="send" type="button">获取验证码</button>
       </div>
+      <label class="ack"><input type="checkbox" id="remember" checked>在此设备上保持登录 30 天</label>
       <button id="signin" type="submit">登录并继续</button>
       <p class="privacy">邮箱用于登录和防滥用，不会公开。喵斯兔会同时核对游戏公开档案、设备签名和网络请求频率。</p>
     </form>
     <div id="user" hidden><span id="identity"></span><button id="logout" type="button">退出登录</button></div>
+    <form id="naming" class="auth" hidden>
+      <h2>给您的账号取个名字</h2>
+      <p>邮箱已验证，设置用户名后就可以上传谱面了。</p>
+      <label for="username">用户名</label>
+      <input id="username" type="text" required minlength="2" maxlength="16" autocomplete="off"
+             placeholder="2 至 16 个字符" aria-describedby="nameHint">
+      <p id="nameHint">可使用汉字、英文字母、数字、下划线和短横线。</p>
+      <label class="ack"><input id="ack" type="checkbox" required>
+        <span>我已确认用户名，<strong>设置后暂不支持更改</strong>。</span>
+      </label>
+      <button id="saveName" type="submit">确认用户名并继续</button>
+    </form>
     <section id="drop" aria-label="上传谱面" hidden>
       <div class="inside">
         <svg viewBox="0 0 148 96" width="148" height="96" aria-hidden="true">
@@ -79,7 +92,8 @@
     </section>
     <p role="status" aria-live="polite" id="status"></p>
     <div class="hint">
-      <span>目前暂时仅支持上传<strong class="timing">Timing</strong>谱面</span>
+      <span id="timing-only">目前仅支持上传<strong class="timing">Timing</strong>谱面</span>
+      <span id="standard-access" hidden>您可以上传<strong>普通谱面</strong>和<strong class="timing">Timing</strong>谱面</span>
       <a class="editor" href="https://qun.qq.com/universal-share/share?ac=1&amp;authKey=YhHRlhAB7QZyQ3FcX4Sy2QOD1XdUyMu26%2FRGmr8IBvYxvSv5hnl7YKB%2FjQ0Z5l2K&amp;busi_data=eyJncm91cENvZGUiOiIzMzE1Njg3ODMiLCJ0b2tlbiI6IlMyUktWUXFJU1lVelZaUENLYktvWWtvY2FyRVZnK1ZRMW14amRGRlFyMndKS2JpcFIyRFlMd1hkSHh4WDNWSU0iLCJ1aW4iOiIxOTc1ODM4NjAyIn0%3D&amp;data=nL9sb2jFJvI5JGoPB-pW8rqOIE09UChRBB6KDjicxobhAjZhLFkuz1FK-iqA5CEEiPM-jVsvOCYbH1hnJ_9o-Q&amp;svctype=4&amp;tempid=h5_group_info" target="_blank" rel="noopener noreferrer" title="打开喵斯兔 QQ 交流群">
         获取最新版制谱器
         <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -87,8 +101,9 @@
         </svg>
       </a>
     </div>
+    <p id="timing-notice">受资金、管理和开发进度等多方面因素限制，暂时仅开放<strong class="timing">Timing</strong>谱面上传，敬请谅解。</p>
     <footer>
-      <p>我们正在筹备一个<strong>免登录</strong>、<strong>低限制</strong>、<strong>下载快</strong>的谱面分享与下载网站，您现在看到的是它的基础形态，由于资金有限，目前仅支持上传与下载<strong class="timing">Timing</strong>谱面。您的赞助会帮助这个网站更快问世。</p>
+      <p>上传的谱面会马上出现在喵斯兔下载专区，供大家下载。我们的目标是<strong>免登录</strong>、<strong>低限制</strong>。更多谱面类型将逐步开放，您的赞助是我们最大的助推剂。</p>
       <a class="sponsor" href="musedashtool://sponsor" title="打开喵斯兔的赞助界面">
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
           <path d="M12 21C9 18 2 13.5 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 5.5-7 10-10 13Z"/>

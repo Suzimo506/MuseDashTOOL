@@ -45,6 +45,18 @@
 2. Extract to any directory (**Do NOT extract to the game root directory**).
 3. Run `MuseDashTOOL.exe`, and follow the prompts to select your game directory on first launch.
 
+### Building from source
+
+Install the .NET 9 SDK on Windows x64. The lobby requires an external version of `MDEN.Protocol` that supports snapshot deltas (`MdtSnapshotCodec`) and server-issued observer tickets. This repository excludes both the protocol source and the DLL.
+
+To use a separately built library, run the following PowerShell command from the repository root with the actual DLL path.
+
+```powershell
+dotnet publish MuseDashTOOL.csproj -c Release -r win-x64 --self-contained true -p:MdenProtocolDll="C:\deps\MDEN.Protocol.dll"
+```
+
+If the protocol project is at `..\MuseDashEnsemble\MDEN\MDEN.Protocol\MDEN.Protocol.csproj`, omit `-p:MdenProtocolDll` to use the project reference. The single-file build produces `publish_output\MuseDashTOOL.exe`. Rebuild the client after editing the embedded upload page in `timing-zone/web`.
+
 ## ☕ Support & Donation
 
 If you find MuseDashTOOL helpful and would like to support its ongoing maintenance (such as QQ group cloud storage, mirror domain rentals, CDN, and subsequent development), you can support the author through the following payment methods. Even without donation, the author promises that **MuseDashTOOL will remain permanently free and continuously maintained**! (๑>◡<๑)

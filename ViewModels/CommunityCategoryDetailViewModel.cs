@@ -138,26 +138,16 @@ public partial class CommunityCategoryDetailViewModel : ObservableObject, IDispo
 
     [ObservableProperty] private double? _requestedScrollY;
 
-    private readonly IChartIndexService _chartIndexService;
-
-    [ObservableProperty]
-    private bool _isBatchDuplicateDialogOpen;
-
-    [ObservableProperty]
-    private List<BatchDuplicateItem> _batchDuplicateItems = new();
-
     public CommunityCategoryDetailViewModel(
         ChartDownloadViewModel chartDownloadViewModel,
         IConfigService configService,
         IDownloadManagerService downloadManagerService,
-        INotificationService notificationService,
-        IChartIndexService chartIndexService)
+        INotificationService notificationService)
     {
         _chartDownloadViewModel = chartDownloadViewModel;
         _configService = configService;
         _downloadManagerService = downloadManagerService;
         _notificationService = notificationService;
-        _chartIndexService = chartIndexService;
         _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("MuseDashTOOL-CommunityDetail");
     }
 
@@ -508,32 +498,12 @@ public partial class CommunityCategoryDetailViewModel : ObservableObject, IDispo
             return;
         }
 
-        // 检查配置，如果启用了批量去重拦截
-        if (_configService.Config.EnableBatchDownloadDuplicateCheck)
-        {
-            var duplicatesList = new List<BatchDuplicateItem>();
-            foreach (var chart in _filteredIndex)
-            {
-                var duplicates = _chartIndexService.FindDuplicatesByTitle(chart.Title);
-                if (duplicates.Count > 0)
-                {
-                    duplicatesList.Add(new BatchDuplicateItem(chart, duplicates));
-                }
-            }
-
-            if (duplicatesList.Count > 0)
-            {
-                BatchDuplicateItems = duplicatesList;
-                IsBatchDuplicateDialogOpen = true;
-                return;
-            }
-        }
-
         ExecuteBatchDownload();
     }
 
     private void ExecuteBatchDownload()
     {
+        var batch = new DownloadBatch();
         var queued = 0;
         foreach (var chart in _filteredIndex)
         {
@@ -548,7 +518,7 @@ public partial class CommunityCategoryDetailViewModel : ObservableObject, IDispo
                 chart.CustomDownloadUrl = url;
             }
 
-            _downloadManagerService.EnqueueDownload(chart);
+            _downloadManagerService.EnqueueDownload(chart, batch);
             queued++;
         }
 
@@ -563,87 +533,6 @@ public partial class CommunityCategoryDetailViewModel : ObservableObject, IDispo
     }
 
     /// <summary>确认批量去重拦截后的操作并开始分流下载</summary>
-    [RelayCommand]
-    private void ConfirmBatchDownload()
-    {
-        IsBatchDuplicateDialogOpen = false;
-        var queued = 0;
-
-        foreach (var chart in _filteredIndex)
-        {
-            var dupItem = BatchDuplicateItems.FirstOrDefault(b => b.Chart == chart);
-            if (dupItem != null)
-            {
-                if (dupItem.SelectedAction == "skip")
-                {
-                    continue;
-                }
-                else if (dupItem.SelectedAction == "overwrite")
-                {
-                    foreach (var local in dupItem.Duplicates)
-                    {
-                        try
-                        {
-                            if (System.IO.File.Exists(local.FilePath))
-                                System.IO.File.Delete(local.FilePath);
-                            _chartIndexService.RemoveFromIndex(local.FilePath);
-                        }
-                        catch (Exception ex)
-                        {
-                            Console.WriteLine($"[CategoryBatch] Overwrite failed to delete {local.FilePath}: {ex.Message}");
-                        }
-                    }
-                }
-            }
-
-            var url = chart.CustomDownloadUrl;
-            if (string.IsNullOrWhiteSpace(url))
-                continue;
-
-            if (url.Contains("~%23FFFFFF~") || url.Contains("~#FFFFFF~") || (chart.Title?.Contains("调色盘") == true))
-            {
-                var manualUrl = url.Replace("/blob/", "/").Replace("github.com", "raw.githubusercontent.com").Replace("~#FFFFFF~", "~%23FFFFFF~");
-                url = GitHubMirrorHelper.ApplyMirror(manualUrl, _configService.Config.DownloadSource);
-                chart.CustomDownloadUrl = url;
-            }
-
-            _downloadManagerService.EnqueueDownload(chart);
-            queued++;
-        }
-
-        if (queued > 0)
-        {
-            string successMsg = MdModManager.Services.I18nService.Instance.CurrentLanguage == "zh-CN"
-                ? $"已添加 {queued} 张谱面到下载列表"
-                : $"Added {queued} charts to download list";
-            _notificationService.ShowSuccess(successMsg);
-            Log($"Queued {queued} charts for category '{CategoryName}'.");
-        }
-
-        BatchDuplicateItems.Clear();
-    }
-
-    [RelayCommand]
-    private void CancelBatch()
-    {
-        IsBatchDuplicateDialogOpen = false;
-        BatchDuplicateItems.Clear();
-    }
-
-    /// <summary>一键将批量冲突项的处理行为全局统一设置</summary>
-    [RelayCommand]
-    private void BatchActionAll(string action)
-    {
-        if (BatchDuplicateItems == null) return;
-        foreach (var item in BatchDuplicateItems)
-        {
-            item.SelectedAction = action;
-        }
-        var temp = BatchDuplicateItems;
-        BatchDuplicateItems = null!;
-        BatchDuplicateItems = temp;
-    }
-
     private bool IsDotNet6Installed()
     {
         return DotNetRuntimeHelper.IsDotNet6Installed();

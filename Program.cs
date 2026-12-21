@@ -50,17 +50,56 @@ sealed class Program
         }
     }
 
+    // ANGLE 在个别旧驱动上可能卡在创建首个窗口，未到达首帧时下次使用软件渲染。
+    private static string? _pendingRenderer;
+
+    private static Win32PlatformOptions CreateWindowOptions()
+    {
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17134))
+        {
+            try
+            {
+                var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MdModManager");
+                Directory.CreateDirectory(directory);
+                var marker = Path.Combine(directory, "angle-startup.pending");
+                using var file = File.Open(marker, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                _pendingRenderer = marker;
+                return new Win32PlatformOptions
+                {
+                    RenderingMode = [Win32RenderingMode.AngleEgl, Win32RenderingMode.Software],
+                    CompositionMode = [Win32CompositionMode.WinUIComposition, Win32CompositionMode.DirectComposition,
+                        Win32CompositionMode.RedirectionSurface]
+                };
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Console.WriteLine($"Using software rendering: {ex.Message}");
+            }
+        }
+        return new Win32PlatformOptions
+        {
+            RenderingMode = [Win32RenderingMode.Software],
+            CompositionMode = [Win32CompositionMode.RedirectionSurface]
+        };
+    }
+
+    internal static void RendererReady()
+    {
+        if (_pendingRenderer == null) return;
+        try { File.Delete(_pendingRenderer); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Services.RuntimeLog.Write("Renderer", ex.Message);
+        }
+        _pendingRenderer = null;
+    }
+
     // Avalonia 配置
     public static AppBuilder BuildAvaloniaApp()
     {
         var builder = AppBuilder.Configure<App>()
             .UsePlatformDetect()
-            // 部分旧显卡驱动会在 ANGLE 创建首个窗口时卡住，使用软件渲染保证窗口能创建。
-            .With(new Avalonia.Win32PlatformOptions
-            {
-                RenderingMode = [Avalonia.Win32RenderingMode.Software],
-                CompositionMode = [Avalonia.Win32CompositionMode.RedirectionSurface]
-            })
+            .With(CreateWindowOptions())
             .WithInterFont()
             .LogToTrace();
 

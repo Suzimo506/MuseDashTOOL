@@ -38,7 +38,8 @@ public sealed class ReplayInfo : ObservableObject
     public string Title => string.IsNullOrWhiteSpace(Card?.Chart?.Title) ? Path.GetFileNameWithoutExtension(FilePath) : Card.Chart.Title;
     public string Player => string.IsNullOrWhiteSpace(Card?.PlayerName) ? L("Replay_UnknownPlayer") : Card.PlayerName;
     public string Recorded => Card?.RecordedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ?? "";
-    public string Accuracy => Card == null ? "—" : $"{Card.Result.AccuracyPercent:F2}%";
+    public string Accuracy => Card == null ? "—" : Card.Result.AccuracyPercent == 100f
+        ? "100.00%" : $"{Math.Min(Card.Result.AccuracyPercent, 99.99f):F2}%";
     public string Score => Card == null ? "—" : Card.Result.Score.ToString("N0");
     public string ChartDetails => Card == null ? "" : string.Join(" · ", new[]
     {
@@ -54,8 +55,17 @@ public sealed class ReplayInfo : ObservableObject
     public int MaxCombo => Card?.Result.MaxCombo ?? 0;
     public string Judgements => Card == null ? "" : $"Perfect {Card.Result.Perfect} · Great {Card.Result.Great} · Miss {Card.Result.Miss} · Max Combo {Card.Result.MaxCombo}";
     public string ResultBadge => Card == null || !Card.Cleared ? "" :
-        Card.Result.Miss == 0 && Card.Result.Great == 0 && Card.Result.Early == 0 && Card.Result.Late == 0 ? "AP" :
+        Card.Result.AccuracyPercent == 100f ? (Card.Result.Early == 0 && Card.Result.Late == 0 ? "TP" : "AP") :
         Card.Result.Miss == 0 ? "FC" : "";
+    private static readonly IBrush GoldBadge = Brush.Parse("#FFD45C");
+    private static readonly IBrush RedBadge = Brush.Parse("#FF626E");
+    private static readonly IBrush ComboBadge = Brush.Parse("#FF96C1");
+    public IBrush ResultBadgeBrush => ResultBadge switch
+    {
+        "TP" => RedBadge,
+        "AP" => GoldBadge,
+        _ => ComboBadge
+    };
     public bool HasResultBadge => ResultBadge.Length > 0;
     public string SizeText => $"{FileSize / 1048576d:F2} MB";
     public string SearchText => $"{Title} {Player} {Card?.ChartUid} {Card?.Chart?.Composer} {Card?.Chart?.Charter} {Path.GetFileName(FilePath)}";

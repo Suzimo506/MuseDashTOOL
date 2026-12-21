@@ -1,0 +1,57 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="MdModManager.Views.DuplicateChartDialog"
+        Width="470" SizeToContent="Height" CanResize="False" WindowStartupLocation="CenterOwner"
+        SystemDecorations="None" Background="Transparent" TransparencyLevelHint="Transparent"
+        Foreground="{DynamicResource ThemeTextMainBrush}" ShowInTaskbar="False">
+    <Window.Styles>
+        <Style Selector="Button">
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="20,0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
+        </Style>
+        <Style Selector="Button:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}"/>
+        </Style>
+        <Style Selector="Button.keep">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Background" Value="{DynamicResource ThemeAccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+        </Style>
+        <Style Selector="Button.keep:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ThemeAccentBrushPointerOver}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+        </Style>
+    </Window.Styles>
+    <Border Background="{DynamicResource DialogBgBrush}" BorderBrush="{DynamicResource ShellOutlineBrush}"
+            BorderThickness="1" CornerRadius="16" Padding="26">
+        <StackPanel>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <Border Background="{DynamicResource AccentSoftBrush}" Width="42" Height="42" CornerRadius="12">
+                    <PathIcon Width="22" Height="22" Foreground="{DynamicResource ThemeAccentBrush}"
+                              Data="M2 0H15V2H2V17H0V2Q0 0 2 0 M7 5H20Q22 5 22 7V22Q22 24 20 24H7Q5 24 5 22V7Q5 5 7 5 M7 7V22H20V7Z"/>
+                </Border>
+                <TextBlock Grid.Column="1" x:Name="Heading" FontWeight="Bold" FontSize="21" VerticalAlignment="Center"/>
+            </Grid>
+            <TextBlock x:Name="Song" Margin="0,20,0,4" FontSize="17" FontWeight="SemiBold"
+                       TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+            <TextBlock x:Name="Credits" Foreground="{DynamicResource ThemeTextSubBrush}" TextTrimming="CharacterEllipsis"/>
+            <Border Background="{DynamicResource ControlBgBrush}" CornerRadius="10" Padding="14,12" Margin="0,16,0,12">
+                <StackPanel Spacing="6">
+                    <TextBlock x:Name="Location" FontSize="13" Foreground="{DynamicResource ThemeTextSubBrush}"/>
+                    <TextBlock x:Name="LocalFile" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+            </Border>
+            <TextBlock x:Name="Explanation" Foreground="{DynamicResource ThemeTextSubBrush}" TextWrapping="Wrap" LineHeight="21"/>
+            <CheckBox x:Name="ApplyAll" IsVisible="False" Margin="0,10,0,0" Foreground="{DynamicResource ThemeTextMainBrush}"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,22,0,0">
+                <Button x:Name="Cancel" IsCancel="True" Click="OnCancel"/>
+                <Button x:Name="Keep" Classes="keep" Click="OnKeep"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

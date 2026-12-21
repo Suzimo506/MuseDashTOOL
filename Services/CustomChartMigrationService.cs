@@ -5,7 +5,6 @@ namespace MdModManager.Services;
 
 public sealed class CustomChartMigrationResult
 {
-    public int RemovedModCount { get; set; }
     public int MigratedChartCount { get; set; }
     public int DeferredChartCount { get; set; }
     public List<string> Errors { get; } = new();
@@ -13,26 +12,15 @@ public sealed class CustomChartMigrationResult
 
 public static class CustomChartMigrationService
 {
-    private const string EuterpeChartsFolderName = "Euterpe_Charts";
-    private const string EuterpeTempFolderName = "Euterpe_Temp";
     private static readonly string[] ChartFolderNames = ["Online", "Offline"];
     private static readonly object MigrationLock = new();
 
-    public static Task<CustomChartMigrationResult> MigrateAsync(string gamePath)
-    {
-        return RunMigrationAsync(() => Migrate(gamePath, cleanLegacyEnvironment: true));
-    }
+    public static bool HasLegacyChartDirectories(string gamePath) =>
+        LegacyChartSource.FindFolder(gamePath) is { } root &&
+        ChartFolderNames.Any(folderName => Directory.Exists(Path.Combine(root, folderName)));
 
-    public static bool HasLegacyChartDirectories(string gamePath)
-    {
-        var euterpeRoot = Path.Combine(gamePath, EuterpeChartsFolderName);
-        return ChartFolderNames.Any(folderName => Directory.Exists(Path.Combine(euterpeRoot, folderName)));
-    }
-
-    public static Task<CustomChartMigrationResult> ConvertLegacyChartsAsync(string gamePath)
-    {
-        return RunMigrationAsync(() => Migrate(gamePath, cleanLegacyEnvironment: false));
-    }
+    public static Task<CustomChartMigrationResult> ConvertLegacyChartsAsync(string gamePath) =>
+        RunMigrationAsync(() => Migrate(gamePath));
 
     public static Task<CustomChartMigrationResult> MigrateLooseChartsAsync(string gamePath, bool isGameRunning = false)
         => RunMigrationAsync(() => MigrateLooseCharts(gamePath, isGameRunning));
@@ -101,27 +89,11 @@ public static class CustomChartMigrationService
         return result;
     }
 
-    private static CustomChartMigrationResult Migrate(string gamePath, bool cleanLegacyEnvironment)
+    private static CustomChartMigrationResult Migrate(string gamePath)
     {
         var result = new CustomChartMigrationResult();
-        if (cleanLegacyEnvironment)
-        {
-            try
-            {
-                RemoveEuterpeMods(gamePath, result);
-            }
-            catch (Exception ex)
-            {
-                result.Errors.Add($"扫描 Euterpe.dll 失败：{ex.Message}");
-            }
-
-            RemoveEuterpeTempDirectory(gamePath, result);
-        }
-
-        var euterpeRoot = Path.Combine(gamePath, EuterpeChartsFolderName);
-        if (!Directory.Exists(euterpeRoot))
-            return result;
-
+        var legacyRoot = LegacyChartSource.FindFolder(gamePath);
+        if (legacyRoot == null) return result;
         var targetDirectory = Path.Combine(gamePath, "Custom_Albums");
         try
         {
@@ -135,7 +107,7 @@ public static class CustomChartMigrationService
 
         foreach (var folderName in ChartFolderNames)
         {
-            var sourceDirectory = Path.Combine(euterpeRoot, folderName);
+            var sourceDirectory = Path.Combine(legacyRoot, folderName);
             if (!Directory.Exists(sourceDirectory))
                 continue;
 
@@ -151,51 +123,14 @@ public static class CustomChartMigrationService
 
         try
         {
-            DeleteEmptyDirectories(euterpeRoot);
+            DeleteEmptyDirectories(legacyRoot);
         }
         catch (Exception ex)
         {
-            result.Errors.Add($"清理 {euterpeRoot} 失败：{ex.Message}");
+            result.Errors.Add($"清理 {legacyRoot} 失败：{ex.Message}");
         }
 
         return result;
-    }
-
-    private static void RemoveEuterpeTempDirectory(string gamePath, CustomChartMigrationResult result)
-    {
-        var tempDirectory = Path.Combine(gamePath, EuterpeTempFolderName);
-        if (!Directory.Exists(tempDirectory))
-            return;
-
-        try
-        {
-            DeleteDirectory(tempDirectory);
-        }
-        catch (Exception ex)
-        {
-            result.Errors.Add($"删除 {tempDirectory} 失败：{ex.Message}");
-        }
-    }
-
-    private static void RemoveEuterpeMods(string gamePath, CustomChartMigrationResult result)
-    {
-        var modsDirectory = Path.Combine(gamePath, "Mods");
-        if (!Directory.Exists(modsDirectory))
-            return;
-
-        foreach (var modPath in Directory.EnumerateFiles(modsDirectory, "*.dll", SearchOption.AllDirectories)
-                     .Where(path => Path.GetFileName(path).Equals("Euterpe.dll", StringComparison.OrdinalIgnoreCase)))
-        {
-            try
-            {
-                DeleteFile(modPath);
-                result.RemovedModCount++;
-            }
-            catch (Exception ex)
-            {
-                result.Errors.Add($"删除 {modPath} 失败：{ex.Message}");
-            }
-        }
     }
 
     private static void MigrateChartDirectory(
@@ -385,7 +320,7 @@ public static class CustomChartMigrationService
     {
         var safeName = string.Join("_", sourceName.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
         if (string.IsNullOrWhiteSpace(safeName))
-            safeName = "Euterpe Chart";
+            safeName = "Custom Chart";
 
         var destinationPath = Path.Combine(targetDirectory, safeName + ".mdm");
         var suffix = 1;

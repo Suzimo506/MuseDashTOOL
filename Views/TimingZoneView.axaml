@@ -30,26 +30,84 @@
         <Style Selector="Button.SortBtn:pressed /template/ ContentPresenter#MySortPresenter"><Setter Property="Background" Value="{DynamicResource ControlPressedBgBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/></Style>
         <Style Selector="Button.SortBtn.Active"><Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/><Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/><Setter Property="FontWeight" Value="Bold"/></Style>
         <Style Selector="Button.SortBtn:disabled"><Setter Property="Opacity" Value="0.68"/></Style>
+        <Style Selector="Border.ZoneSlot > Border.Card">
+            <Setter Property="Margin" Value="0,5,0,0"/>
+            <Setter Property="RenderTransform" Value="scale(1)"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <ThicknessTransition Property="Margin" Duration="0:0:0.2" Easing="CubicEaseOut"/>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut"/>
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.16"/>
+                    <BrushTransition Property="Background" Duration="0:0:0.18"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.ZoneSlot:pointerover > Border.Card">
+            <Setter Property="Margin" Value="0,0,0,5"/>
+            <Setter Property="RenderTransform" Value="scale(1.017)"/>
+            <Setter Property="BoxShadow" Value="0 4 9 0 #35F55099"/>
+        </Style>
+        <Style Selector="Border.Card:pointerover Button.download">
+            <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+        </Style>
+        <Style Selector="Border.FlipHint">
+            <Setter Property="Opacity" Value="0"/>
+            <Setter Property="RenderTransform" Value="translateY(-6px)"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.2"/>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.Card:pointerover Border.FlipHint, Button.FlipCard:focus-visible Border.FlipHint">
+            <Setter Property="Opacity" Value="1"/>
+            <Setter Property="RenderTransform" Value="translateY(0px)"/>
+        </Style>
+        <Style Selector="TextBlock.DetailLabel">
+            <Setter Property="Foreground" Value="{DynamicResource CardTextSubBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style Selector="TextBlock.DetailValue">
+            <Setter Property="Foreground" Value="{DynamicResource CardTextMainBrush}"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
         <Style Selector="Border.Shine">
             <Style.Animations>
-                <Animation Duration="0:0:2.8" IterationCount="Infinite">
+                <Animation Duration="0:0:12" IterationCount="Infinite">
                     <KeyFrame Cue="0%"><Setter Property="TranslateTransform.X" Value="-42"/></KeyFrame>
-                    <KeyFrame Cue="60%"><Setter Property="TranslateTransform.X" Value="95"/></KeyFrame>
+                    <KeyFrame Cue="13%"><Setter Property="TranslateTransform.X" Value="95"/></KeyFrame>
                     <KeyFrame Cue="100%"><Setter Property="TranslateTransform.X" Value="95"/></KeyFrame>
                 </Animation>
             </Style.Animations>
         </Style>
     </UserControl.Styles>
     <Grid RowDefinitions="Auto,Auto,*">
-        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,20">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="14" Margin="0,0,0,20">
             <StackPanel Spacing="4">
                 <StackPanel Orientation="Horizontal" Spacing="11">
                     <PathIcon Classes="PageMark"/>
                     <TextBlock Text="喵斯兔专区" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
-                <TextBlock Text="{Binding Status}" FontSize="13" Foreground="{DynamicResource ThemeTextSubBrush}"/>
+                <TextBlock Text="{Binding Status}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource ThemeTextSubBrush}"/>
             </StackPanel>
-            <Button Grid.Column="1" Classes="SortBtn Active" Command="{Binding OpenTimingUploadCommand}"
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="7">
+                <PathIcon Width="16" Height="16" Foreground="{DynamicResource SvgIconBrush}"
+                          Data="F0 M12 1a11 11 0 1 0 0 22a11 11 0 1 0 0-22 M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7 M5.8 16Q12 10 18.2 16Q12 23 5.8 16Z"/>
+                <TextBlock Text="{Binding AccountLabel}" ToolTip.Tip="{Binding AccountLabel}" MaxWidth="150" VerticalAlignment="Center" FontSize="13"
+                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                <Button Classes="SortBtn" IsVisible="{Binding IsSignedIn}" Command="{Binding LogoutCommand}"
+                        AutomationProperties.Name="退出登录" ToolTip.Tip="退出喵斯兔账号" Padding="9,7" Margin="3,0,0,0">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <PathIcon Width="13" Height="13" Data="M2 2H12V4H4V20H12V22H2ZM8 11H18L14 7L15.5 5.5L22 12L15.5 18.5L14 17L18 13H8Z"/>
+                        <TextBlock Text="退出登录" FontSize="12"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+            <Button Grid.Column="2" Classes="SortBtn Active" Command="{Binding OpenTimingUploadCommand}"
                     AutomationProperties.Name="上传谱面" VerticalAlignment="Center" Padding="16,10" FontSize="14"
                     ToolTip.Tip="上传需登录邮箱，上传期间请保持喵斯兔运行">
                 <StackPanel Orientation="Horizontal" Spacing="7">
@@ -108,109 +166,173 @@
             </StackPanel>
             <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                           IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNullOrEmpty}}">
-                <ItemsControl ItemsSource="{Binding Charts}" Grid.Row="0" Margin="0,6,0,0">
+                <ItemsControl ItemsSource="{Binding Charts}" Grid.Row="0" Margin="1,10,5,2">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ChartGridColumns}" HorizontalAlignment="Stretch"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="models:TimingZoneChart">
-                            <Border Classes="Card" Margin="8,4,8,12" VerticalAlignment="Top" ClipToBounds="True">
-                                <Grid RowDefinitions="Auto,*">
-                                    <Border Grid.Row="0" Height="151" Margin="7,7,7,0" ClipToBounds="True" CornerRadius="11" Background="{DynamicResource ControlBgBrush}">
-                                        <Panel>
-                                            <Panel Classes="CoverArt">
-                                                <Border Background="{DynamicResource AccentSoftBrush}">
-                                                    <PathIcon Data="M9 3L21 1V16A4 4 0 1 1 19 12.54V6L9 8V19A4 4 0 1 1 7 15.54V3.4Z"
-                                                              Width="44" Height="44" Foreground="{DynamicResource ThemeAccentBrush}" Opacity="0.55"/>
-                                                </Border>
-                                                <loader:AdvancedImage Source="{Binding CustomCoverUrl}" Stretch="UniformToFill"/>
-                                            </Panel>
-                                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="#D212101C"
-                                                    CornerRadius="8" Padding="8,3" Margin="0,9,9,0" ToolTip.Tip="累计下载次数">
-                                                <StackPanel Orientation="Horizontal" Spacing="5">
-                                                    <PathIcon Data="M8 1H10V11L14 7L15.5 8.5L9 15L2.5 8.5L4 7L8 11ZM1 16H17V18H1Z"
-                                                              Foreground="White" Width="12" Height="12"/>
-                                                    <TextBlock Text="{Binding DownloadCountText}" FontSize="12" Foreground="White"/>
-                                                </StackPanel>
-                                            </Border>
-                                            <Border IsVisible="{Binding HasTiming}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="9,0,0,9" CornerRadius="8" ClipToBounds="True" Width="73" Height="23">
-                                                <Border.Background>
-                                                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,70%">
-                                                        <GradientStop Color="#BA2169" Offset="0"/>
-                                                        <GradientStop Color="#7C40D4" Offset="0.5"/>
-                                                        <GradientStop Color="#007E95" Offset="1"/>
-                                                    </LinearGradientBrush>
-                                                </Border.Background>
-                                                <Panel>
-                                                    <Border Classes="Shine" Width="32" HorizontalAlignment="Left">
-                                                        <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
-                                                        <Border.Background>
-                                                            <LinearGradientBrush StartPoint="0%,10%" EndPoint="100%,60%">
-                                                                <GradientStop Color="#00FFFFFF" Offset="0"/>
-                                                                <GradientStop Color="#A0FFFFFF" Offset="0.5"/>
-                                                                <GradientStop Color="#00FFFFFF" Offset="1"/>
-                                                            </LinearGradientBrush>
-                                                        </Border.Background>
+                            <Border Classes="ZoneSlot" Background="Transparent" Margin="8,0,8,14" VerticalAlignment="Top" RenderTransformOrigin="50%,50%">
+                                <Border.RenderTransform><ScaleTransform/></Border.RenderTransform>
+                                <Border Classes="Card">
+                                    <Grid RowDefinitions="*,Auto">
+                                        <!-- 使用独立按钮接住按下事件，避免主窗口将卡片点击识别成拖窗。 -->
+                                        <Button Classes="FlipCard" Click="OnFlipClick" Cursor="Hand"
+                                                HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                                AutomationProperties.Name="翻转谱面卡片">
+                                            <Button.Template>
+                                                <ControlTemplate>
+                                                    <ContentPresenter Content="{TemplateBinding Content}" Background="Transparent"
+                                                                      HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                            <Panel>
+                                                <Grid Classes="Front" RowDefinitions="Auto,*">
+                                                    <Border Grid.Row="0" Height="153" ClipToBounds="True" CornerRadius="16,16,0,0" Background="{DynamicResource ControlBgBrush}">
+                                                        <Panel>
+                                                            <Panel Classes="CoverArt">
+                                                                <Border Background="{DynamicResource AccentSoftBrush}">
+                                                                    <PathIcon Data="M9 3L21 1V16A4 4 0 1 1 19 12.54V6L9 8V19A4 4 0 1 1 7 15.54V3.4Z"
+                                                                              Width="44" Height="44" Foreground="{DynamicResource ThemeAccentBrush}" Opacity="0.55"/>
+                                                                </Border>
+                                                                <loader:AdvancedImage Source="{Binding CustomCoverUrl}" Stretch="UniformToFill"/>
+                                                            </Panel>
+                                                            <Border Classes="FlipHint" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                                    Background="#C81C1329" CornerRadius="9" Padding="9,4" Margin="9">
+                                                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                                                    <PathIcon Width="13" Height="13" Foreground="White" Data="M3 6H16L13 3L14.5 1.5L20 7L14.5 12.5L13 11L16 8H3ZM21 16H8L11 13L9.5 11.5L4 17L9.5 22.5L11 21L8 18H21Z"/>
+                                                                    <TextBlock Text="翻面" FontSize="12" Foreground="White"/>
+                                                                </StackPanel>
+                                                            </Border>
+                                                            <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="#CC181322"
+                                                                    CornerRadius="8" Height="23" Padding="8,2" Margin="0,0,10,10" ToolTip.Tip="累计下载次数">
+                                                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                                                    <PathIcon Data="M8 1H10V11L14 7L15.5 8.5L9 15L2.5 8.5L4 7L8 11ZM1 16H17V18H1Z"
+                                                                              Foreground="White" Width="12" Height="12"/>
+                                                                    <TextBlock Text="{Binding DownloadCountText}" VerticalAlignment="Center" FontSize="12" Foreground="White"/>
+                                                                </StackPanel>
+                                                            </Border>
+                                                            <Border IsVisible="{Binding HasTiming}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10,0,0,10" CornerRadius="8" ClipToBounds="True" Width="73" Height="23">
+                                                                <Border.Background>
+                                                                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,70%">
+                                                                        <GradientStop Color="#BA2169" Offset="0"/>
+                                                                        <GradientStop Color="#7C40D4" Offset="0.5"/>
+                                                                        <GradientStop Color="#007E95" Offset="1"/>
+                                                                    </LinearGradientBrush>
+                                                                </Border.Background>
+                                                                <Panel>
+                                                                    <Border Classes="Shine" Width="32" HorizontalAlignment="Left">
+                                                                        <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
+                                                                        <Border.Background>
+                                                                            <LinearGradientBrush StartPoint="0%,10%" EndPoint="100%,60%">
+                                                                                <GradientStop Color="#00FFFFFF" Offset="0"/>
+                                                                                <GradientStop Color="#A0FFFFFF" Offset="0.5"/>
+                                                                                <GradientStop Color="#00FFFFFF" Offset="1"/>
+                                                                            </LinearGradientBrush>
+                                                                        </Border.Background>
+                                                                    </Border>
+                                                                    <TextBlock Text="✦ Timing" FontWeight="Bold" Foreground="White" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                                                </Panel>
+                                                            </Border>
+                                                        </Panel>
                                                     </Border>
-                                                    <TextBlock Text="✦ Timing" FontWeight="Bold" Foreground="White" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                                                </Panel>
-                                            </Border>
-                                            <Border Background="#D212101C" CornerRadius="8" Padding="8,3" Margin="0,0,9,9"
-                                                    HorizontalAlignment="Right" VerticalAlignment="Bottom">
-                                                <TextBlock Text="{Binding ZoneSizeText}" FontSize="12" Foreground="White"/>
-                                            </Border>
-                                        </Panel>
-                                    </Border>
-                                    <StackPanel Grid.Row="1" Margin="13,10,13,12" Spacing="4">
-                                        <controls:MarqueeText Text="{Binding Title}" HighlightText="{Binding Title}" SearchText="{Binding SearchText}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource CardTextMainBrush}" Height="24" IsScrollingEnabled="{Binding $parent[UserControl].((vm:TimingZoneViewModel)DataContext).EnableMarquee}" ToolTip.Tip="{Binding Title}"/>
-                                        <StackPanel MinHeight="39" Spacing="3">
-                                            <!-- 曲师 -->
-                                            <TextBlock Text="{Binding DisplayArtist}"
-                                                       helpers:TextBlockHelper.HighlightText="{Binding DisplayArtist}"
-                                                       helpers:TextBlockHelper.SearchText="{Binding SearchText}"
-                                                       MinHeight="16"
-                                                       FontSize="12" Foreground="{DynamicResource CardTextSubBrush}"
-                                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                                       ToolTip.Tip="{Binding DisplayArtist}"/>
-                                            <!-- 谱师 -->
-                                            <TextBlock Text="{Binding DisplayCharter}"
-                                                       helpers:TextBlockHelper.HighlightText="{Binding DisplayCharter}"
-                                                       helpers:TextBlockHelper.SearchText="{Binding SearchText}"
-                                                       MinHeight="16"
-                                                       FontSize="12" Foreground="{DynamicResource CardTextSubBrush}"
-                                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                                       ToolTip.Tip="{Binding DisplayCharter}"/>
-                                        </StackPanel>
-                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="5" MinHeight="22" Margin="0,1,0,4">
-                                            <TextBlock Text="{Binding Bpm, StringFormat='BPM: \{0\}'}" VerticalAlignment="Center" MaxWidth="80"
-                                                       FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource CardTextSubBrush}"
-                                                       IsVisible="{Binding Bpm, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                                            <ItemsControl Grid.Column="1" ItemsSource="{Binding DifficultyLabels}" VerticalAlignment="Center">
-                                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Right"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Border CornerRadius="5" Padding="5,2" Margin="3,1,0,1" Background="{DynamicResource AccentSoftBrush}">
-                                                            <TextBlock Text="{Binding}" Foreground="{DynamicResource ThemeAccentBrush}" FontSize="11" FontWeight="SemiBold"/>
-                                                        </Border>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </Grid>
-                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,2,0,0">
+                                                    <StackPanel Grid.Row="1" Margin="13,10,13,5" Spacing="4">
+                                                        <controls:MarqueeText Text="{Binding Title}" HighlightText="{Binding Title}" SearchText="{Binding SearchText}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource CardTextMainBrush}" Height="24" IsScrollingEnabled="{Binding $parent[UserControl].((vm:TimingZoneViewModel)DataContext).EnableMarquee}" ToolTip.Tip="{Binding Title}"/>
+                                                        <StackPanel MinHeight="39" Spacing="3">
+                                                            <!-- 曲师 -->
+                                                            <TextBlock Text="{Binding DisplayArtist}"
+                                                                       helpers:TextBlockHelper.HighlightText="{Binding DisplayArtist}"
+                                                                       helpers:TextBlockHelper.SearchText="{Binding SearchText}"
+                                                                       MinHeight="16"
+                                                                       FontSize="12" Foreground="{DynamicResource CardTextSubBrush}"
+                                                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                                                       ToolTip.Tip="{Binding DisplayArtist}"/>
+                                                            <!-- 谱师 -->
+                                                            <TextBlock Text="{Binding DisplayCharter}"
+                                                                       helpers:TextBlockHelper.HighlightText="{Binding DisplayCharter}"
+                                                                       helpers:TextBlockHelper.SearchText="{Binding SearchText}"
+                                                                       MinHeight="16"
+                                                                       FontSize="12" Foreground="{DynamicResource CardTextSubBrush}"
+                                                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                                                       ToolTip.Tip="{Binding DisplayCharter}"/>
+                                                        </StackPanel>
+                                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="5" MinHeight="22" Margin="0,1,0,4">
+                                                            <TextBlock Text="{Binding Bpm, StringFormat='BPM: \{0\}'}" VerticalAlignment="Center" MaxWidth="80"
+                                                                       FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource CardTextSubBrush}"
+                                                                       IsVisible="{Binding Bpm, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                            <ItemsControl Grid.Column="1" ItemsSource="{Binding DifficultyLabels}" VerticalAlignment="Center">
+                                                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Right"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <Border CornerRadius="5" Padding="5,2" Margin="3,1,0,1" Background="{DynamicResource AccentSoftBrush}">
+                                                                            <TextBlock Text="{Binding}" Foreground="{DynamicResource ThemeAccentBrush}" FontSize="11" FontWeight="SemiBold"/>
+                                                                        </Border>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </Grid>
+                                                    </StackPanel>
+                                                </Grid>
+                                                <Grid Classes="Back" IsVisible="False" RowDefinitions="Auto,*,Auto" Margin="15,16,15,10">
+                                                    <Border CornerRadius="12" Background="{DynamicResource AccentSoftBrush}" Padding="10">
+                                                        <Grid ColumnDefinitions="40,*" ColumnSpacing="9">
+                                                            <Border Width="40" Height="40" CornerRadius="8" ClipToBounds="True">
+                                                                <loader:AdvancedImage Source="{Binding CustomCoverUrl}" Stretch="UniformToFill"/>
+                                                            </Border>
+                                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                                                <TextBlock Text="谱面详情" FontSize="11" Foreground="{DynamicResource ThemeAccentBrush}"/>
+                                                                <TextBlock Classes="DetailValue" Text="{Binding Title}" ToolTip.Tip="{Binding Title}"/>
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </Border>
+                                                    <StackPanel Grid.Row="1" Spacing="10" VerticalAlignment="Center">
+                                                        <StackPanel Spacing="2">
+                                                            <TextBlock Classes="DetailLabel" Text="上传者"/>
+                                                            <TextBlock Classes="DetailValue" Text="{Binding Uploader}" ToolTip.Tip="{Binding Uploader}"/>
+                                                        </StackPanel>
+                                                        <StackPanel Spacing="2">
+                                                            <TextBlock Classes="DetailLabel" Text="上传时间"/>
+                                                            <TextBlock Classes="DetailValue" Text="{Binding UploadedText}"/>
+                                                        </StackPanel>
+                                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
+                                                            <StackPanel Spacing="2">
+                                                                <TextBlock Classes="DetailLabel" Text="文件大小"/>
+                                                                <TextBlock Classes="DetailValue" Text="{Binding ZoneSizeText}"/>
+                                                            </StackPanel>
+                                                            <StackPanel Grid.Column="1" Spacing="2">
+                                                                <TextBlock Classes="DetailLabel" Text="下载量"/>
+                                                                <TextBlock Classes="DetailValue" Text="{Binding DownloadCountText}" HorizontalAlignment="Right"/>
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </StackPanel>
+                                                    <TextBlock Grid.Row="2" Text="点击翻回" HorizontalAlignment="Center" Foreground="{DynamicResource ThemeAccentBrush}" FontSize="12"/>
+                                                </Grid>
+                                            </Panel>
+                                        </Button>
+                                        <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6" Margin="11,0,11,12">
                                             <Button Theme="{StaticResource PagingIconBtn}" Command="{Binding $parent[UserControl].((vm:TimingZoneViewModel)DataContext).WithdrawCommand}"
                                                     CommandParameter="{Binding}" IsVisible="{Binding IsOwnUpload}" ToolTip.Tip="删除您上传的谱面" AutomationProperties.Name="删除谱面">
                                                 <PathIcon Data="M9 2H15L16 4H21V6H3V4H8ZM5 8H19L18 21H6ZM9 10V19H11V10ZM13 10V19H15V10Z"
                                                           Foreground="{DynamicResource SoftDangerBrush}" Width="18" Height="18"/>
                                             </Button>
-                                            <Button Grid.Column="1" Classes="ChartAction download"
+                                            <Button Grid.Column="1" Classes="ChartAction preview" Classes.playing="{Binding IsPlaying}"
+                                                    Command="{Binding $parent[UserControl].((vm:TimingZoneViewModel)DataContext).PreviewCommand}"
+                                                    CommandParameter="{Binding}" IsEnabled="{Binding HasPreview}" AutomationProperties.Name="试听或停止"
+                                                    ToolTip.Tip="试听 / 停止">
+                                                <Panel>
+                                                    <PathIcon Width="14" Height="15" IsVisible="{Binding !IsPlaying}" Data="M4 2Q4 0 6 1L21 10Q24 12 21 14L6 23Q4 24 4 22Z"/>
+                                                    <PathIcon Width="13" Height="13" IsVisible="{Binding IsPlaying}" Data="M2 2H22V22H2Z"/>
+                                                </Panel>
+                                            </Button>
+                                            <Button Grid.Column="2" Classes="ChartAction download"
                                                     Command="{Binding $parent[UserControl].((vm:TimingZoneViewModel)DataContext).DownloadChartCommand}" CommandParameter="{Binding}"
-                                                    ToolTip.Tip="{Binding [Str_033], Source={x:Static i18n:I18nService.Instance}}">
+                                                    ToolTip.Tip="每 24 小时最多下载 10 次，账号、设备和 IP 分别计数">
                                                 <StackPanel Orientation="Horizontal" Spacing="7">
                                                     <PathIcon Data="M8 1H10V11L14 7L15.5 8.5L9 15L2.5 8.5L4 7L8 11ZM1 16H17V18H1Z" Width="15" Height="15"/>
                                                     <TextBlock Text="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                 </StackPanel>
                                             </Button>
                                         </Grid>
-                                    </StackPanel>
-                                </Grid>
+                                    </Grid>
+                                </Border>
                             </Border>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>

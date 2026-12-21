@@ -27,6 +27,7 @@ public partial class MainWindowViewModel : ObservableObject
     private bool _isInitialized;
     private bool _pendingSponsor;
     private bool _hasCheckedBetterMdConflicts;
+    private string? _checkedLoaderPath;
     private MdenGlobalSearchRequest? _pendingGlobalSearchRequest;
     private MdenGlobalSearchRequest? _queuedGlobalSearchRequest;
     private bool _isHandlingGlobalSearchRequest;
@@ -127,16 +128,6 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     private double _backgroundBlurRadius = 0.0;
-
-    [ObservableProperty]
-    private bool _isAnnouncementVisible = false;
-
-    [ObservableProperty]
-    private NoticeInfo? _currentAnnouncement;
-
-    private readonly System.Collections.Generic.Queue<NoticeInfo> _pendingAnnouncements = new();
-
-
 
     /// <summary>使用说明按钮是否显示红点提示</summary>
     [ObservableProperty]
@@ -314,25 +305,23 @@ public partial class MainWindowViewModel : ObservableObject
         NavButtonLetterSpacing = _configService.Config.NavButtonLetterSpacing;
         BackgroundBlurRadius = _configService.Config.BackgroundBlurRadius;
 
-        // 检测并弹出欢迎教程，需在公告获取前运行
-        if (!_configService.Config.SuppressWelcomeTutorial)
-        {
-            var mainWindow = Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop ? desktop.MainWindow : null;
-            if (mainWindow != null)
-            {
-                var title = Services.I18nService.Instance["Tutorial_Title"] ?? "教程提示";
-                var message = Services.I18nService.Instance["Tutorial_Welcome"];
-                bool dontRemind = await Views.TutorialDialog.ShowDialogAsync(mainWindow, title, message);
-                if (dontRemind)
-                {
-                    _configService.Config.SuppressWelcomeTutorial = true;
-                    await _configService.SaveAsync();
-                }
-            }
-        }
+        await Views.NoticePanel.TipsAsync(_configService, Views.NoticePanel.Guide.Welcome);
 
         if (hasValidGamePath)
         {
+            if (!string.Equals(_checkedLoaderPath, resolvedGamePath, StringComparison.OrdinalIgnoreCase))
+            {
+                _checkedLoaderPath = resolvedGamePath;
+                try
+                {
+                    await Ioc.Default.GetRequiredService<SettingsViewModel>()
+                        .InstallCustomChartsFromGuideAsync(confirmBeforeInstall: true, startup: true);
+                }
+                catch (Exception ex)
+                {
+                    RuntimeLog.Write("CustomChartEnvironment", ex.ToString());
+                }
+            }
             await CheckBetterMdConflictsAsync();
             try
             {
@@ -495,7 +484,6 @@ public partial class MainWindowViewModel : ObservableObject
         {
             CustomBackgroundBitmap?.Dispose();
             CustomBackgroundBitmap = null;
-            IsNormalTheme = true;
             UpdateThemeColors();
             return;
         }
@@ -506,19 +494,19 @@ public partial class MainWindowViewModel : ObservableObject
             CustomBackgroundBitmap?.Dispose();
             using var stream = System.IO.File.OpenRead(path);
             CustomBackgroundBitmap = new Avalonia.Media.Imaging.Bitmap(stream);
-            IsNormalTheme = false;
         }
         catch (System.Exception ex)
         {
             System.Console.WriteLine($"无法加载背景图: {ex.Message}");
             CustomBackgroundBitmap = null;
-            IsNormalTheme = true;
         }
         UpdateThemeColors();
     }
 
     public void UpdateThemeColors()
     {
+        IsNormalTheme = CustomBackgroundBitmap == null &&
+            _configService?.Config.WindowTransparencyMode is not ("Transparent" or "Mica" or "AcrylicBlur");
         // 读取当前主题偏好
         bool isLightTheme = _configService?.Config?.AppTheme == "Light";
 
@@ -615,7 +603,7 @@ public partial class MainWindowViewModel : ObservableObject
         NavButtonSubBrush = customSubBrush ?? (isLightTheme && CustomBackgroundBitmap == null ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#8C5874")) : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#C5BFCE")));
 
         Avalonia.Media.IBrush cardBg, cardHoverBg, modCardBg, controlBg, controlHoverBg, controlPressedBg;
-        bool showTransparentCards = CustomBackgroundBitmap != null;
+        bool showTransparentCards = !IsNormalTheme;
         if (!showTransparentCards)
         {
             if (isLightTheme)
@@ -780,7 +768,7 @@ public partial class MainWindowViewModel : ObservableObject
         if (Avalonia.Application.Current != null)
         {
             Avalonia.Application.Current.RequestedThemeVariant =
-                isLightTheme && IsNormalTheme
+                isLightTheme && CustomBackgroundBitmap == null
                     ? Avalonia.Styling.ThemeVariant.Light
                     : Avalonia.Styling.ThemeVariant.Dark;
         }
@@ -811,18 +799,7 @@ public partial class MainWindowViewModel : ObservableObject
             _                 => new[] { Avalonia.Controls.WindowTransparencyLevel.None }
         };
 
-        // 所有非 None 模式都需要透明背景
-        bool needsTransparentBg = mode != "None";
-        if (needsTransparentBg && IsNormalTheme)
-        {
-            IsNormalTheme = false;
-            UpdateThemeColors();
-        }
-        else if (!needsTransparentBg && CustomBackgroundBitmap == null)
-        {
-            IsNormalTheme = true;
-            UpdateThemeColors();
-        }
+        UpdateThemeColors();
         UpdateWindowOpacity();
     }
 
@@ -1494,36 +1471,8 @@ public partial class MainWindowViewModel : ObservableObject
         if (_announcementService == null || _configService == null) return;
 
         var notices = await _announcementService.GetLatestAnnouncementsAsync();
-        if (notices != null)
-        {
-            foreach (var notice in notices)
-            {
-                if (notice != null && notice.IsEnabled && !_configService.Config.SuppressedAnnouncements.Contains(notice.Id))
-                {
-                    _pendingAnnouncements.Enqueue(notice);
-                }
-            }
-            ShowNextAnnouncement();
-        }
-    }
-
-    private void ShowNextAnnouncement()
-    {
-        if (_pendingAnnouncements.Count > 0)
-        {
-            CurrentAnnouncement = _pendingAnnouncements.Dequeue();
-            IsAnnouncementVisible = true;
-        }
-        else
-        {
-            IsAnnouncementVisible = false;
-        }
-    }
-
-    [RelayCommand]
-    private void CloseAnnouncement()
-    {
-        ShowNextAnnouncement();
+        if (notices is { Count: > 0 })
+            await Views.NoticePanel.AnnouncementsAsync(_configService, notices);
     }
 
     [RelayCommand]
@@ -1539,20 +1488,6 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
 
-
-    [RelayCommand]
-    private async Task SuppressAndCloseAnnouncementAsync()
-    {
-        if (CurrentAnnouncement != null && _configService != null)
-        {
-            if (!_configService.Config.SuppressedAnnouncements.Contains(CurrentAnnouncement.Id))
-            {
-                _configService.Config.SuppressedAnnouncements.Add(CurrentAnnouncement.Id);
-                await _configService.SaveAsync();
-            }
-        }
-        ShowNextAnnouncement();
-    }
 
     // ──────────────────────────────────────────────────────────
     //  可复用的红点提示系统

@@ -138,21 +138,21 @@
                         <DataTemplate x:DataType="models:ReplayInfo">
                             <Border Classes="ReplayCard" BorderThickness="1" CornerRadius="15" Padding="11,10" Margin="0,0,0,10" Height="110">
                                 <Grid ColumnDefinitions="86,1.36*,*,246,32" ColumnSpacing="14">
-                                    <Border Background="{DynamicResource ControlBgBrush}" CornerRadius="10" ClipToBounds="True" Height="86">
-                                        <Panel>
+                                    <Panel Width="86" Height="86">
+                                        <Border Background="{DynamicResource ControlBgBrush}" CornerRadius="43" ClipToBounds="True">
                                             <Panel Classes="Art" IsVisible="{Binding IsValid}">
                                                 <controls:AlbumSleeve Title="{Binding Title}"/>
                                                 <asyncImageLoader:AdvancedImage Source="{Binding CoverUrl}" Stretch="UniformToFill"
                                                         IsVisible="{Binding CoverUrl, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                             </Panel>
-                                            <PathIcon IsVisible="{Binding !IsValid}" Foreground="{DynamicResource SoftDangerBrush}" Width="27" Height="27"
+                                        </Border>
+                                        <PathIcon IsVisible="{Binding !IsValid}" Foreground="{DynamicResource SoftDangerBrush}" Width="27" Height="27"
                                                       Data="M12 1A11 11 0 1 0 12 23A11 11 0 1 0 12 1ZM12 3A9 9 0 1 1 12 21A9 9 0 1 1 12 3ZM11 6H13V14H11ZM11 16H13V18H11Z"/>
-                                            <Border IsVisible="{Binding HasResultBadge}" Background="#E01C1424" Padding="7,2" CornerRadius="6"
-                                                    HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="5">
-                                                <TextBlock Text="{Binding ResultBadge}" FontFamily="Segoe UI" FontSize="12" FontWeight="Bold" Foreground="#FF96C1"/>
-                                            </Border>
-                                        </Panel>
-                                    </Border>
+                                        <Border IsVisible="{Binding HasResultBadge}" Background="#E01C1424" Padding="7,2" CornerRadius="6"
+                                                HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="5">
+                                            <TextBlock Text="{Binding ResultBadge}" FontFamily="Segoe UI" FontSize="12" FontWeight="Bold" Foreground="{Binding ResultBadgeBrush}"/>
+                                        </Border>
+                                    </Panel>
 
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6" IsVisible="{Binding IsValid}">
                                         <TextBlock Text="{Binding Title}" ToolTip.Tip="{Binding Title}" FontSize="17" FontWeight="SemiBold"/>

@@ -47,7 +47,7 @@ internal static class TimingZoneService
         {
             if (chart.Id.Length != 64 || !chart.Id.All(char.IsAsciiHexDigit))
                 throw new InvalidDataException("谱面编号无效");
-            chart.CustomCoverUrl = Api + "cover/" + chart.Id;
+            chart.CustomCoverUrl = Api + "cover/" + chart.Id + "?v=2";
             chart.CustomDownloadUrl = Api + "download/" + chart.Id;
             chart.IsOwnUpload = result.WithdrawEnabled && File.Exists(SessionPath("owner:" + chart.Id));
             chart.SearchText = query;
@@ -88,6 +88,13 @@ internal static class TimingZoneService
         var id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Website + uid)));
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "MuseDashTOOL", "Timing", id + ".bin");
+    }
+
+    internal static string? MailSessionPath()
+    {
+        var uid = MuseDashAccountService.ReadRegistryAccountInfo()?.Uid?.ToLowerInvariant();
+        return Root.Length > 0 && uid is { Length: 32 } && uid.All(char.IsAsciiHexDigit)
+            ? SessionPath("mail-v1:" + uid) : null;
     }
 
     private static Session? Read(string path)
@@ -147,11 +154,42 @@ internal static class TimingZoneService
         finally { LoginLock.Release(); }
     }
 
+    internal sealed record ObserverTicket(long TimestampUnixMs, string Nonce, string Signature);
+
+    public static async Task<ObserverTicket> GetObserverTicketAsync(string uid, CancellationToken ct)
+    {
+        if (uid.Length != 32 || !uid.All(char.IsAsciiHexDigit) ||
+            !string.Equals(uid, MuseDashAccountService.ReadRegistryAccountInfo()?.Uid, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("请在游戏中登录后再进入大厅");
+        var body = JsonSerializer.SerializeToUtf8Bytes(new { uid });
+        var (token, path) = await AuthenticateAsync(ct);
+        using var request = new HttpRequestMessage(HttpMethod.Post, Api + "observer") { Content = new ByteArrayContent(body) };
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        TimingDevice.Sign(request, "observer", body);
+        using var response = await Http.SendAsync(request, ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            if (response.StatusCode == HttpStatusCode.Unauthorized) File.Delete(path);
+            if (response.Content.Headers.ContentType?.MediaType == "application/json")
+            {
+                var error = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
+                if (error.TryGetProperty("error", out var message))
+                    throw new InvalidOperationException(message.GetString());
+            }
+            throw new InvalidOperationException("大厅授权暂不可用，请稍后重试");
+        }
+        var ticket = await response.Content.ReadFromJsonAsync<ObserverTicket>(cancellationToken: ct);
+        if (ticket is not { Nonce.Length: 32, Signature.Length: 44, TimestampUnixMs: > 0 })
+            throw new InvalidDataException("大厅凭证无效");
+        return ticket;
+    }
+
     public static async Task VerifyAsync() => await AuthenticateAsync(CancellationToken.None);
 
     public static async Task<HttpResponseMessage> MailAsync(string route, byte[] json, string grant, CancellationToken ct)
     {
-        if (route is not ("mail/send" or "mail/verify" or "mail/logout"))
+        if (route is not ("mail/send" or "mail/verify" or "mail/logout" or "mail/username" or "mail/permissions"))
             throw new InvalidOperationException("无效的验证请求");
         var (token, path) = await AuthenticateAsync(ct);
         using var request = new HttpRequestMessage(HttpMethod.Post, Api + route) { Content = new ByteArrayContent(json) };
@@ -174,27 +212,126 @@ internal static class TimingZoneService
         return response;
     }
 
-    public static async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, string id, CancellationToken ct)
+    public static async Task<byte[]> PreviewAsync(string id, CancellationToken ct)
+    {
+        if (id.Length != 64 || !id.All(char.IsAsciiHexDigit)) throw new InvalidDataException("谱面编号无效");
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(25));
+        var route = "preview/" + id;
+        for (var attempt = 0; ; attempt++)
+        {
+            var (token, path) = await AuthenticateAsync(timeout.Token);
+            using var request = new HttpRequestMessage(HttpMethod.Get, Api + route);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            TimingDevice.Sign(request, route);
+            using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            if (response.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                File.Delete(path);
+                if (attempt == 0) continue;
+            }
+            if (!response.IsSuccessStatusCode)
+            {
+                if (response.Content.Headers.ContentType?.MediaType == "application/json")
+                {
+                    var error = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: timeout.Token);
+                    if (error.TryGetProperty("error", out var message))
+                        throw new InvalidOperationException(message.GetString());
+                }
+                throw new InvalidOperationException($"试听服务返回 HTTP {(int)response.StatusCode}，请稍后重试");
+            }
+            return await ReadPreviewAsync(response.Content, timeout.Token);
+        }
+    }
+
+    // 分块响应没有 Content-Length。按实际读取字节数设上限，避免无界缓冲。
+    internal static async Task<byte[]> ReadPreviewAsync(HttpContent content, CancellationToken ct)
+    {
+        const int max = 256000;
+        var length = content.Headers.ContentLength;
+        if (!string.Equals(content.Headers.ContentType?.MediaType, "audio/mpeg", StringComparison.OrdinalIgnoreCase)
+            || length is < 256 or > max)
+            throw new InvalidDataException("试听响应格式或大小异常");
+        await using var stream = await content.ReadAsStreamAsync(ct);
+        var buffer = new byte[max + 1];
+        var size = await stream.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken: ct);
+        if (size is < 256 or > max || length.HasValue && size != length.Value)
+            throw new InvalidDataException("试听数据不完整或超出大小限制");
+        return buffer[..size];
+    }
+
+    private sealed record DirectDownload(string Url, long Size, string Ticket);
+    public static async Task<(HttpResponseMessage Response, string? Ticket)> SendAsync(HttpRequestMessage request, string id, CancellationToken ct)
     {
         if (request.RequestUri?.AbsoluteUri != Api + "download/" + id)
             throw new InvalidOperationException("专区下载地址异常");
         var (token, path) = await AuthenticateAsync(ct);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         TimingDevice.Sign(request, "download/" + id);
         var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-        if (response.StatusCode is HttpStatusCode.OK or HttpStatusCode.PartialContent) return response;
+        if (response.StatusCode is HttpStatusCode.OK or HttpStatusCode.PartialContent &&
+            response.Content.Headers.ContentType?.MediaType == "application/octet-stream")
+            return (response, null); // 本地存储或旧版服务
+        DirectDownload? grant;
         using (response)
         {
-            if (response.StatusCode == HttpStatusCode.Unauthorized) File.Delete(path);
-            var error = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
-            throw new InvalidOperationException(error.GetProperty("error").GetString());
+            if (!response.IsSuccessStatusCode)
+            {
+                if (response.StatusCode == HttpStatusCode.Unauthorized) File.Delete(path);
+                var error = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
+                throw new InvalidOperationException(error.GetProperty("error").GetString());
+            }
+            grant = await response.Content.ReadFromJsonAsync<DirectDownload>(cancellationToken: ct);
+        }
+        long start = request.Headers.Range?.Ranges.Single().From ?? 0;
+        if (grant == null || grant.Size <= start || grant.Size > 50 * 1024 * 1024 ||
+            !Uri.TryCreate(grant.Url, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
+            !uri.IsDefaultPort || uri.UserInfo.Length != 0 || uri.Fragment.Length != 0 ||
+            uri.Host != "musetool-timing-1448412421.cos.ap-chengdu.myqcloud.com" ||
+            uri.AbsolutePath != $"/charts/{id}.mdm")
+            throw new InvalidDataException("专区 COS 下载地址异常");
+
+        // 单独创建 COS 请求，不转发游戏会话、设备签名或 If-Range。
+        using var direct = new HttpRequestMessage(HttpMethod.Get, uri);
+        direct.Headers.Range = new RangeHeaderValue(start, grant.Size - 1);
+        HttpResponseMessage file;
+        try { file = await Http.SendAsync(direct, HttpCompletionOption.ResponseHeadersRead, ct); }
+        catch (HttpRequestException) { throw new IOException("无法连接专区 COS，请检查网络"); }
+        var range = file.Content.Headers.ContentRange;
+        if (file.StatusCode == HttpStatusCode.PartialContent && range?.From == start &&
+            range.To == grant.Size - 1 && range.Length == grant.Size &&
+            file.Content.Headers.ContentLength == grant.Size - start)
+            return (file, grant.Ticket);
+        file.Dispose();
+        throw new IOException(file.StatusCode == HttpStatusCode.Forbidden
+            ? "COS 授权失效，请保持网络出口一致并重试" : $"COS 返回的文件范围异常（{(int)file.StatusCode}）");
+    }
+
+    public static async Task ConfirmDownloadAsync(string id, string ticket)
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var ct = timeout.Token;
+            var (token, _) = await AuthenticateAsync(ct);
+            var body = JsonSerializer.SerializeToUtf8Bytes(new { id, ticket });
+            using var request = new HttpRequestMessage(HttpMethod.Post, Api + "complete") { Content = new ByteArrayContent(body) };
+            request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            TimingDevice.Sign(request, "complete", body);
+            using var result = await Http.SendAsync(request, ct);
+            result.EnsureSuccessStatusCode();
+        }
+        catch (Exception e)
+        {
+            // 统计回执发送失败不能影响校验成功的下载，也不要在日志中输出签名链接。
+            RuntimeLog.Write("TimingZone", $"下载回执未确认 {id} ({e.GetType().Name})");
         }
     }
 
     public static async Task<bool> CheckHashAsync(string path, string id, CancellationToken ct)
     {
-        await using var stream = File.OpenRead(path);
-        var hash = await SHA256.HashDataAsync(stream, ct);
-        return Convert.ToHexString(hash).Equals(id, StringComparison.OrdinalIgnoreCase);
+        return (await ChartDuplicateService.DigestAsync(path, ct)).Equals(id, StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -3,7 +3,7 @@
         xmlns:vm="using:MdModManager.ViewModels"
         xmlns:svc="using:MdModManager.Services"
         xmlns:conv="using:MdModManager.Converters"
-        xmlns:helpers="using:MdModManager.Helpers"
+        xmlns:views="using:MdModManager.Views"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="700"
@@ -190,7 +190,7 @@
             <Border Background="Black" Opacity="{Binding CustomBackgroundDarkness}" />
         </Grid>
 
-        <Grid>
+        <Grid IsEnabled="{Binding !#NoticeHost.IsVisible}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="{Binding SidebarWidth}"/>
                 <ColumnDefinition Width="*"/>
@@ -212,14 +212,25 @@
                             </StackPanel>
                         </Button>
                         <Button Grid.Column="1" Classes="ShellAction" Command="{Binding ToggleSidebarCommand}" Width="32" Height="32"
+                                Background="{DynamicResource AccentSoftBrush}" Foreground="{DynamicResource SvgIconBrush}"
+                                AutomationProperties.Name="{Binding [Nav_Collapse], Source={x:Static i18n:I18nService.Instance}}"
                                 ToolTip.Tip="{Binding [Nav_Collapse], Source={x:Static i18n:I18nService.Instance}}">
                             <PathIcon Data="{StaticResource NavFold}" Width="14" Height="14"/>
                         </Button>
                     </Grid>
-                    <Button Classes="ShellAction" Command="{Binding ToggleSidebarCommand}" Width="42" Height="42"
+                    <Button Classes="ShellAction" Command="{Binding ToggleSidebarCommand}" Width="46" Height="68"
                             HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !IsSidebarExpanded}"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                            AutomationProperties.Name="{Binding [Nav_Expand], Source={x:Static i18n:I18nService.Instance}}"
+                            ToolTip.Placement="Right"
                             ToolTip.Tip="{Binding [Nav_Expand], Source={x:Static i18n:I18nService.Instance}}">
-                        <Image Source="/Assets/MuseDashTOOL.ico" Width="32" Height="32"/>
+                        <StackPanel Spacing="6">
+                            <Image Source="/Assets/MuseDashTOOL.ico" Width="32" Height="32"/>
+                            <Border Width="32" Height="20" CornerRadius="7" Background="{DynamicResource AccentSoftBrush}">
+                                <PathIcon Data="{StaticResource NavFold}" Width="13" Height="13" RenderTransform="rotate(180deg)"
+                                          Foreground="{DynamicResource SvgIconBrush}"/>
+                            </Border>
+                        </StackPanel>
                     </Button>
                     <!-- 下载子项按内容占高，主菜单均分剩余空间。 -->
                     <Grid Grid.Row="1" RowDefinitions="*,*,*,*,*,Auto,*,*,*,*" RowSpacing="2">
@@ -298,7 +309,7 @@
                                     Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:ChartDownloadViewModel}}"
                                     AutomationProperties.Name="{Binding [Str_048], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_048], Source={x:Static i18n:I18nService.Instance}}">
                                 <Grid ColumnDefinitions="20,*,Auto">
-                                    <PathIcon Data="{StaticResource NavMdmc}"/>
+                                    <PathIcon Data="{StaticResource NavMdmc}" Width="17" Height="17"/>
                                     <TextBlock Grid.Column="1" Text="{Binding [Str_048], Source={x:Static i18n:I18nService.Instance}}"
                                                LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
                                 </Grid>
@@ -307,7 +318,7 @@
                                     Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:AlbumCollectionViewModel}}"
                                     AutomationProperties.Name="{Binding [Str_012], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_012], Source={x:Static i18n:I18nService.Instance}}">
                                 <Grid ColumnDefinitions="20,*,Auto">
-                                    <PathIcon Data="{StaticResource NavAlbum}"/>
+                                    <PathIcon Data="{StaticResource QQGlyph}" Width="16" Height="16"/>
                                     <TextBlock Grid.Column="1" Text="{Binding [Str_012], Source={x:Static i18n:I18nService.Instance}}"
                                                LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
                                 </Grid>
@@ -316,7 +327,7 @@
                                     Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:TimingZoneViewModel}}"
                                     AutomationProperties.Name="{Binding [Nav_Zone], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Nav_Zone], Source={x:Static i18n:I18nService.Instance}}">
                                 <Grid ColumnDefinitions="20,*,Auto">
-                                    <PathIcon Data="{StaticResource NavTiming}"/>
+                                    <PathIcon Data="{StaticResource NavTiming}" Width="19" Height="19"/>
                                     <TextBlock Grid.Column="1" Text="{Binding [Nav_Zone], Source={x:Static i18n:I18nService.Instance}}"
                                                LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
                                 </Grid>
@@ -428,155 +439,8 @@
             </Border>
         </Grid>
 
-        <!-- 全局公告弹窗遮罩 -->
-        <Grid IsVisible="{Binding IsAnnouncementVisible}" Background="#D909070F">
-            <Border Width="440" VerticalAlignment="Center" HorizontalAlignment="Center"
-                    Background="#EC131118" BorderBrush="#1EFFFFFF" BorderThickness="1"
-                    CornerRadius="24" Padding="28,26,28,26"
-                    BoxShadow="0 20 60 0 #B0000000">
-                <StackPanel Spacing="18">
-                    <!-- 顶部简约角标 -->
-                    <Border Background="{Binding CurrentAnnouncement.DisplayBadgeBackgroundColor}" 
-                            BorderBrush="{Binding CurrentAnnouncement.DisplayBadgeBorderColor}" 
-                            BorderThickness="1" CornerRadius="10" Padding="12,4" HorizontalAlignment="Center" Margin="0,4,0,0">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Ellipse Width="5" Height="5" Fill="{Binding CurrentAnnouncement.DisplayBadgeColor}" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding CurrentAnnouncement.DisplayBadge}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding CurrentAnnouncement.DisplayBadgeColor}" LetterSpacing="2" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Border>
+        <views:NoticePanel x:Name="NoticeHost" IsVisible="False"/>
 
-                    <!-- 标题渐变字 -->
-                    <TextBlock Text="{Binding CurrentAnnouncement.DisplayTitle}"
-                               FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center"
-                               TextAlignment="Center" TextWrapping="Wrap" MaxWidth="380">
-                        <TextBlock.Foreground>
-                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
-                                <GradientStop Color="#FFFF75A9" Offset="0"/>
-                                <GradientStop Color="#FFFF4081" Offset="1"/>
-                            </LinearGradientBrush>
-                        </TextBlock.Foreground>
-                    </TextBlock>
-
-                    <!-- 内容卡片 -->
-                    <Border Background="#07FFFFFF" BorderBrush="#0DFFFFFF" BorderThickness="1" CornerRadius="16" Padding="20,16">
-                        <ScrollViewer MaxHeight="250" VerticalScrollBarVisibility="Auto">
-                            <TextBlock helpers:TextBlockHelper.MarkupText="{Binding CurrentAnnouncement.DisplayContent}"
-                                       TextWrapping="Wrap" LineHeight="22" FontSize="13.5"
-                                       Foreground="#E2E2E8"
-                                       Opacity="0.9"/>
-                        </ScrollViewer>
-                    </Border>
-
-                    <!-- 底部双按钮布局 -->
-                    <Grid ColumnDefinitions="*,*">
-                        <!-- 左侧不再提示按钮 -->
-                        <Button Grid.Column="0" 
-                                Command="{Binding SuppressAndCloseAnnouncementCommand}"
-                                Height="38" Margin="0,0,8,0"
-                                CornerRadius="19"
-                                Background="Transparent"
-                                BorderBrush="#25FFFFFF"
-                                BorderThickness="1"
-                                Foreground="#A0A0A5"
-                                HorizontalAlignment="Stretch"
-                                VerticalAlignment="Center">
-                            <Button.Styles>
-                                <Style Selector="Button">
-                                    <Setter Property="Transitions">
-                                        <Transitions>
-                                            <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" Easing="SineEaseOut"/>
-                                            <BrushTransition Property="BorderBrush" Duration="0:0:0.15"/>
-                                            <BrushTransition Property="Foreground" Duration="0:0:0.15"/>
-                                            <DoubleTransition Property="Opacity" Duration="0:0:0.15"/>
-                                        </Transitions>
-                                    </Setter>
-                                    <Setter Property="RenderTransform" Value="scale(1.0)"/>
-                                </Style>
-                                <Style Selector="Button:pointerover">
-                                    <Setter Property="BorderBrush" Value="#40FFFFFF"/>
-                                    <Setter Property="Foreground" Value="#FFFFFF"/>
-                                    <Setter Property="RenderTransform" Value="scale(1.02)"/>
-                                </Style>
-                                <Style Selector="Button:pointerover /template/ ContentPresenter#NavPresenter">
-                                    <Setter Property="Background" Value="Transparent"/>
-                                    <Setter Property="BorderBrush" Value="#40FFFFFF"/>
-                                    <Setter Property="Foreground" Value="#FFFFFF"/>
-                                </Style>
-                                <Style Selector="Button:pressed">
-                                    <Setter Property="RenderTransform" Value="scale(0.98)"/>
-                                    <Setter Property="Opacity" Value="0.8"/>
-                                </Style>
-                                <Style Selector="Button:pressed /template/ ContentPresenter#NavPresenter">
-                                    <Setter Property="Background" Value="#0AFFFFFF"/>
-                                    <Setter Property="BorderBrush" Value="#30FFFFFF"/>
-                                    <Setter Property="Foreground" Value="#EEEEEE"/>
-                                </Style>
-                            </Button.Styles>
-                            <TextBlock Text="{Binding CurrentAnnouncement.DisplayCancelButtonText}"
-                                       FontSize="13"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Button>
-                        
-                        <!-- 右侧确认按钮 -->
-                        <Button Grid.Column="1" 
-                                Command="{Binding CloseAnnouncementCommand}"
-                                Height="38" Margin="8,0,0,0"
-                                CornerRadius="19"
-                                Foreground="White"
-                                BorderThickness="0"
-                                HorizontalAlignment="Stretch"
-                                VerticalAlignment="Center">
-                            <Button.Background>
-                                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
-                                    <GradientStop Color="#FF75A9" Offset="0"/>
-                                    <GradientStop Color="#FF1A7D" Offset="1"/>
-                                </LinearGradientBrush>
-                            </Button.Background>
-                            <Button.Styles>
-                                <Style Selector="Button">
-                                    <Setter Property="Transitions">
-                                        <Transitions>
-                                            <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" Easing="SineEaseOut"/>
-                                            <DoubleTransition Property="Opacity" Duration="0:0:0.15"/>
-                                        </Transitions>
-                                    </Setter>
-                                    <Setter Property="RenderTransform" Value="scale(1.0)"/>
-                                </Style>
-                                <Style Selector="Button:pointerover">
-                                    <Setter Property="RenderTransform" Value="scale(1.04)"/>
-                                    <Setter Property="Opacity" Value="0.95"/>
-                                </Style>
-                                <Style Selector="Button:pointerover /template/ ContentPresenter#NavPresenter">
-                                    <Setter Property="Background">
-                                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
-                                            <GradientStop Color="#FF75A9" Offset="0"/>
-                                            <GradientStop Color="#FF1A7D" Offset="1"/>
-                                        </LinearGradientBrush>
-                                    </Setter>
-                                    <Setter Property="Foreground" Value="White"/>
-                                </Style>
-                                <Style Selector="Button:pressed">
-                                    <Setter Property="RenderTransform" Value="scale(0.96)"/>
-                                    <Setter Property="Opacity" Value="0.8"/>
-                                </Style>
-                                <Style Selector="Button:pressed /template/ ContentPresenter#NavPresenter">
-                                    <Setter Property="Background">
-                                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
-                                            <GradientStop Color="#FF75A9" Offset="0"/>
-                                            <GradientStop Color="#FF1A7D" Offset="1"/>
-                                        </LinearGradientBrush>
-                                    </Setter>
-                                    <Setter Property="Foreground" Value="White"/>
-                                </Style>
-                            </Button.Styles>
-                            <TextBlock Text="{Binding CurrentAnnouncement.DisplayActionButtonText}" 
-                                       FontWeight="Bold" FontSize="13"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Button>
-                    </Grid>
-                </StackPanel>
-            </Border>
-        </Grid>
         <!-- 全局通知气泡：叠加在最上层 -->
         <ItemsControl ItemsSource="{Binding Notifications}"
                       VerticalAlignment="Bottom" HorizontalAlignment="Left"

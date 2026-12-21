@@ -63,6 +63,7 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.3" />
     <PackageReference Include="Microsoft.Win32.Registry" Version="5.0.0" />
     <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="NLayer" Version="1.16.0" />
     <PackageReference Include="NAudio.Vorbis" Version="1.5.0" />
     <PackageReference Include="SharpZipLib" Version="1.4.2" />
     <PackageReference Include="System.Reactive" Version="6.1.0" />
@@ -70,8 +71,18 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\MuseDashEnsemble\MDEN\MDEN.Protocol\MDEN.Protocol.csproj" />
+    <ProjectReference Condition="'$(MdenProtocolDll)' == ''" Include="..\MuseDashEnsemble\MDEN\MDEN.Protocol\MDEN.Protocol.csproj" />
+    <Reference Condition="'$(MdenProtocolDll)' != ''" Include="MDEN.Protocol">
+      <HintPath>$(MdenProtocolDll)</HintPath>
+      <Private>true</Private>
+    </Reference>
   </ItemGroup>
+  <Target Name="CheckLobbyProtocol" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(MdenProtocolDll)' == '' and !Exists('..\MuseDashEnsemble\MDEN\MDEN.Protocol\MDEN.Protocol.csproj')"
+           Text="Missing MDEN.Protocol project. Supply a compatible library with -p:MdenProtocolDll=... (see README)." />
+    <Error Condition="'$(MdenProtocolDll)' != '' and !Exists('$(MdenProtocolDll)')"
+           Text="MdenProtocolDll must point to an existing MDEN.Protocol.dll." />
+  </Target>
 </Project>
 
 <!-- v1.5.8 -->

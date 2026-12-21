@@ -21,12 +21,15 @@ public partial class AccountViewModel : ObservableObject
 
     public string WebCaption => IsEn ? "musedash.moe · RL" : "musedash.moe · 定级";
     public string GameCaption => IsEn ? "In-game B50" : "游戏内 B50";
+    public string GoldSHint => IsEn
+        ? "Gold S count from BetterMD’s B50 header. If missing, update BetterMD, enter song selection and refresh here."
+        : "来自 BetterMD 的 B50 页头。若显示「—」，请更新 BetterMD，进入游戏选曲界面后在此刷新。";
     public string WebHint => IsEn
         ? "Relative Level from musedash.moe, based on ranked scores."
         : "musedash.moe 根据上榜成绩计算的相对定级（RL）。";
     public string GameHint => IsEn
         ? "BetterMD’s last recorded B50 for this UID. It uses local bests, chart constants and your exclusions."
-        : "BetterMD 按游戏内最高成绩、谱面定数和排除项计算。仅显示此 UID 最近记录的总分，未记录单曲明细。";
+        : "BetterMD 按游戏内最高成绩、谱面定数和排除项计算。显示此 UID 最近记录的总分，未记录单曲明细。";
     public string RecordsTitle => IsEn ? "Ranked plays" : "上榜记录";
     public string NoScores => IsEn ? "No ranked plays on musedash.moe yet" : "musedash.moe 暂无上榜记录";
     public string DifficultyLabel => IsEn ? "Difficulty" : "难度";
@@ -255,6 +258,7 @@ public partial class AccountViewModel : ObservableObject
 
         // 在线查询较慢时也能先查看本地定级。
         var game = await MuseDashAccountService.ReadGameB50Async(uid);
+        PerfectsCount = game.GoldS?.ToString() ?? "—";
         if (game.Total is double total && game.RecordedAt is { } recordedAt)
         {
             GameB50 = Math.Round(total, 3, MidpointRounding.AwayFromZero).ToString("F3");
@@ -281,7 +285,6 @@ public partial class AccountViewModel : ObservableObject
         if (profile.UpdatedAt is { } updated)
             WebDetail = (IsEn ? "Updated  " : "更新于  ") + ShortDate(updated);
         RecordsCount = profile.RecordsCount.ToString();
-        PerfectsCount = profile.PerfectsCount.ToString();
         AverageAccuracy = profile.RecordsCount == 0 ? "—" : $"{profile.AverageAccuracy:0.00}%";
         StatusMessage = info.IsManual
             ? (IsEn ? "Synced with manual UID" : "已通过手动 UID 同步")

@@ -460,3 +460,27 @@ publish_output/
 
 # AI Coding Rules
 CODING_STYLE.md
+
+# 这个仓库只分发本地上传页，后台、部署脚本和生产数据单独管理。
+/timing-zone/*
+!/timing-zone/web/
+/timing-zone/web/*
+!/timing-zone/web/index.html
+!/timing-zone/web/upload.js
+!/timing-zone/web/mdm.js
+!/timing-zone/web/style.css
+!/timing-zone/web/logo.png
+/output/
+*.key
+*.pem
+*.p12
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+**/.release-secrets/
+cos.json
+ses.json
+auth.json
+MDEN.Protocol.dll
+MDEN.Protocol.pdb

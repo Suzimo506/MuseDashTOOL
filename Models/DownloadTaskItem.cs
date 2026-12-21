@@ -15,8 +15,16 @@ public enum DownloadStatus
     Error
 }
 
+public sealed class DownloadBatch
+{
+    internal bool? KeepCopies { get; set; }
+    internal Dictionary<long, List<string>>? FilesBySize { get; set; }
+    internal long IndexVersion { get; set; }
+}
+
 public partial class DownloadTaskItem : ObservableObject
 {
+    internal DownloadBatch? Batch { get; init; }
     public MdmcChart Chart { get; }
 
     [ObservableProperty]

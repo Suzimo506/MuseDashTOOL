@@ -38,7 +38,6 @@ public class PlayerProfileData
     public decimal? RelativeLevel { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public int RecordsCount { get; set; }
-    public int PerfectsCount { get; set; }
     public decimal AverageAccuracy { get; set; }
     public List<PlayerSongRecord> RecentPlays { get; set; } = new();
 }

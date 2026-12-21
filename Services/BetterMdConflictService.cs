@@ -18,7 +18,7 @@ public sealed class BetterMdConflictService
     private static readonly HashSet<string> IncompatibleAssemblyNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "AccuracyIndicator", "AltTabMute", "Amalgamuse", "BackgroundRecorder", "BetterView", "Cinema",
-        "CustomAlbums", "CustomBackgrounds", "Ensemble", "Euterpe",
+        "CustomAlbums", "CustomBackgrounds", "Ensemble",
         "FavGirl", "Headquarters", "HiddenQol", "HiddenQol_fixed", "Info+",
         "MuseDashEnsemble", "ModCombination", "OwnGirl", "RankTarget",
         "ScoreboardCharacters", "SelectiveEffects", "SongInfo", "TrueAbove1kRank", "UITweaks", "UnlockAll",
@@ -33,7 +33,7 @@ public sealed class BetterMdConflictService
 
     public static bool IsBetterMdIncompatible(params string?[] identities) =>
         identities.Any(identity => !string.IsNullOrWhiteSpace(identity)
-            && (IncompatibleAssemblyNames.Contains(identity)
+            && (LegacyChartSource.Matches(identity) || IncompatibleAssemblyNames.Contains(identity)
                 || IncompatibleCatalogAliases.Contains(identity)));
 
     public Task<IReadOnlyList<BetterMdConflict>> FindConflictsAsync(string gamePath) =>
@@ -85,7 +85,8 @@ public sealed class BetterMdConflictService
                 identity.AssemblyName,
                 identity.ModName,
                 Path.GetFileNameWithoutExtension(identity.FilePath)))
-            .Select(identity => new BetterMdConflict(identity.FilePath, identity.ModName))
+            .Select(identity => new BetterMdConflict(identity.FilePath,
+                LegacyChartSource.Matches(identity.ModName) ? LegacyChartSource.DisplayName : identity.ModName))
             .ToList();
     }
 

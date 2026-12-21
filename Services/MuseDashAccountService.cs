@@ -410,10 +410,6 @@ public static class MuseDashAccountService
                         totalAcc += acc;
                         exactCount++;
                     }
-                    if (acc >= 100m)
-                    {
-                        data.PerfectsCount++;
-                    }
 
                     string charName = GetCharacterName(p.CharacterUid);
                     string elfinName = GetElfinName(p.ElfinUid);

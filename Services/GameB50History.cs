@@ -4,9 +4,9 @@ using System.Text.Json;
 
 namespace MdModManager.Services;
 
-internal record GameB50History(double? Total = null, DateTime? RecordedAt = null, bool ReadFailed = false)
+internal record GameB50History(double? Total = null, DateTime? RecordedAt = null, bool ReadFailed = false, int? GoldS = null)
 {
-    // 与 BetterMD 的 SoloCareerHistory 约定一致。日志只保存总分变化，不含 B50 曲目明细。
+    // BetterMD 的旧版 SoloCareerHistory 只有总分，缺少金 S 数不等于零。
     internal static GameB50History Read(string? gamePath, string uid)
     {
         if (string.IsNullOrWhiteSpace(gamePath) || string.IsNullOrWhiteSpace(uid))
@@ -36,7 +36,12 @@ internal record GameB50History(double? Total = null, DateTime? RecordedAt = null
                             row.TryGetProperty("At", out var date) && date.ValueKind == JsonValueKind.String &&
                             date.TryGetDateTime(out var at) && at.Year == year &&
                             (latest == null || at >= latest.RecordedAt))
-                            latest = new(total, at);
+                        {
+                            int? goldS = row.TryGetProperty("GoldS", out var count) &&
+                                count.ValueKind == JsonValueKind.Number && count.TryGetInt32(out var value) &&
+                                value >= 0 ? value : null;
+                            latest = new(total, at, GoldS: goldS);
+                        }
                     }
                     catch (JsonException) { } // 游戏可能正在写入最后一行。
                 }

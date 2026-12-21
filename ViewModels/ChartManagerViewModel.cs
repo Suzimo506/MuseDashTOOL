@@ -21,8 +21,6 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     private readonly IChartService _chartService;
     private readonly IConfigService _configService;
     private readonly IDownloadManagerService _downloadManagerService;
-    private bool _hasShownTutorial;
-    private bool _hasShownMigrationTutorial;
     private const int PageSize = 16;
     public const string RootCategoryKey = "Root_Uncategorized";
 
@@ -295,48 +293,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
 
     public async Task InitializeAsync(CancellationToken ct = default)
     {
-        // 获取主窗口实例
-        var mainWindow = Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop ? desktop.MainWindow : null;
-
-        // 1. 检测并弹出谱面管理界面教程
-        if (!_hasShownTutorial && !_configService.Config.SuppressChartManagerTutorial)
-        {
-            _hasShownTutorial = true;
-            if (mainWindow != null)
-            {
-                var title = Services.I18nService.Instance["Tutorial_Title"] ?? "教程提示";
-                var message = Services.I18nService.Instance["Tutorial_ChartManager"];
-                bool dontRemind = await Views.TutorialDialog.ShowDialogAsync(mainWindow, title, message);
-                if (dontRemind)
-                {
-                    _configService.Config.SuppressChartManagerTutorial = true;
-                    await _configService.SaveAsync();
-                }
-            }
-        }
-
-        // 2. 谱面管理教程后，串行弹出谱面迁移教程
-        if (!_hasShownMigrationTutorial && !_configService.Config.SuppressChartMigrationTutorial)
-        {
-            _hasShownMigrationTutorial = true;
-            if (mainWindow != null)
-            {
-                var title = Services.I18nService.Instance["Tutorial_Title"] ?? "教程提示";
-                var message = Services.I18nService.Instance["Tutorial_ChartMigration"];
-                bool dontRemind = await Views.TutorialDialog.ShowDialogAsync(mainWindow, title, message);
-                if (dontRemind)
-                {
-                    _configService.Config.SuppressChartMigrationTutorial = true;
-                    await _configService.SaveAsync();
-                }
-            }
-        }
-
-        // 3. 教程关闭或跳过后，检测并串行弹出谱面分类提示弹窗
-        if (mainWindow != null && !_configService.Config.SuppressCustomAlbumsWarning)
-        {
-            await Views.CustomAlbumsWarningDialog.ShowDialogAsync(mainWindow, _configService);
-        }
+        await Views.NoticePanel.TipsAsync(_configService, Views.NoticePanel.Guide.Charts, Views.NoticePanel.Guide.Migration, Views.NoticePanel.Guide.Categories);
 
         await Task.Run(() => Reload(), ct);
     }

@@ -127,7 +127,7 @@ function show(file, chart) {
   $(".inside").hidden = true;
   $("#preview").hidden = false;
   $("#stage").focus({preventScroll:true});
-  if (chart.timing) {
+  if (chart.timing || canUploadStandard) {
     selected = file;
     status(session ? "确认上传时，请保持喵斯兔运行" : "");
   } else {
@@ -146,14 +146,28 @@ async function select(files) {
   lock(true);
   status("正在本地读取谱面…");
   try {
-    show(file,await readMdm(file));
+    const chart = await readMdm(file);
+    if (!chart.timing) await refreshPermission();
+    if (grant) show(file,chart);
   } catch (e) {
     reset();
     status(e.constructor === Error ? e.message : "无法读取这张谱面，请检查文件是否完整",true);
   } finally { lock(false); }
 }
 const email = $("#email"), code = $("#code"), send = $("#send"), login = $("#login");
+const naming = $("#naming"), username = $("#username"), ack = $("#ack");
 let ticket = "", grant = "", expires = 0, cooldown = 0, verifying = false;
+let canUploadStandard = false;
+function setPermission(allowed) {
+  canUploadStandard = allowed === true;
+  $("#timing-only").hidden = $("#timing-notice").hidden = canUploadStandard;
+  $("#standard-access").hidden = !canUploadStandard;
+}
+async function refreshPermission() {
+  const current = grant;
+  const result = await mail("permissions", {}, current);
+  if (current && grant === current) setPermission(result.canUploadStandard);
+}
 function updateLogin() {
   const remaining = Math.max(0, Math.ceil((cooldown - Date.now()) / 1000));
   send.disabled = verifying || remaining > 0;
@@ -166,19 +180,63 @@ async function mail(action, body, token = "") {
   if (token) headers["X-Zone-Upload"] = token;
   const response = await fetch("api/mail/" + action, {method:"POST",headers,body:JSON.stringify(body)});
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "登录服务暂不可用");
+  if (!response.ok) {
+    if (["username","permissions"].includes(action) && response.status === 403) signOut();
+    throw new Error(data.error || "登录服务暂不可用");
+  }
   return data;
 }
 function signOut(reason = "") {
   grant = ticket = ""; expires = 0;
+  setPermission(false);
   reset();
-  drop.hidden = $("#user").hidden = true;
+  drop.hidden = $("#user").hidden = naming.hidden = true;
+  username.value = "";
+  ack.checked = false;
   login.hidden = false;
   $("#identity").textContent = "";
   email.value = code.value = "";
   updateLogin();
   status(reason, !!reason);
 }
+function showAccount(name) {
+  $("#identity").textContent = name || "已登录 · 待设置用户名";
+  login.hidden = true;
+  $("#user").hidden = false;
+  naming.hidden = !!name;
+  drop.hidden = !name;
+  status("");
+  (name ? $("#choose") : username).focus();
+}
+function acceptLogin(data) {
+  if (!data.grant || !data.expires || data.expires*1000 <= Date.now()) throw new Error("登录已过期，请重试");
+  grant = data.grant; expires = data.expires*1000;
+  ticket = email.value = code.value = "";
+  setPermission(data.canUploadStandard);
+  showAccount(data.username);
+}
+username.oninput = () => { ack.checked = false; status(""); };
+naming.onsubmit = async e => {
+  e.preventDefault();
+  if (busy || !grant || !ack.checked) return;
+  const name = username.value.trim().normalize("NFKC");
+  if (name !== username.value) {
+    username.value = name; ack.checked = false;
+    return status("已整理空格或全角字符，请重新确认用户名。");
+  }
+  lock(true);
+  username.disabled = ack.disabled = $("#saveName").disabled = true;
+  try {
+    const data = await mail("username",{username:name,confirmed:true},grant);
+    setPermission(data.canUploadStandard);
+    showAccount(data.username);
+  } catch (err) {
+    status(err.constructor===Error ? err.message : "连接失败，请重新打开上传页",true);
+  } finally {
+    username.disabled = ack.disabled = $("#saveName").disabled = false;
+    lock(false);
+  }
+};
 email.oninput = () => { ticket = code.value = ""; status(""); };
 send.onclick = async () => {
   if (verifying || !email.reportValidity() || Date.now()<cooldown) return;
@@ -196,14 +254,8 @@ login.onsubmit = async e => {
   if (!ticket) return status("请先获取验证码",true);
   verifying = true; updateLogin(); status("正在登录…");
   try {
-    const data = await mail("verify", {ticket,code:code.value});
-    if (!data.grant || !data.expires) throw new Error("登录失败，请重试");
-    grant = data.grant; expires = data.expires*1000;
-    ticket = code.value = "";
-    $("#identity").textContent = email.value.replace(/^(.).*@/,"$1***@");
-    login.hidden = true;
-    drop.hidden = $("#user").hidden = false;
-    status(""); $("#choose").focus();
+    const data = await mail("verify", {ticket,code:code.value,remember:$("#remember").checked});
+    acceptLogin(data);
   } catch (err) { status(err.constructor===Error ? err.message : "登录失败，请重新打开上传页",true); }
   finally { verifying = false; updateLogin(); }
 };
@@ -247,7 +299,7 @@ function upload() {
     progress.hidden = true;
     const trace = xhr.getResponseHeader("X-Request-Id");
     const ref = trace ? " · 请求编号 " + trace : "";
-    if (xhr.status === 403 || xhr.status === 401) return signOut((xhr.response?.error || "请重新登录") + ref);
+    if (xhr.status === 403) return signOut((xhr.response?.error || "请重新登录") + ref);
     if (xhr.status === 201 && typeof xhr.response?.title === "string") {
       selected = null;
       $("#stage").textContent = "上传成功";
@@ -272,3 +324,31 @@ for (const event of ["dragover","drop"]) window.addEventListener(event,e=>e.prev
 drop.ondragover = () => { if (!busy) drop.classList.add("over"); };
 drop.ondragleave = e => { if (!drop.contains(e.relatedTarget)) drop.classList.remove("over"); };
 drop.ondrop = e => { drop.classList.remove("over"); select(e.dataTransfer.files); };
+if (session) {
+  verifying = true; updateLogin();
+  mail("session",{}).then(async data => {
+    if (!data.grant) return;
+    acceptLogin(data);
+    try { await refreshPermission(); }
+    catch (e) { status(grant ? "暂时无法读取权限，选择普通谱时会重试" : e.message,true); }
+  })
+    .catch(() => status("无法恢复登录，请从喵斯兔重新打开上传页。",true))
+    .finally(() => { verifying = false; updateLogin(); });
+}
+
+// 客户端退出后，同步当前页面。只查询本机，不向远端轮询或切换到另一账号。
+let checking = false;
+async function checkLocalSession() {
+  if (!session || !grant || busy || verifying || checking || document.hidden) return;
+  const current = grant;
+  checking = true;
+  try {
+    const data = await mail("session", {});
+    if (!busy && grant === current && data.grant !== current) signOut("已退出登录");
+  } catch {
+    if (!busy && grant === current) signOut("本机连接已断开，请重新打开上传页");
+  } finally { checking = false; }
+}
+window.addEventListener("focus", checkLocalSession);
+document.addEventListener("visibilitychange", checkLocalSession);
+setInterval(checkLocalSession, 5000);
