@@ -136,23 +136,9 @@ public partial class EnsembleLobbyRoom : ObservableObject
     [ObservableProperty] private bool _isSelected;
     [ObservableProperty] private string _officialUid = "";
     [ObservableProperty] private bool _isCustomChart;
-    [ObservableProperty] private string? _coverUrl;
     [ObservableProperty] private ObservableCollection<EnsembleLobbyPlayer> _players = new();
     [ObservableProperty] private ObservableCollection<EnsembleLobbyChat> _chats = new();
     [ObservableProperty] private ObservableCollection<EnsembleLobbyChat> _viewerChats = new();
-
-    partial void OnOfficialUidChanged(string value)
-    {
-        CoverUrl = GameArtwork.Cover(value, null);
-        if (!string.IsNullOrEmpty(value) && CoverUrl == null)
-            _ = LoadCoverAsync(value);
-    }
-
-    private async Task LoadCoverAsync(string uid)
-    {
-        await GameArtwork.WarmUpAsync();
-        if (OfficialUid == uid) CoverUrl = GameArtwork.Cover(uid, null);
-    }
 
     public string StatusText
     {

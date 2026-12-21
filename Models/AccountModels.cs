@@ -47,8 +47,7 @@ public class PlayerSongRecord : INotifyPropertyChanged
     public int DisplayIndex { get; set; }
     public string Title { get; set; } = "";
     public string Author { get; set; } = "";
-    public string CoverUrl { get; set; } = "";
-    public bool HasCoverUrl => !string.IsNullOrEmpty(CoverUrl);
+    public string? ChartUid { get; set; }
     public string Level { get; set; } = "";
     public string Accuracy { get; set; } = "";
     public string Score { get; set; } = "";
@@ -125,29 +124,4 @@ internal class MdMoePlay
     
     [JsonPropertyName("i")]
     public int? Rank { get; set; }
-}
-
-internal class MdMoeAlbum
-{
-    [JsonPropertyName("title")]
-    public string? Title { get; set; }
-    
-    [JsonPropertyName("music")]
-    public Dictionary<string, MdMoeMusic>? Music { get; set; }
-}
-
-internal class MdMoeMusic
-{
-    [JsonPropertyName("name")]
-    public string? Name { get; set; }
-    
-    [JsonPropertyName("author")]
-    public string? Author { get; set; }
-
-    [JsonPropertyName("cover")]
-    public string? Cover { get; set; }
-
-    /// <summary>Difficulty levels for [Easy, Hard, Master, Hidden, Extra]</summary>
-    [JsonPropertyName("difficulty")]
-    public string[]? Difficulty { get; set; }
 }

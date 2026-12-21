@@ -4,7 +4,7 @@
              xmlns:models="using:MdModManager.Models"
              xmlns:conv="using:MdModManager.Converters"
              xmlns:i18n="using:MdModManager.Services"
-             xmlns:loader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
+             xmlns:controls="using:MdModManager.Views.Controls"
              x:Class="MdModManager.Views.OnlineLobbyView"
              x:DataType="vm:OnlineLobbyViewModel">
     <UserControl.Resources>
@@ -174,9 +174,7 @@
                                     <EllipseGeometry Rect="0,0,70,70"/>
                                 </Panel.Clip>
                                 <PathIcon Classes="Note" Width="30" Height="30"/>
-                                <loader:AdvancedImage Source="{Binding SelectedRoom.CoverUrl}" Stretch="UniformToFill"
-                                                      RenderOptions.BitmapInterpolationMode="HighQuality"
-                                                      IsVisible="{Binding SelectedRoom.CoverUrl, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                <controls:OfficialCover ChartUid="{Binding SelectedRoom.OfficialUid}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                             </Panel>
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="7">

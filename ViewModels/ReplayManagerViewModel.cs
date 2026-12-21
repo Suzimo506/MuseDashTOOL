@@ -98,23 +98,6 @@ public partial class ReplayManagerViewModel : ObservableObject, IDisposable
         ApplyFilter();
         var invalid = _all.Count(r => !r.IsValid);
         Status = string.Format(L("Replay_Count"), _all.Count, invalid);
-        if (_all.Any(r => r.IsOfficial)) _ = LoadCoversAsync();
-    }
-
-    // 封面就绪后仅更新当前页，保留滚动位置
-    private async Task LoadCoversAsync()
-    {
-        try
-        {
-            await GameArtwork.WarmUpAsync();
-            if (_disposed) return;
-            foreach (var replay in Replays)
-                if (replay.IsOfficial) replay.RefreshCover();
-        }
-        catch (Exception ex)
-        {
-            RuntimeLog.Write("ReplayCover", ex.Message);
-        }
     }
 
     partial void OnSearchTextChanged(string value)

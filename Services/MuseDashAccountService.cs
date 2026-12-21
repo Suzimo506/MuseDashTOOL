@@ -20,7 +20,7 @@ public static class MuseDashAccountService
 
     // Fast client for player API (Increased to 60s to handle extremely slow server/network)
     private static readonly HttpClient _http = Helpers.HttpHelper.CreateOptimizedClient(TimeSpan.FromSeconds(60));
-    // Slow client for background caches like albums/characters (~3MB responses)
+    // Background character and elfin metadata
     private static readonly HttpClient _httpCache = Helpers.HttpHelper.CreateOptimizedClient(TimeSpan.FromSeconds(90), TimeSpan.FromSeconds(15));
 
     // Dynamic character and elfin cache loaded from api.musedash.moe/ce
@@ -111,47 +111,6 @@ public static class MuseDashAccountService
         return value.StartsWith("Lv.", StringComparison.OrdinalIgnoreCase)
             ? value
             : $"Lv.{value}";
-    }
-
-    private static readonly SemaphoreSlim AlbumGate = new(1, 1);
-    private static long _nextAlbumRetry;
-    internal static IReadOnlyDictionary<string, (string Name, string Author, string CoverUrl, string[] Levels)>? SongInfo { get; private set; }
-
-    internal static async Task EnsureSongCacheAsync()
-    {
-        if (SongInfo != null) return;
-        await AlbumGate.WaitAsync().ConfigureAwait(false);
-        try
-        {
-            if (SongInfo != null || Environment.TickCount64 < _nextAlbumRetry) return;
-            var json = await _httpCache.GetStringAsync($"{ApiBase}/albums").ConfigureAwait(false);
-            var albums = JsonSerializer.Deserialize(json, AppJsonContext.Default.DictionaryStringMdMoeAlbum);
-            if (albums == null) return;
-            var songs = new Dictionary<string, (string, string, string, string[])>();
-            foreach (var album in albums.Values)
-            {
-                if (album.Music == null) continue;
-                foreach (var (uid, song) in album.Music)
-                {
-                    if (string.IsNullOrEmpty(song.Name)) continue;
-                    var cover = string.IsNullOrEmpty(song.Cover) ? ""
-                        : $"https://musedash.moe/covers/{Uri.EscapeDataString(song.Cover)}.webp";
-                    songs[uid] = (song.Name, song.Author ?? "", cover, song.Difficulty ?? []);
-                }
-            }
-
-            // 账号、回放和联机大厅共享完整曲库，避免读到半成品。
-            if (songs.Count > 0) SongInfo = songs;
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"[MuseDashAccountService] Failed to fetch albums cache: {ex.Message}");
-        }
-        finally
-        {
-            if (SongInfo == null) _nextAlbumRetry = Environment.TickCount64 + 30000;
-            AlbumGate.Release();
-        }
     }
 
     /// <summary>
@@ -394,7 +353,9 @@ public static class MuseDashAccountService
                 RecordsCount = resp.Plays?.Count ?? 0,
             };
 
-            await Task.WhenAll(EnsureSongCacheAsync(), EnsureCharacterCacheAsync());
+            var library = OfficialSongLibrary.OpenAsync(_configService?.Config.GamePath);
+            await EnsureCharacterCacheAsync();
+            var songs = await library;
 
             decimal totalAcc = 0;
             int exactCount = 0;
@@ -420,13 +381,11 @@ public static class MuseDashAccountService
 
                     string songName = "";
                     string songAuthor = "";
-                    string songCover = "";
 
-                    if (p.Uid != null && SongInfo != null && SongInfo.TryGetValue(p.Uid, out var songInfo))
+                    if (songs.Find(p.Uid) is { } songInfo)
                     {
                         songName = songInfo.Name;
                         songAuthor = songInfo.Author;
-                        songCover = songInfo.CoverUrl;
 
                         if (string.IsNullOrWhiteSpace(p.Level) &&
                             difficultyIndex >= 0 &&
@@ -454,7 +413,7 @@ public static class MuseDashAccountService
                         DisplayIndex = displayIndex++,
                         Title = songName,
                         Author = songAuthor,
-                        CoverUrl = songCover,
+                        ChartUid = p.Uid,
                         Level = $"{difficultyStr} {lvl}",
                         Accuracy = $"{acc:0.00}%",
                         Score = p.Score?.ToString() ?? "0",

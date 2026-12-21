@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
-using MDEN.Protocol.Rules;
 
 namespace MdModManager.Services;
 
@@ -30,30 +29,4 @@ public static class GameArtwork
 
     public static IImage? Character(int index) => index is >= 0 and <= 36 ? Characters.Value[index] : null;
     public static IImage? Elfin(int index) => index is >= 0 and < 12 ? Elfins.Value[index] : null;
-
-    public static Task WarmUpAsync() => MuseDashAccountService.EnsureSongCacheAsync();
-
-    public static string? Cover(string? uid, string? title)
-    {
-        var songs = MuseDashAccountService.SongInfo;
-        if (songs == null) return null;
-        if (!string.IsNullOrWhiteSpace(uid))
-        {
-            // 自制谱可能与官谱同名，不按曲名猜测。
-            if (!ChartSelectionRules.IsRecommendableOfficialUid(uid)) return null;
-            if (songs.TryGetValue(uid, out var entry)) return entry.CoverUrl;
-            var variant = uid.IndexOf('_');
-            return variant > 0 && songs.TryGetValue(uid[..variant], out var original) ? original.CoverUrl : null;
-        }
-
-        if (string.IsNullOrWhiteSpace(title)) return null;
-        string? cover = null;
-        foreach (var song in songs.Values)
-        {
-            if (!string.Equals(song.Name, title, StringComparison.OrdinalIgnoreCase)) continue;
-            if (cover != null && song.CoverUrl != cover) return null;
-            cover = song.CoverUrl;
-        }
-        return cover;
-    }
 }

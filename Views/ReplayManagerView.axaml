@@ -2,7 +2,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MdModManager.ViewModels"
              xmlns:controls="using:MdModManager.Views.Controls"
-             xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
              xmlns:models="using:MdModManager.Models"
              xmlns:i18n="using:MdModManager.Services"
              x:Class="MdModManager.Views.ReplayManagerView"
@@ -142,8 +141,7 @@
                                         <Border Background="{DynamicResource ControlBgBrush}" CornerRadius="43" ClipToBounds="True">
                                             <Panel Classes="Art" IsVisible="{Binding IsValid}">
                                                 <controls:AlbumSleeve Title="{Binding Title}"/>
-                                                <asyncImageLoader:AdvancedImage Source="{Binding CoverUrl}" Stretch="UniformToFill"
-                                                        IsVisible="{Binding CoverUrl, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                <controls:OfficialCover ChartUid="{Binding OfficialUid}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                                             </Panel>
                                         </Border>
                                         <PathIcon IsVisible="{Binding !IsValid}" Foreground="{DynamicResource SoftDangerBrush}" Width="27" Height="27"

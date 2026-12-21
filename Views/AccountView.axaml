@@ -5,7 +5,7 @@
              xmlns:vm="using:MdModManager.ViewModels"
              xmlns:models="using:MdModManager.Models"
              xmlns:conv="using:MdModManager.Converters"
-             xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
+             xmlns:controls="using:MdModManager.Views.Controls"
              mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="800"
              x:Class="MdModManager.Views.AccountView"
              x:DataType="vm:AccountViewModel">
@@ -257,7 +257,7 @@
                                                 ClipToBounds="True" CornerRadius="9" Margin="0,0,12,0">
                                             <Panel>
                                                 <PathIcon Width="20" Height="20" Data="M512 128v533.333333a128 128 0 1 0 85.333333 120.533334V298.666667h213.333334V128H512z" Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
-                                                <asyncImageLoader:AdvancedImage Source="{Binding CoverUrl}" Stretch="UniformToFill" IsVisible="{Binding HasCoverUrl}"/>
+                                                <controls:OfficialCover ChartUid="{Binding ChartUid}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                                             </Panel>
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3" ToolTip.Tip="{Binding Title}">

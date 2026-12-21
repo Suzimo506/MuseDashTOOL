@@ -30,11 +30,8 @@ public sealed class ReplayInfo : ObservableObject
     public bool IsValid => Card != null;
     public IImage? Avatar => Card == null ? null : GameArtwork.Character(Card.CharacterIndex);
     public IImage? Elfin => Card == null ? null : GameArtwork.Elfin(Card.ElfinIndex);
-    internal bool IsOfficial => Card is { } card && card.Chart?.IsCustom != true &&
-        ChartSelectionRules.IsRecommendableOfficialUid(card.ChartUid);
-    public string? CoverUrl => Card is { } card && card.Chart?.IsCustom != true
-        ? GameArtwork.Cover(card.ChartUid, card.Chart?.Title) : null;
-    internal void RefreshCover() => OnPropertyChanged(nameof(CoverUrl));
+    public string? OfficialUid => Card is { } card && card.Chart?.IsCustom != true &&
+        ChartSelectionRules.IsRecommendableOfficialUid(card.ChartUid) ? card.ChartUid : null;
     public string Title => string.IsNullOrWhiteSpace(Card?.Chart?.Title) ? Path.GetFileNameWithoutExtension(FilePath) : Card.Chart.Title;
     public string Player => string.IsNullOrWhiteSpace(Card?.PlayerName) ? L("Replay_UnknownPlayer") : Card.PlayerName;
     public string Recorded => Card?.RecordedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ?? "";
