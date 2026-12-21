@@ -113,39 +113,44 @@ public static class MuseDashAccountService
             : $"Lv.{value}";
     }
 
-    private static System.Collections.Generic.Dictionary<string, (string Name, string Author, string CoverUrl, string[] Levels)>? _songInfoCache = null;
+    private static readonly SemaphoreSlim AlbumGate = new(1, 1);
+    private static long _nextAlbumRetry;
+    internal static IReadOnlyDictionary<string, (string Name, string Author, string CoverUrl, string[] Levels)>? SongInfo { get; private set; }
 
-    private static async Task EnsureSongCacheAsync()
+    internal static async Task EnsureSongCacheAsync()
     {
-        if (_songInfoCache != null) return;
-        _songInfoCache = new();
+        if (SongInfo != null) return;
+        await AlbumGate.WaitAsync().ConfigureAwait(false);
         try
         {
-            var json = await _httpCache.GetStringAsync($"{ApiBase}/albums");
+            if (SongInfo != null || Environment.TickCount64 < _nextAlbumRetry) return;
+            var json = await _httpCache.GetStringAsync($"{ApiBase}/albums").ConfigureAwait(false);
             var albums = JsonSerializer.Deserialize(json, AppJsonContext.Default.DictionaryStringMdMoeAlbum);
-            if (albums != null)
+            if (albums == null) return;
+            var songs = new Dictionary<string, (string, string, string, string[])>();
+            foreach (var album in albums.Values)
             {
-                foreach (var album in albums.Values)
+                if (album.Music == null) continue;
+                foreach (var (uid, song) in album.Music)
                 {
-                    if (album.Music == null) continue;
-                    foreach (var kvp in album.Music)
-                    {
-                        var uid = kvp.Key;
-                        var song = kvp.Value;
-                        if (!string.IsNullOrEmpty(song.Name))
-                        {
-                            var coverUrl = !string.IsNullOrEmpty(song.Cover)
-                                ? $"https://musedash.moe/covers/{song.Cover}.webp"
-                                : "";
-                            _songInfoCache[uid] = (song.Name, song.Author ?? "", coverUrl, song.Difficulty ?? System.Array.Empty<string>());
-                        }
-                    }
+                    if (string.IsNullOrEmpty(song.Name)) continue;
+                    var cover = string.IsNullOrEmpty(song.Cover) ? ""
+                        : $"https://musedash.moe/covers/{Uri.EscapeDataString(song.Cover)}.webp";
+                    songs[uid] = (song.Name, song.Author ?? "", cover, song.Difficulty ?? []);
                 }
             }
+
+            // 账号、回放和联机大厅共享完整曲库，避免读到半成品。
+            if (songs.Count > 0) SongInfo = songs;
         }
         catch (Exception ex)
         {
             Console.WriteLine($"[MuseDashAccountService] Failed to fetch albums cache: {ex.Message}");
+        }
+        finally
+        {
+            if (SongInfo == null) _nextAlbumRetry = Environment.TickCount64 + 30000;
+            AlbumGate.Release();
         }
     }
 
@@ -421,7 +426,7 @@ public static class MuseDashAccountService
                     string songAuthor = "";
                     string songCover = "";
 
-                    if (p.Uid != null && _songInfoCache != null && _songInfoCache.TryGetValue(p.Uid, out var songInfo))
+                    if (p.Uid != null && SongInfo != null && SongInfo.TryGetValue(p.Uid, out var songInfo))
                     {
                         songName = songInfo.Name;
                         songAuthor = songInfo.Author;

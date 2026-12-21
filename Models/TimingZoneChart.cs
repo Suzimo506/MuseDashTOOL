@@ -8,6 +8,12 @@ public sealed class TimingZoneChart : MdmcChart
     [JsonPropertyName("hasTiming")]
     public bool HasTiming { get; set; }
 
+    [JsonPropertyName("downloadCount")]
+    public long DownloadCount { get; set; }
+
+    [JsonIgnore]
+    public string DownloadCountText => DownloadCount.ToString("N0");
+
     [JsonPropertyName("size")]
     public long ZoneSize { get; set; }
 

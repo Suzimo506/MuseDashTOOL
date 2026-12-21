@@ -16,7 +16,7 @@ internal static class TimingZoneService
     private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromSeconds(25) };
     private static readonly SemaphoreSlim LoginLock = new(1);
-    private record ChartPage(List<TimingZoneChart> Charts, int TotalPages, bool TransfersEnabled, bool UploadEnabled);
+    private record ChartPage(List<TimingZoneChart> Charts, int TotalPages, bool TransfersEnabled, bool UploadEnabled, bool WithdrawEnabled);
     private record Session(string Token, long Expires, string Ticket, string Code);
 
     private static string ResolveRoot()
@@ -49,7 +49,7 @@ internal static class TimingZoneService
                 throw new InvalidDataException("谱面编号无效");
             chart.CustomCoverUrl = Api + "cover/" + chart.Id;
             chart.CustomDownloadUrl = Api + "download/" + chart.Id;
-            chart.IsOwnUpload = File.Exists(SessionPath("owner:" + chart.Id));
+            chart.IsOwnUpload = result.WithdrawEnabled && File.Exists(SessionPath("owner:" + chart.Id));
             chart.SearchText = query;
         }
         return (result.Charts, result.TotalPages, result.TransfersEnabled, result.UploadEnabled);

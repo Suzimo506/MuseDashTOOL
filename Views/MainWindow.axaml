@@ -30,6 +30,10 @@
         </ResourceDictionary>
     </Window.Resources>
     <Window.Styles>
+        <!-- 缩放后的像素取整可能使工具栏比页面宽一个像素。 -->
+        <Style Selector="ContentControl#PageHost > :is(UserControl)">
+            <Setter Property="ClipToBounds" Value="False"/>
+        </Style>
         <Style Selector="Button.ShellAction">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -410,13 +414,13 @@
             </Border>
 
             <Border Grid.Column="1" Background="{Binding ContentBackground}">
-                <LayoutTransformControl Margin="28,48,28,24">
+                <LayoutTransformControl Margin="25,44,24,20" ClipToBounds="False">
                     <LayoutTransformControl.LayoutTransform>
                         <ScaleTransform ScaleX="{Binding FontScale}" ScaleY="{Binding FontScale}"/>
                     </LayoutTransformControl.LayoutTransform>
                     <!-- 缩放和换页位移分别作用于两层，避免覆盖字体缩放。 -->
                     <Grid>
-                        <ContentControl Name="PageHost" Content="{Binding CurrentPage}">
+                        <ContentControl Name="PageHost" ClipToBounds="False" Margin="3,4,4,4" Content="{Binding CurrentPage}">
                             <ContentControl.RenderTransform><TranslateTransform/></ContentControl.RenderTransform>
                         </ContentControl>
                     </Grid>

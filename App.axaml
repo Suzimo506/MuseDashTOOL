@@ -22,6 +22,73 @@
             <GradientStop Color="#FF76A9" Offset="1"/>
         </LinearGradientBrush>
 
+        <StreamGeometry x:Key="RefreshGlyph">M20 5.7V2.8A1 1 0 0 1 22 2.8V9A1 1 0 0 1 21 10H14.8A1 1 0 0 1 14.8 8H19A8 8 0 0 0 5 8.2A1 1 0 0 1 3.2 7.2A10 10 0 0 1 20 5.7ZM4 18.3V21.2A1 1 0 0 1 2 21.2V15A1 1 0 0 1 3 14H9.2A1 1 0 0 1 9.2 16H5A8 8 0 0 0 19 15.8A1 1 0 0 1 20.8 16.8A10 10 0 0 1 4 18.3Z</StreamGeometry>
+        <ControlTheme x:Key="RefreshButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="MinWidth" Value="40"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Frame" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <Border.Transitions>
+                            <Transitions>
+                                <BrushTransition Property="Background" Duration="0:0:0.15"/>
+                                <BrushTransition Property="BorderBrush" Duration="0:0:0.15"/>
+                            </Transitions>
+                        </Border.Transitions>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <PathIcon Name="Glyph" Data="{StaticResource RefreshGlyph}" Width="17" Height="17"
+                                      Foreground="{TemplateBinding Foreground}">
+                                <PathIcon.Transitions>
+                                    <Transitions>
+                                        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" Easing="CubicEaseOut"/>
+                                    </Transitions>
+                                </PathIcon.Transitions>
+                            </PathIcon>
+                            <ContentPresenter Margin="8,0,0,0" Content="{TemplateBinding Content}" VerticalAlignment="Center"
+                                              IsVisible="{ReflectionBinding $parent[Button].Content, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                              Foreground="{TemplateBinding Foreground}"/>
+                        </StackPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#Frame, ^:focus-visible /template/ Border#Frame">
+                <Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+            </Style>
+            <Style Selector="^ /template/ PathIcon#Glyph">
+                <Setter Property="RenderTransform" Value="rotate(0deg) scale(1)"/>
+            </Style>
+            <Style Selector="^:pointerover /template/ PathIcon#Glyph">
+                <Setter Property="RenderTransform" Value="rotate(40deg) scale(1)"/>
+            </Style>
+            <Style Selector="^:pressed /template/ PathIcon#Glyph">
+                <Setter Property="RenderTransform" Value="rotate(115deg) scale(0.88)"/>
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Opacity" Value="0.52"/>
+                <Setter Property="Cursor" Value="Arrow"/>
+            </Style>
+        </ControlTheme>
+        <ControlTheme x:Key="ReloadButton" TargetType="Button" BasedOn="{StaticResource RefreshButton}">
+            <Setter Property="Padding" Value="20,0"/>
+            <Setter Property="Height" Value="42"/>
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+        </ControlTheme>
+
         <ControlTheme x:Key="PagingIconBtn" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderBrush" Value="Transparent"/>

@@ -19,9 +19,10 @@
             <Setter Property="CornerRadius" Value="10"/>
             <Setter Property="Padding" Value="10,7"/>
             <Setter Property="Height" Value="36"/>
+            <Setter Property="ClipToBounds" Value="False"/>
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Border Name="Surface" Background="{TemplateBinding Background}" RenderTransform="translateY(0px)"
+                    <Border Name="Surface" Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
                             CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
                         <Border.Transitions>
@@ -34,6 +35,9 @@
                     </Border>
                 </ControlTemplate>
             </Setter>
+            <Style Selector="^ /template/ Border#Surface">
+                <Setter Property="RenderTransform" Value="translateY(0px)"/>
+            </Style>
             <Style Selector="^:pointerover /template/ Border#Surface">
                 <Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/>
                 <Setter Property="RenderTransform" Value="translateY(-2px)"/>
@@ -143,10 +147,8 @@
                 <TextBlock Classes="Caption" Text="{Binding [Str_004], Source={x:Static i18n:I18nService.Instance}}"/>
                 <TextBlock Classes="Stat" Text="{Binding AverageAccuracy}"/>
             </StackPanel>
-            <Button Grid.Column="4" Theme="{StaticResource AccountAction}" Command="{Binding RefreshCommand}"
-                    IsEnabled="{Binding !IsLoading}" ToolTip.Tip="{Binding [Str_005], Source={x:Static i18n:I18nService.Instance}}">
-                <PathIcon Data="M874.666667 512a362.666667 362.666667 0 0 1-623.36 252.16l-72.533334 72.533333A465.066667 465.066667 0 0 0 977.066667 512h-102.4zM149.333333 512a362.666667 362.666667 0 0 1 623.36-252.16l-92.16 92.16H938.666667V93.866667l-93.44 93.44A465.066667 465.066667 0 0 0 46.933333 512h102.4z"/>
-            </Button>
+            <Button Theme="{StaticResource RefreshButton}" Grid.Column="4" IsEnabled="{Binding !IsLoading}" Command="{Binding RefreshCommand}"
+                    ToolTip.Tip="{Binding [Str_005], Source={x:Static i18n:I18nService.Instance}}" AutomationProperties.Name="{Binding [Str_005], Source={x:Static i18n:I18nService.Instance}}"/>
             <Grid Grid.Row="1" Grid.ColumnSpan="5" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,12,0,0"
                   IsVisible="{Binding IsManualUidInputVisible}">
                 <TextBox Text="{Binding ManualUidText, Mode=TwoWay}" Height="36" Padding="12,4" MaxLength="64" VerticalContentAlignment="Center"

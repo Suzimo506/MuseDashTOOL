@@ -91,10 +91,8 @@
                     </Button>
                 </StackPanel>
             </Border>
-            <Button Grid.Column="2" Classes="SortBtn" Width="42" Height="42" Command="{Binding RefreshCommand}"
-                    IsEnabled="{Binding !IsLoading}" ToolTip.Tip="刷新" AutomationProperties.Name="刷新" Margin="10,0,0,0">
-                <PathIcon Data="M512 0c141.385 0 269.41 57.308 362.039 149.937l83.945-83.945c15.114-15.114 40.941-4.417 40.941 16.971v271.074c0 14.137-11.46 25.597-25.597 25.597h-271.074c-21.388 0-32.085-25.827-16.971-40.941l95.539-95.539c-73.491-73.491-174.607-118.956-286.039-118.956-224.234 0-406.403 182.169-406.403 406.403s182.169 406.403 406.403 406.403c141.385 0 269.41-57.308 362.039-149.937 15.114-15.114 40.941-4.417 40.941 16.971s-10.826 31.11-25.94 46.224c-109.117 109.117-259.945 176.431-426.452 176.431-335.791 0-608-272.209-608-608s272.209-608 608-608z" Width="16" Height="16" Foreground="{DynamicResource SvgIconBrush}"/>
-            </Button>
+            <Button Theme="{StaticResource RefreshButton}" Grid.Column="2" Width="42" Height="42" IsEnabled="{Binding !IsLoading}" Margin="10,0,0,0" Command="{Binding RefreshCommand}"
+                    ToolTip.Tip="{Binding [Str_108], Source={x:Static i18n:I18nService.Instance}}" AutomationProperties.Name="{Binding [Str_108], Source={x:Static i18n:I18nService.Instance}}"/>
         </Grid>
         <Grid Grid.Row="2">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="20"
@@ -105,19 +103,8 @@
                     <TextBlock Text="{Binding Hint}" FontSize="14" Foreground="{DynamicResource ThemeTextSubBrush}" HorizontalAlignment="Center"
                                IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                 </StackPanel>
-                <Button Classes="SortBtn" IsVisible="{Binding !IsLoading}" Command="{Binding RefreshCommand}"
-                        Background="{DynamicResource AccentSoftBrush}"
-                        Foreground="{DynamicResource SvgIconBrush}"
-                        BorderBrush="{DynamicResource SvgIconBrush}"
-                        BorderThickness="1"
-                        CornerRadius="12"
-                        Padding="22,10" FontSize="14" FontWeight="SemiBold"
-                        HorizontalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <PathIcon Data="M512 0c141.385 0 269.41 57.308 362.039 149.937l83.945-83.945c15.114-15.114 40.941-4.417 40.941 16.971v271.074c0 14.137-11.46 25.597-25.597 25.597h-271.074c-21.388 0-32.085-25.827-16.971-40.941l95.539-95.539c-73.491-73.491-174.607-118.956-286.039-118.956-224.234 0-406.403 182.169-406.403 406.403s182.169 406.403 406.403 406.403c141.385 0 269.41-57.308 362.039-149.937 15.114-15.114 40.941-4.417 40.941 16.971s-10.826 31.11-25.94 46.224c-109.117 109.117-259.945 176.431-426.452 176.431-335.791 0-608-272.209-608-608s272.209-608 608-608z" Width="14" Height="14"/>
-                        <TextBlock Text="{Binding [Str_062], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ThemeAccentBrush}"/>
-                    </StackPanel>
-                </Button>
+                <Button Theme="{StaticResource ReloadButton}" IsVisible="{Binding !IsLoading}" Command="{Binding RefreshCommand}"
+                        Content="{Binding [Str_062], Source={x:Static i18n:I18nService.Instance}}"/>
             </StackPanel>
             <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                           IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNullOrEmpty}}">
@@ -136,6 +123,14 @@
                                                 </Border>
                                                 <loader:AdvancedImage Source="{Binding CustomCoverUrl}" Stretch="UniformToFill"/>
                                             </Panel>
+                                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="#D212101C"
+                                                    CornerRadius="8" Padding="8,3" Margin="0,9,9,0" ToolTip.Tip="累计下载次数">
+                                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                                    <PathIcon Data="M8 1H10V11L14 7L15.5 8.5L9 15L2.5 8.5L4 7L8 11ZM1 16H17V18H1Z"
+                                                              Foreground="White" Width="12" Height="12"/>
+                                                    <TextBlock Text="{Binding DownloadCountText}" FontSize="12" Foreground="White"/>
+                                                </StackPanel>
+                                            </Border>
                                             <Border IsVisible="{Binding HasTiming}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="9,0,0,9" CornerRadius="8" ClipToBounds="True" Width="73" Height="23">
                                                 <Border.Background>
                                                     <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,70%">

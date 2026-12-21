@@ -16,7 +16,11 @@ public partial class AlbumCollectionView : UserControl
 
         DataContextChanged += (_, _) => Observe(DataContext as AlbumCollectionViewModel);
         Loaded += (_, _) => Observe(DataContext as AlbumCollectionViewModel);
-        Unloaded += (_, _) => Observe(null);
+        Unloaded += (_, _) =>
+        {
+            Observe(null);
+            CloseBlindBox();
+        };
 
         var scrollViewer = this.FindControl<ScrollViewer>("AlbumScrollViewer");
         if (scrollViewer != null)
@@ -248,10 +252,48 @@ public partial class AlbumCollectionView : UserControl
         if (communityItems.Count > 0)
             await vm.EnsureCommunityCoversLoadedAsync(communityItems);
     }
+
+    private TopLevel? _blindBoxRoot;
+
+    private void OnBlindBoxKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || !BlindBoxHost.IsEnabled) return;
+        CloseBlindBox();
+        BlindBoxButton.Focus();
+        e.Handled = true;
+    }
+
     private async void OnBlindBoxClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        var owner = TopLevel.GetTopLevel(this) as Window;
-        var dialog = new ChartBlindBoxWindow();
-        await dialog.ShowBlindBoxAsync(owner);
+        if (BlindBoxHost.IsVisible || DataContext is not AlbumCollectionViewModel album) return;
+        album.ChartDownload.StopPlayback();
+        var vm = new ChartBlindBoxViewModel();
+        var view = new ChartBlindBoxView { DataContext = vm };
+        view.BackButton.Click += (_, _) =>
+        {
+            CloseBlindBox();
+            BlindBoxButton.Focus();
+        };
+        BlindBoxHost.Children.Add(view);
+        BlindBoxHost.IsVisible = true;
+        _blindBoxRoot = TopLevel.GetTopLevel(this);
+        if (_blindBoxRoot != null) _blindBoxRoot.KeyDown += OnBlindBoxKeyDown;
+        view.BackButton.Focus();
+        await vm.InitializeAsync();
+    }
+
+    private void CloseBlindBox()
+    {
+        if (BlindBoxHost.Children.Count == 0) return;
+        if (_blindBoxRoot != null) _blindBoxRoot.KeyDown -= OnBlindBoxKeyDown;
+        _blindBoxRoot = null;
+        var vm = (ChartBlindBoxViewModel)BlindBoxHost.Children[0].DataContext!;
+        if (DataContext is AlbumCollectionViewModel { ChartDownload: var download } &&
+            download.IsDuplicateDialogOpen && download.DuplicateDialogTarget is { } target && vm.Charts.Contains(target))
+            download.ConfirmSingleDownloadActionCommand.Execute("skip");
+
+        BlindBoxHost.Children.Clear();
+        BlindBoxHost.IsVisible = false;
+        vm.Dispose();
     }
 }

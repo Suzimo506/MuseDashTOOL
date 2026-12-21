@@ -133,9 +133,25 @@ public partial class EnsembleLobbyRoom : ObservableObject
     [ObservableProperty] private byte _goal;
     [ObservableProperty] private int _watcherCount;
     [ObservableProperty] private string _currentBattleEntry = "";
+    [ObservableProperty] private bool _isSelected;
+    [ObservableProperty] private string _officialUid = "";
+    [ObservableProperty] private string? _coverUrl;
     [ObservableProperty] private ObservableCollection<EnsembleLobbyPlayer> _players = new();
     [ObservableProperty] private ObservableCollection<EnsembleLobbyChat> _chats = new();
     [ObservableProperty] private ObservableCollection<EnsembleLobbyChat> _viewerChats = new();
+
+    partial void OnOfficialUidChanged(string value)
+    {
+        CoverUrl = GameArtwork.Cover(value, null);
+        if (!string.IsNullOrEmpty(value) && CoverUrl == null)
+            _ = LoadCoverAsync(value);
+    }
+
+    private async Task LoadCoverAsync(string uid)
+    {
+        await GameArtwork.WarmUpAsync();
+        if (OfficialUid == uid) CoverUrl = GameArtwork.Cover(uid, null);
+    }
 
     public string StatusText
     {
@@ -285,10 +301,12 @@ public partial class EnsembleLobbyPlayer : ObservableObject
     [ObservableProperty] private string _chatColor = "";
     [ObservableProperty] private ushort _pingMS;
     [ObservableProperty] private bool _ready;
-    [ObservableProperty] private int _girlIndex;
-    [ObservableProperty] private int _elfinIndex;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Portrait))] private int _girlIndex;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ElfinPortrait))] private int _elfinIndex;
     [ObservableProperty] private BattlePlayerEntry? _battle;
 
+    public IImage? Portrait => GameArtwork.Character(GirlIndex);
+    public IImage? ElfinPortrait => GameArtwork.Elfin(ElfinIndex);
     public string CharacterText => $"{ResolveGirlName(GirlIndex)} / {ResolveElfinName(ElfinIndex)}";
     public string ScoreText => Battle == null ? "-" : (Battle.Alive ? Battle.Score.ToString("N0") : I18nService.Instance["OnlineLobby_Down"]);
     public string AccuracyText => Battle == null ? "-" : $"{Battle.Accuracy:0.00}%";

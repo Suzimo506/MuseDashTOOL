@@ -130,7 +130,7 @@
             <Setter Property="BorderBrush" Value="Transparent"/>
         </Style>
         <Style Selector="Button.ToolbarActionBtn:pointerover">
-            <Setter Property="RenderTransform" Value="scale(1.045)"/>
+            <Setter Property="RenderTransform" Value="translateY(-1px)"/>
         </Style>
         <Style Selector="Button.ToolbarActionBtn:pressed /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource NavPressedBrush}"/>
@@ -209,7 +209,7 @@
             <Setter Property="BorderBrush" Value="Transparent"/>
         </Style>
         <Style Selector="Button.ToolbarCategoryBtn:pointerover">
-            <Setter Property="RenderTransform" Value="scale(1.045)"/>
+            <Setter Property="RenderTransform" Value="translateY(-1px)"/>
         </Style>
         <Style Selector="Button.ToolbarCategoryBtn:pressed /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource NavPressedBrush}"/>
@@ -259,7 +259,7 @@
             </Setter>
         </Style>
         <Style Selector="Button.CategoryControlBtn:pointerover">
-            <Setter Property="RenderTransform" Value="scale(1.045)"/>
+            <Setter Property="RenderTransform" Value="translateY(-1px)"/>
         </Style>
         <Style Selector="Button.CategoryControlBtn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
@@ -319,7 +319,7 @@
             <Setter Property="BorderBrush" Value="Transparent"/>
         </Style>
         <Style Selector="Button.CardActionBtn:pointerover">
-            <Setter Property="RenderTransform" Value="scale(1.045)"/>
+            <Setter Property="RenderTransform" Value="translateY(-1px)"/>
         </Style>
         <Style Selector="Button.CardActionBtn:pressed /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource NavPressedBrush}"/>
@@ -419,11 +419,8 @@
                 </Button>
 
                 <!-- 刷新 -->
-                <Button Classes="ToolbarActionBtn"
-                        Command="{Binding RefreshCommand}"
-                        ToolTip.Tip="{Binding [Str_068], Source={x:Static i18n:I18nService.Instance}}">
-                    <PathIcon Data="M369.777778 160.568889a42.666667 42.666667 0 0 1-42.666667 42.666667H128a42.666667 42.666667 0 1 1 0-85.333334h199.111111a42.666667 42.666667 0 0 1 42.666667 42.666667 M327.111111 402.346667a42.666667 42.666667 0 0 1-42.666667-42.666667v-199.111111a42.666667 42.666667 0 1 1 85.333334 0v199.111111a42.666667 42.666667 0 0 1-42.666667 42.666667 M512.014222 938.652444h-0.753778a424.533333 424.533333 0 0 1-294.272-124.913777c-80.583111-80.583111-124.956444-187.733333-124.956444-301.696 0-113.976889 44.373333-221.112889 124.970667-301.696l73.088-73.116445a42.680889 42.680889 0 0 1 60.359111 60.344889l-73.102222 73.102222a339.057778 339.057778 0 0 0-99.982223 241.351111A339.128889 339.128889 0 0 0 277.333333 753.422222a339.640889 339.640889 0 0 0 235.406223 99.911111 42.680889 42.680889 0 0 1-0.725334 85.333334 M654.222222 863.473778v-0.014222a42.666667 42.666667 0 0 1 42.666667-42.666667h199.111111a42.666667 42.666667 0 0 1 0 85.333333H696.888889a42.666667 42.666667 0 0 1-42.666667-42.666666 M696.888889 621.681778a42.666667 42.666667 0 0 1 42.666667 42.666666v199.111112a42.666667 42.666667 0 0 1-85.333334 0v-199.111112a42.666667 42.666667 0 0 1 42.666667-42.666666 M703.715556 899.285333a42.638222 42.638222 0 0 1-30.165334-72.832l73.130667-73.102222c133.077333-133.091556 133.077333-349.653333 0-482.730667A339.100444 339.100444 0 0 0 505.315556 170.666667a42.666667 42.666667 0 1 1 0-85.333334c113.976889 0 221.112889 44.387556 301.681777 124.970667 166.357333 166.343111 166.357333 437.048889 0 603.377778l-73.102222 73.116444a42.524444 42.524444 0 0 1-30.165333 12.515556"/>
-                </Button>
+                <Button Theme="{StaticResource RefreshButton}" Command="{Binding RefreshCommand}"
+                        ToolTip.Tip="{Binding [Str_068], Source={x:Static i18n:I18nService.Instance}}" AutomationProperties.Name="{Binding [Str_068], Source={x:Static i18n:I18nService.Instance}}"/>
 
                 <!-- 分隔线 -->
                 <Border Width="1" Height="22" Background="{DynamicResource ThemeTextTertiaryBrush}" Opacity="0.2" Margin="2,0"/>
@@ -662,7 +659,7 @@
                         <Binding Path="!IsCustomAlbumsMissing"/>
                     </MultiBinding>
                 </StackPanel.IsVisible>
-                <PathIcon Data="M9 3L21 1V16A4 4 0 1 1 19 12.54V6L9 8V19A4 4 0 1 1 7 15.54V3.4Z" Width="42" Height="42" Foreground="{DynamicResource ThemeAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <controls:ChartEmptyArt/>
                 <TextBlock Text="{Binding [Str_079], Source={x:Static i18n:I18nService.Instance}}" FontSize="18" Foreground="{DynamicResource ThemeTextMainBrush}" HorizontalAlignment="Center"/>
                 <TextBlock Text="{Binding [Str_080], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" Foreground="{DynamicResource ThemeTextSubBrush}" HorizontalAlignment="Center"/>
             </StackPanel>

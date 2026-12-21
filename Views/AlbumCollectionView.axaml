@@ -141,7 +141,7 @@
     </UserControl.Styles>
 
     <Panel>
-    <Grid RowDefinitions="Auto,Auto,*" PointerPressed="OnBackgroundPointerPressed" Background="Transparent">
+    <Grid Name="AlbumContent" IsVisible="{Binding !#BlindBoxHost.IsVisible}" RowDefinitions="Auto,Auto,*" PointerPressed="OnBackgroundPointerPressed" Background="Transparent">
         <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,18">
             <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="11">
                 <PathIcon Classes="PageMark"/>
@@ -151,7 +151,7 @@
                            VerticalAlignment="Center" Foreground="{DynamicResource ThemeTextSubBrush}"/>
             </Grid>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="9">
-                <Button Classes="Tool" Click="OnBlindBoxClick">
+                <Button Name="BlindBoxButton" Classes="Tool" Click="OnBlindBoxClick">
                     <StackPanel Orientation="Horizontal" Spacing="7">
                         <PathIcon Data="M2 7H22V13H21V22H3V13H2ZM4 9V11H11V9ZM13 9V11H20V9ZM5 13V20H11V13ZM13 13V20H19V13ZM11 7C2 7 4 -2 10 2L12 5L14 2C20 -2 22 7 13 7ZM10 5C8 1 5 5 10 5ZM14 5C19 5 16 1 14 5Z"/>
                         <TextBlock Text="{Binding [Str_017], Source={x:Static i18n:I18nService.Instance}}"/>
@@ -407,6 +407,8 @@
         </Grid>
     </Grid>
 
+    <Grid Name="BlindBoxHost" IsVisible="False" IsEnabled="{Binding !ChartDownload.IsDuplicateDialogOpen}"/>
+
     <!-- 单谱面查重对话框 Overlay -->
     <Grid Background="#B0000000" IsVisible="{Binding ChartDownload.IsDuplicateDialogOpen}">
         <Border Background="{DynamicResource DialogBgBrush}" 
@@ -432,7 +434,7 @@
                            FontSize="14" Foreground="{DynamicResource ThemeTextMainBrush}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
                 
                 <!-- 本地重复文件列表 -->
-                <Border Background="#1C151B" CornerRadius="8" Padding="12" MaxHeight="150">
+                <Border Background="{DynamicResource ControlBgBrush}" CornerRadius="8" Padding="12" MaxHeight="150">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding ChartDownload.DuplicateDialogItems}">
                             <ItemsControl.ItemTemplate>

@@ -25,6 +25,7 @@ public partial class ChartBlindBoxViewModel : ObservableObject, IDisposable
     private List<MdmcChart> _allCharts = new();
     private List<MdmcChart> _filteredPool = new();
     private CancellationTokenSource? _loadingCts;
+    private bool _disposed;
 
     [ObservableProperty]
     private ObservableCollection<MdmcChart> _charts = new();
@@ -33,7 +34,7 @@ public partial class ChartBlindBoxViewModel : ObservableObject, IDisposable
     private bool _isLoading;
 
     [ObservableProperty]
-    private string _statusMessage = "正在加载谱面池...";
+    private string _statusMessage = I18nService.Instance["Str_046"];
 
     // 0=全部, 1=高难(>=11), 2=低难(<=8)
     [ObservableProperty]
@@ -72,7 +73,7 @@ public partial class ChartBlindBoxViewModel : ObservableObject, IDisposable
     public async Task InitializeAsync()
     {
         IsLoading = true;
-        StatusMessage = "正在加载谱面池...";
+        StatusMessage = I18nService.Instance["Str_046"];
 
         try
         {
@@ -82,20 +83,28 @@ public partial class ChartBlindBoxViewModel : ObservableObject, IDisposable
             foreach (var config in AlbumCollectionService.CommunityConfigs)
             {
                 var charts = await _collectionService.GetLocalCommunityChartsAsync(config.Name);
+                if (_disposed) return;
+                // 只复制元数据，换一批时不释放搜索结果仍在使用的封面。
                 foreach (var c in charts)
                 {
-                    c.SourceCategoryName = config.Name;
-                    c.IsCommunitySource = true;
-                    ChartCoverSourceResolver.ApplyDirectCoverSource(c);
+                    allCharts.Add(new MdmcChart
+                    {
+                        Id = c.Id, Title = c.Title, TitleRomanized = c.TitleRomanized, Artist = c.Artist,
+                        Charter = c.Charter, Bpm = c.Bpm, Sheets = c.Sheets, CustomCoverUrl = c.CustomCoverUrl,
+                        CustomDemoUrl = c.CustomDemoUrl, CustomDemoMp3Url = c.CustomDemoMp3Url,
+                        CustomDownloadUrl = c.CustomDownloadUrl, SourceCategoryName = config.Name,
+                        IsCommunitySource = true
+                    });
                 }
-                allCharts.AddRange(charts);
             }
 
             // 加载所有设计师整合包的本地缓存
             var collections = await _collectionService.GetLocalCollectionsAsync();
+            if (_disposed) return;
             foreach (var col in collections)
             {
                 var designerCharts = await _collectionService.GetLocalChartsAsync(col.Name);
+                if (_disposed) return;
                 foreach (var dc in designerCharts)
                 {
                     var chart = new MdmcChart
@@ -201,9 +210,9 @@ public partial class ChartBlindBoxViewModel : ObservableObject, IDisposable
         {
             StatusMessage = SelectedFilterIndex switch
             {
-                1 => "没有找到难度≥11的谱面",
-                2 => "没有找到难度≤8的谱面",
-                _ => "谱面池为空，请先打开过整合包页面"
+                1 => I18nService.Instance["BlindBox_NoHigh"],
+                2 => I18nService.Instance["BlindBox_NoLow"],
+                _ => I18nService.Instance["BlindBox_Empty"]
             };
             return;
         }
@@ -221,7 +230,7 @@ public partial class ChartBlindBoxViewModel : ObservableObject, IDisposable
             Charts.Add(c);
         }
 
-        StatusMessage = $"从 {_filteredPool.Count} 张谱面中随机抽取了 {count} 张";
+        StatusMessage = string.Format(I18nService.Instance["BlindBox_Draw"], _filteredPool.Count, count);
 
         _ = LoadCoversAsync(picks, token);
     }
@@ -231,11 +240,11 @@ public partial class ChartBlindBoxViewModel : ObservableObject, IDisposable
         var tasks = charts.Select(async chart =>
         {
             if (ct.IsCancellationRequested) return;
-            if (chart.HasDisplayCoverSource || string.IsNullOrEmpty(chart.CustomCoverUrl)) return;
+            if (!string.IsNullOrEmpty(chart.ResolvedCoverSource) || string.IsNullOrEmpty(chart.CustomCoverUrl)) return;
             await _coverSemaphore.WaitAsync(ct);
             try
             {
-                await ChartCoverSourceResolver.EnsureResolvedAsync(chart);
+                await ChartCoverSourceResolver.EnsureResolvedAsync(chart, ct);
             }
             catch { }
             finally { _coverSemaphore.Release(); }
@@ -299,6 +308,8 @@ public partial class ChartBlindBoxViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         Cleanup();
     }
 }

@@ -1,3 +1,6 @@
+using Avalonia.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using MDEN.Protocol.Rules;
 using MdModManager.Services;
 
 namespace MdModManager.Models;
@@ -18,13 +21,20 @@ internal sealed record ReplayChartInfo(string Title, string Composer, string Cha
 internal readonly record struct ReplayResult(int Score, float AccuracyPercent, int Perfect, int Great,
     int Early, int Late, int Miss, int MaxCombo, long EndTimeMicroseconds);
 
-public sealed class ReplayInfo
+public sealed class ReplayInfo : ObservableObject
 {
     public string FilePath { get; init; } = "";
     public long FileSize { get; init; }
     internal ReplayCardInfo? Card { get; init; }
     public string Error { get; init; } = "";
     public bool IsValid => Card != null;
+    public IImage? Avatar => Card == null ? null : GameArtwork.Character(Card.CharacterIndex);
+    public IImage? Elfin => Card == null ? null : GameArtwork.Elfin(Card.ElfinIndex);
+    internal bool IsOfficial => Card is { } card && card.Chart?.IsCustom != true &&
+        ChartSelectionRules.IsRecommendableOfficialUid(card.ChartUid);
+    public string? CoverUrl => Card is { } card && card.Chart?.IsCustom != true
+        ? GameArtwork.Cover(card.ChartUid, card.Chart?.Title) : null;
+    internal void RefreshCover() => OnPropertyChanged(nameof(CoverUrl));
     public string Title => string.IsNullOrWhiteSpace(Card?.Chart?.Title) ? Path.GetFileNameWithoutExtension(FilePath) : Card.Chart.Title;
     public string Player => string.IsNullOrWhiteSpace(Card?.PlayerName) ? L("Replay_UnknownPlayer") : Card.PlayerName;
     public string Recorded => Card?.RecordedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ?? "";
@@ -38,6 +48,10 @@ public sealed class ReplayInfo
         Card.Chart?.Charter ?? ""
     }.Where(s => !string.IsNullOrWhiteSpace(s)));
     public string Character => Card == null ? "" : $"{EnsembleLobbyPlayer.ResolveGirlName(Card.CharacterIndex)} / {EnsembleLobbyPlayer.ResolveElfinName(Card.ElfinIndex)}";
+    public int Perfect => Card?.Result.Perfect ?? 0;
+    public int Great => Card?.Result.Great ?? 0;
+    public int Miss => Card?.Result.Miss ?? 0;
+    public int MaxCombo => Card?.Result.MaxCombo ?? 0;
     public string Judgements => Card == null ? "" : $"Perfect {Card.Result.Perfect} · Great {Card.Result.Great} · Miss {Card.Result.Miss} · Max Combo {Card.Result.MaxCombo}";
     public string ResultBadge => Card == null || !Card.Cleared ? "" :
         Card.Result.Miss == 0 && Card.Result.Great == 0 && Card.Result.Early == 0 && Card.Result.Late == 0 ? "AP" :

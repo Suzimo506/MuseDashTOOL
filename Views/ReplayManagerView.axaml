@@ -1,108 +1,101 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MdModManager.ViewModels"
+             xmlns:controls="using:MdModManager.Views.Controls"
+             xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
              xmlns:models="using:MdModManager.Models"
              xmlns:i18n="using:MdModManager.Services"
              x:Class="MdModManager.Views.ReplayManagerView"
              x:DataType="vm:ReplayManagerViewModel"
              DragDrop.AllowDrop="True">
     <UserControl.Styles>
-        <Style Selector="Button">
-            <Setter Property="Foreground" Value="{DynamicResource CardTextMainBrush}"/>
+        <Style Selector="Button.Import, Button.Folder, Button.Delete">
+            <Setter Property="Height" Value="38"/>
             <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource CardTextMainBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}"/>
-            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="Padding" Value="0"/>
             <Setter Property="CornerRadius" Value="10"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="Button.Import">
-            <Setter Property="Background" Value="{DynamicResource ThemeAccentBrush}"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="18,9"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="16,0"/>
+            <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <Style Selector="Button.Import:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource ThemeAccentBrushPointerOver}"/>
+            <Setter Property="Background" Value="{DynamicResource SvgIconHoverBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
         </Style>
         <Style Selector="Button.Import:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource ThemeAccentBrushPressed}"/>
+            <Setter Property="Background" Value="{DynamicResource SvgIconPressedBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
         </Style>
+        <Style Selector="Button.Folder:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
         <Style Selector="Button.Delete">
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
+        </Style>
+        <Style Selector="Button.Delete PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextTertiaryBrush}"/>
         </Style>
         <Style Selector="Button.Delete:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="#B22B48"/>
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+        </Style>
+        <Style Selector="Button.Delete:pointerover PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource SoftDangerBrush}"/>
         </Style>
         <Style Selector="Border.ReplayCard">
             <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
             <Setter Property="Transitions">
                 <Transitions>
-                    <BrushTransition Property="BorderBrush" Duration="0:0:0.18"/>
+                    <BrushTransition Property="Background" Duration="0:0:0.16"/>
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.16"/>
                 </Transitions>
             </Setter>
         </Style>
         <Style Selector="Border.ReplayCard:pointerover">
+            <Setter Property="Background" Value="{DynamicResource CardHoverBgBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
         </Style>
-        <Style Selector="Button.ToolbarActionBtn">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="8"/>
-            <Setter Property="Width" Value="38"/>
-            <Setter Property="Height" Value="38"/>
-            <Setter Property="CornerRadius" Value="10"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="HorizontalAlignment" Value="Center"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="RenderTransform" Value="scale(1.0)"/>
+        <Style Selector="Panel.Art">
+            <Setter Property="RenderTransform" Value="scale(1)"/>
             <Setter Property="Transitions">
                 <Transitions>
-                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.1"/>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" Easing="CubicEaseOut"/>
                 </Transitions>
             </Setter>
         </Style>
-        <Style Selector="Button.ToolbarActionBtn /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Background" Duration="0:0:0.15"/>
-                </Transitions>
-            </Setter>
+        <Style Selector="Border.ReplayCard:pointerover Panel.Art">
+            <Setter Property="RenderTransform" Value="scale(1.05)"/>
         </Style>
-        <Style Selector="Button.ToolbarActionBtn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
-        </Style>
-        <Style Selector="Button.ToolbarActionBtn:pointerover">
-            <Setter Property="RenderTransform" Value="scale(1.045)"/>
-        </Style>
-        <Style Selector="Button.ToolbarActionBtn:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource NavPressedBrush}"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
-        </Style>
-        <Style Selector="Button.ToolbarActionBtn:pressed">
-            <Setter Property="RenderTransform" Value="scale(0.92)"/>
-        </Style>
-        <Style Selector="Button.ToolbarActionBtn PathIcon">
+        <Style Selector="Border.ReplayCard TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource CardTextMainBrush}"/>
-            <Setter Property="Width" Value="18"/>
-            <Setter Property="Height" Value="18"/>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Foreground" Duration="0:0:0.15"/>
-                </Transitions>
-            </Setter>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
-        <Style Selector="Button.ToolbarActionBtn:pointerover PathIcon">
-            <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}"/>
+        <Style Selector="Border.ReplayCard TextBlock.Meta">
+            <Setter Property="Foreground" Value="{DynamicResource CardTextSubBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style Selector="Grid.Metrics TextBlock">
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="Grid.Metrics TextBlock.Meta">
+            <Setter Property="FontWeight" Value="Normal"/>
         </Style>
     </UserControl.Styles>
     <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="14">
@@ -115,61 +108,114 @@
                    FontSize="13" Foreground="{DynamicResource ThemeTextSubBrush}" TextWrapping="Wrap"/>
         <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10">
             <TextBox Text="{Binding SearchText, Mode=TwoWay}" Watermark="{Binding [Replay_Search], Source={x:Static i18n:I18nService.Instance}}"
-                     Foreground="{DynamicResource CardTextMainBrush}" Background="{DynamicResource ControlBgBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" Padding="8,7">
+                     Foreground="{DynamicResource CardTextMainBrush}" Background="{DynamicResource ControlBgBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" Height="38" Padding="10,0" VerticalContentAlignment="Center">
                 <TextBox.InnerLeftContent>
                     <PathIcon Data="M10 2A8 8 0 1 0 14.9 16.3L20.6 22L22 20.6L16.3 14.9A8 8 0 0 0 10 2ZM10 4A6 6 0 1 1 10 16A6 6 0 1 1 10 4Z"
                               Width="16" Height="16" Margin="12,0,0,0" Foreground="{DynamicResource ThemeTextSubBrush}"/>
                 </TextBox.InnerLeftContent>
             </TextBox>
-            <Button Classes="Import" Grid.Column="1" Click="OnImportClick" IsEnabled="{Binding CanEdit}"
-                    Content="{Binding [Replay_Import], Source={x:Static i18n:I18nService.Instance}}"/>
-            <Button Grid.Column="2" Classes="ToolbarActionBtn" Command="{Binding OpenFolderCommand}" IsEnabled="{Binding CanEdit}"
-                    ToolTip.Tip="{Binding [Replay_OpenFolder], Source={x:Static i18n:I18nService.Instance}}">
-                <PathIcon Data="M928 352v-48c0-35.3-28.7-64-64-64H485.2c-21 0-40.7-10.3-52.6-27.6l-61.5-88.9c-12-17.3-31.6-27.6-52.6-27.6H64c-35.3 0-64 28.7-64 64v656c0 70.7 57.3 128 128 128h638c57.8 0 108.5-38.8 123.6-94.6L928 707.2l74.2-274.5c11-40.7-19.6-80.7-61.8-80.7H928zM80 160h230.1c5.3 0 10.2 2.6 13.2 6.9l50.6 73.1H80c-8.8 0-16-7.2-16-16v-48c0-8.8 7.2-16 16-16z m0 144h768c8.8 0 16 7.2 16 16v32H209c-28.9 0-54.2 19.4-61.8 47.3L79.7 649c-2.4 9-15.7 7.3-15.7-2.1V320c0-8.8 7.2-16 16-16z m784 394.7l-36.2 134c-7.5 27.9-32.9 47.3-61.8 47.3H125.4c-21.1 0-36.4-20-30.9-40.3l111.3-411.8c1.9-7 8.2-11.8 15.4-11.8h698.3c10.5 0 18.2 10 15.4 20.2l-7 25.7L864 698.7z"/>
+            <Button Classes="Import" Grid.Column="1" Click="OnImportClick" IsEnabled="{Binding CanEdit}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <PathIcon Data="M11 4H13V11H20V13H13V20H11V13H4V11H11Z" Width="14" Height="14" Foreground="{DynamicResource SvgIconContrastBrush}"/>
+                    <TextBlock Text="{Binding [Replay_Import], Source={x:Static i18n:I18nService.Instance}}" FontSize="14"
+                               Foreground="{DynamicResource SvgIconContrastBrush}" VerticalAlignment="Center"/>
+                </StackPanel>
             </Button>
-            <Button Grid.Column="3" Command="{Binding RefreshCommand}" IsEnabled="{Binding CanEdit}"
-                    Content="{Binding [OnlineLobby_Refresh], Source={x:Static i18n:I18nService.Instance}}"/>
+            <Button Grid.Column="2" Classes="Folder" Width="38" Command="{Binding OpenFolderCommand}" IsEnabled="{Binding CanEdit}"
+                    AutomationProperties.Name="{Binding [Replay_OpenFolder], Source={x:Static i18n:I18nService.Instance}}"
+                    ToolTip.Tip="{Binding [Replay_OpenFolder], Source={x:Static i18n:I18nService.Instance}}">
+                <PathIcon Data="M3 3H9L12 6H21A2 2 0 0 1 23 8V19A2 2 0 0 1 21 21H3A2 2 0 0 1 1 19V5A2 2 0 0 1 3 3ZM3 5V9H21V8H11L8 5ZM3 11V19H21V11Z"
+                          Width="18" Height="16" Foreground="{DynamicResource SvgIconBrush}"/>
+            </Button>
+            <Button Grid.Column="3" Theme="{StaticResource RefreshButton}"
+                    ToolTip.Tip="{Binding [Str_108], Source={x:Static i18n:I18nService.Instance}}"
+                    AutomationProperties.Name="{Binding [Str_108], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding RefreshCommand}" IsEnabled="{Binding CanEdit}"/>
         </Grid>
         <Grid Grid.Row="3">
             <ScrollViewer Name="ReplayScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <ItemsControl ItemsSource="{Binding Replays}" Margin="0,0,8,0">
+                <ItemsControl ItemsSource="{Binding Replays}" Margin="0,1,9,1">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="models:ReplayInfo">
-                        <Border Classes="ReplayCard" BorderThickness="1" CornerRadius="14" Padding="18,15" Margin="0,0,0,10">
-                                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="7" ColumnSpacing="20">
-                                    <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                                               Foreground="{DynamicResource CardTextMainBrush}" ToolTip.Tip="{Binding Title}"/>
-                                    <Button Classes="Delete" Grid.Column="1" Grid.RowSpan="2" Tag="{Binding}" Click="OnDeleteClick"
-                                            Content="{Binding [Replay_Delete], Source={x:Static i18n:I18nService.Instance}}"
-                                            VerticalAlignment="Top" ToolTip.Tip="{Binding FilePath}"/>
-                                    <TextBlock Grid.Row="1" Text="{Binding ChartDetails}" ToolTip.Tip="{Binding ChartDetails}" TextTrimming="CharacterEllipsis"
-                                               Foreground="{DynamicResource CardTextSubBrush}" FontSize="13"/>
-                                    <Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                        <StackPanel Spacing="4">
-                                            <TextBlock Text="{Binding Player}" ToolTip.Tip="{Binding Player}" FontWeight="SemiBold" Foreground="{DynamicResource CardTextMainBrush}" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="{Binding Character}" ToolTip.Tip="{Binding Character}" FontSize="13" Foreground="{DynamicResource CardTextSubBrush}" TextTrimming="CharacterEllipsis"/>
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center" IsVisible="{Binding IsValid}">
-                                            <TextBlock Text="{Binding Score}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource CardTextMainBrush}" VerticalAlignment="Top"/>
-                                            <StackPanel Spacing="4">
-                                                <TextBlock Text="{Binding Accuracy}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource ThemeAccentBrush}"/>
-                                                <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="6" Padding="7,3"
-                                                        HorizontalAlignment="Right" IsVisible="{Binding HasResultBadge}">
-                                                    <TextBlock Text="{Binding ResultBadge}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource ThemeAccentBrush}"/>
-                                                </Border>
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </Grid>
-                                    <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Text="{Binding Judgements}" FontSize="13" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource CardTextSubBrush}" IsVisible="{Binding IsValid}"/>
-                                    <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Text="{Binding Error}" FontSize="13" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource CardTextSubBrush}" IsVisible="{Binding !IsValid}"/>
-                                <Border Grid.Row="4" Grid.ColumnSpan="2" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ShellOutlineBrush}" Padding="0,10,0,0" Margin="0,4,0,0">
-                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                            <TextBlock Text="{Binding Recorded}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Recorded}" FontSize="12" Foreground="{DynamicResource CardTextSubBrush}"/>
-                                            <TextBlock Grid.Column="1" Text="{Binding SizeText}" FontSize="12" Foreground="{DynamicResource CardTextSubBrush}"/>
+                            <Border Classes="ReplayCard" BorderThickness="1" CornerRadius="15" Padding="11,10" Margin="0,0,0,10" Height="110">
+                                <Grid ColumnDefinitions="86,1.36*,*,246,32" ColumnSpacing="14">
+                                    <Border Background="{DynamicResource ControlBgBrush}" CornerRadius="10" ClipToBounds="True" Height="86">
+                                        <Panel>
+                                            <Panel Classes="Art" IsVisible="{Binding IsValid}">
+                                                <controls:AlbumSleeve Title="{Binding Title}"/>
+                                                <asyncImageLoader:AdvancedImage Source="{Binding CoverUrl}" Stretch="UniformToFill"
+                                                        IsVisible="{Binding CoverUrl, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                            </Panel>
+                                            <PathIcon IsVisible="{Binding !IsValid}" Foreground="{DynamicResource SoftDangerBrush}" Width="27" Height="27"
+                                                      Data="M12 1A11 11 0 1 0 12 23A11 11 0 1 0 12 1ZM12 3A9 9 0 1 1 12 21A9 9 0 1 1 12 3ZM11 6H13V14H11ZM11 16H13V18H11Z"/>
+                                            <Border IsVisible="{Binding HasResultBadge}" Background="#E01C1424" Padding="7,2" CornerRadius="6"
+                                                    HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="5">
+                                                <TextBlock Text="{Binding ResultBadge}" FontFamily="Segoe UI" FontSize="12" FontWeight="Bold" Foreground="#FF96C1"/>
+                                            </Border>
+                                        </Panel>
+                                    </Border>
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6" IsVisible="{Binding IsValid}">
+                                        <TextBlock Text="{Binding Title}" ToolTip.Tip="{Binding Title}" FontSize="17" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding ChartDetails}" Classes="Meta" ToolTip.Tip="{Binding ChartDetails}"/>
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="7" Margin="0,3,0,0" HorizontalAlignment="Left" ToolTip.Tip="{Binding FilePath}">
+                                            <PathIcon Width="12" Height="12" Foreground="{DynamicResource ThemeTextTertiaryBrush}"
+                                                      Data="M12 1A11 11 0 1 1 12 23A11 11 0 1 1 12 1ZM12 3A9 9 0 1 0 12 21A9 9 0 1 0 12 3ZM11 6H13V11.5L17 14L16 15.7L11 12.6Z"/>
+                                            <TextBlock Grid.Column="1" Classes="Meta" Text="{Binding Recorded}" FontFamily="Segoe UI" ToolTip.Tip="{Binding Recorded}"/>
+                                            <TextBlock Grid.Column="2" Classes="Meta" Text="{Binding SizeText}" FontFamily="Segoe UI" Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
                                         </Grid>
-                                </Border>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="7" IsVisible="{Binding IsValid}">
+                                        <Grid ColumnDefinitions="46,*" ColumnSpacing="9">
+                                            <Panel Width="46" Height="42">
+                                                <Border Width="39" Height="39" HorizontalAlignment="Left" VerticalAlignment="Top" ClipToBounds="True"
+                                                        CornerRadius="20" Background="{DynamicResource AccentSoftBrush}">
+                                                    <Panel>
+                                                        <PathIcon Width="17" Height="17" Foreground="{DynamicResource ThemeAccentBrush}"
+                                                                  IsVisible="{Binding Avatar, Converter={x:Static ObjectConverters.IsNull}}"
+                                                                  Data="M12 2A5 5 0 1 0 12 12A5 5 0 1 0 12 2ZM2 22A10 8 0 0 1 22 22H20A8 6 0 0 0 4 22Z"/>
+                                                        <Image Source="{Binding Avatar}" Stretch="UniformToFill"/>
+                                                    </Panel>
+                                                </Border>
+                                                <Border Width="21" Height="21" CornerRadius="11" Background="{DynamicResource CardBgBrush}" ClipToBounds="True"
+                                                        HorizontalAlignment="Right" VerticalAlignment="Bottom" IsVisible="{Binding Elfin, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                                    <Image Source="{Binding Elfin}" Stretch="UniformToFill"/>
+                                                </Border>
+                                            </Panel>
+                                            <TextBlock Grid.Column="1" Text="{Binding Player}" FontSize="15" FontWeight="SemiBold" ToolTip.Tip="{Binding Player}"/>
+                                        </Grid>
+                                        <TextBlock Text="{Binding Character}" Classes="Meta" ToolTip.Tip="{Binding Character}"/>
+                                    </StackPanel>
+                                    <Grid Grid.Column="3" RowDefinitions="Auto,Auto" RowSpacing="5" VerticalAlignment="Center" IsVisible="{Binding IsValid}">
+                                        <Grid ColumnDefinitions="*,*" Margin="5,0">
+                                            <TextBlock Text="{Binding Score}" FontSize="20" FontWeight="SemiBold" FontFamily="Segoe UI"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Accuracy}" FontSize="21" FontWeight="Bold" FontFamily="Segoe UI"
+                                                       Foreground="{DynamicResource ThemeAccentBrush}" HorizontalAlignment="Right"/>
+                                        </Grid>
+                                        <Grid Grid.Row="1" Classes="Metrics" ColumnDefinitions="56,52,50,*" RowDefinitions="Auto,Auto" ToolTip.Tip="{Binding Judgements}">
+                                            <TextBlock Classes="Meta" Text="Perfect"/>
+                                            <TextBlock Grid.Column="1" Classes="Meta" Text="Great"/>
+                                            <TextBlock Grid.Column="2" Classes="Meta" Text="Miss"/>
+                                            <TextBlock Grid.Column="3" Classes="Meta" Text="Max Combo"/>
+                                            <TextBlock Grid.Row="1" Text="{Binding Perfect}"/>
+                                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Great}"/>
+                                            <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding Miss}"/>
+                                            <TextBlock Grid.Row="1" Grid.Column="3" Text="{Binding MaxCombo}"/>
+                                        </Grid>
+                                    </Grid>
+                                    <StackPanel Grid.Column="1" Grid.ColumnSpan="3" VerticalAlignment="Center" Spacing="6" IsVisible="{Binding !IsValid}">
+                                        <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" ToolTip.Tip="{Binding FilePath}"/>
+                                        <TextBlock Text="{Binding Error}" Classes="Meta" ToolTip.Tip="{Binding Error}"/>
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <TextBlock Text="{Binding [Replay_Invalid], Source={x:Static i18n:I18nService.Instance}}" Foreground="{DynamicResource SoftDangerBrush}"/>
+                                            <TextBlock Text="{Binding SizeText}" Classes="Meta" FontFamily="Segoe UI"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <Button Classes="Delete" Grid.Column="4" Tag="{Binding}" Click="OnDeleteClick" VerticalAlignment="Center"
+                                            AutomationProperties.Name="{Binding [Replay_Delete], Source={x:Static i18n:I18nService.Instance}}"
+                                            ToolTip.Tip="{Binding [Replay_Delete], Source={x:Static i18n:I18nService.Instance}}">
+                                        <PathIcon Width="15" Height="17"
+                                                  Data="M9 2H15L16 4H21V6H3V4H8ZM5 8H7L8 20H16L17 8H19L18 20Q18 22 16 22H8Q6 22 6 20ZM9 8H11V18H9ZM13 8H15V18H13Z"/>
+                                    </Button>
                                 </Grid>
                             </Border>
                         </DataTemplate>
@@ -177,8 +223,7 @@
                 </ItemsControl>
             </ScrollViewer>
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16" IsVisible="{Binding IsEmpty}">
-                <PathIcon Width="46" Height="46" Foreground="{DynamicResource ThemeAccentBrush}"
-                          Data="M12 2A10 10 0 1 1 2 12H4A8 8 0 1 0 6.2 6.5L9 9H2V2L4.7 5A10 10 0 0 1 12 2ZM10 8L16 12L10 16Z"/>
+                <controls:ChartEmptyArt HorizontalAlignment="Center"/>
                 <TextBlock Text="{Binding [Replay_Empty], Source={x:Static i18n:I18nService.Instance}}" FontSize="16" TextWrapping="Wrap" TextAlignment="Center"
                            HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource ThemeTextSubBrush}"/>
             </StackPanel>
@@ -186,7 +231,7 @@
                          Foreground="{DynamicResource ThemeAccentBrush}"/>
         </Grid>
         <Grid Name="ReplayFooter" Grid.Row="4" ColumnDefinitions="*,Auto,*" ColumnSpacing="12">
-            <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Status}" VerticalAlignment="Center"/>
             <Border Grid.Column="1" CornerRadius="12" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource ShellOutlineBrush}"
                     BorderThickness="1" Padding="8,3" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <StackPanel Name="ReplayPagination" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Center">

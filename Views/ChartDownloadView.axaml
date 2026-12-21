@@ -230,19 +230,8 @@
                     </StackPanel>
 
                     <!-- 刷新按钮 -->
-                    <Button Command="{Binding ReloadCurrentPageCommand}" 
-                            Background="{DynamicResource ControlBgBrush}"
-                            Foreground="{DynamicResource SvgIconBrush}"
-                            BorderBrush="{DynamicResource SvgIconBrush}"
-                            BorderThickness="1"
-                            CornerRadius="16"
-                            Padding="22,10" FontSize="14" FontWeight="SemiBold"
-                            HorizontalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <PathIcon Data="M512 0c141.385 0 269.41 57.308 362.039 149.937l83.945-83.945c15.114-15.114 40.941-4.417 40.941 16.971v271.074c0 14.137-11.46 25.597-25.597 25.597h-271.074c-21.388 0-32.085-25.827-16.971-40.941l95.539-95.539c-73.491-73.491-174.607-118.956-286.039-118.956-224.234 0-406.403 182.169-406.403 406.403s182.169 406.403 406.403 406.403c141.385 0 269.41-57.308 362.039-149.937 15.114-15.114 40.941-4.417 40.941 16.971s-10.826 31.11-25.94 46.224c-109.117 109.117-259.945 176.431-426.452 176.431-335.791 0-608-272.209-608-608s272.209-608 608-608z" Width="14" Height="14"/>
-                            <TextBlock Text="{Binding [Str_062], Source={x:Static i18n:I18nService.Instance}}" FontWeight="Bold"/>
-                        </StackPanel>
-                    </Button>
+                    <Button Theme="{StaticResource ReloadButton}" Command="{Binding ReloadCurrentPageCommand}"
+                            Content="{Binding [Str_062], Source={x:Static i18n:I18nService.Instance}}"/>
                 </StackPanel>
 
                 <!-- 谱面列表滚动区域 -->

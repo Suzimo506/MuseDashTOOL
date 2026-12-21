@@ -51,6 +51,9 @@ public partial class OnlineLobbyViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private string _viewerChatText = "";
     [ObservableProperty] private string _viewerChatCooldownText = "";
 
+    public Avalonia.Media.IImage? LobbyLeft => GameArtwork.Character(4);
+    public Avalonia.Media.IImage? LobbyCenter => GameArtwork.Character(0);
+    public Avalonia.Media.IImage? LobbyRight => GameArtwork.Character(8);
     public IReadOnlyList<string> Phrases => PhraseKeys.Select(L).ToArray();
     public bool SelectedNodeHasRooms => SelectedNode?.HasRooms == true;
     public bool HasSelectedRoom => SelectedRoom != null;
@@ -275,12 +278,14 @@ public partial class OnlineLobbyViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(SelectedNodeHasRooms));
     }
 
-    partial void OnSelectedRoomChanged(EnsembleLobbyRoom? value)
+    partial void OnSelectedRoomChanged(EnsembleLobbyRoom? oldValue, EnsembleLobbyRoom? newValue)
     {
+        if (oldValue != null) oldValue.IsSelected = false;
+        if (newValue != null) newValue.IsSelected = true;
         OnPropertyChanged(nameof(HasSelectedRoom));
         OnPropertyChanged(nameof(CanSendPhrase));
         OnPropertyChanged(nameof(CanSendViewerChat));
-        _ = ReportWatchingRoomAsync(value);
+        _ = ReportWatchingRoomAsync(newValue);
     }
 
     partial void OnViewerChatTextChanged(string value)
@@ -436,7 +441,8 @@ public partial class OnlineLobbyViewModel : ViewModelBase, IDisposable
         room.IsPlaying = lobby.IsPlaying;
         room.Goal = lobby.Goal;
         room.WatcherCount = lobby.WatcherCount;
-        room.CurrentBattleEntry = FormatEntry(lobby.CurrentBattleEntry);
+        room.CurrentBattleEntry = FormatEntry(lobby.CurrentBattleEntry, out var uid);
+        room.OfficialUid = uid;
         MergePlayers(room, lobby.Players ?? Array.Empty<MdtLobbyPlayerEntry>());
         if (lobby.Chats != null)
         {
@@ -860,11 +866,14 @@ public partial class OnlineLobbyViewModel : ViewModelBase, IDisposable
             .Replace("\n", "");
     }
 
-    private static string FormatEntry(string? entry)
+    private static string FormatEntry(string? entry, out string uid)
     {
+        uid = "";
         if (string.IsNullOrWhiteSpace(entry)) return L("OnlineLobby_NoSongSelected");
 
         var parts = entry.Split('#');
+        if (MDEN.Protocol.Rules.ChartSelectionRules.IsRecommendableOfficialUid(parts[0]))
+            uid = parts[0];
         if (parts.Length >= 4 && int.TryParse(parts[1], out var difficulty))
         {
             return $"{DecodeEntryPart(parts[3])} #{difficulty}";

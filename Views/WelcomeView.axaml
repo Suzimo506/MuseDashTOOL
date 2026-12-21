@@ -15,12 +15,13 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="VerticalAlignment" Value="Stretch"/>
-            <Setter Property="Padding" Value="18,14"/>
+            <Setter Property="Padding" Value="15,8"/>
+            <Setter Property="ClipToBounds" Value="False"/>
             <Setter Property="Template">
                 <ControlTemplate>
                     <Border Name="Surface" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}"
                             BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
-                            Background="{TemplateBinding Background}" RenderTransform="translateY(0px)">
+                            Background="{TemplateBinding Background}">
                         <Border.Transitions>
                             <Transitions>
                                 <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16" Easing="CubicEaseOut"/>
@@ -32,6 +33,9 @@
                     </Border>
                 </ControlTemplate>
             </Setter>
+            <Style Selector="^ /template/ Border#Surface">
+                <Setter Property="RenderTransform" Value="translateY(0px)"/>
+            </Style>
             <Style Selector="^:pointerover /template/ Border#Surface">
                 <Setter Property="RenderTransform" Value="translateY(-3px)"/>
                 <Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/>
@@ -46,7 +50,7 @@
         <ControlTheme x:Key="HomeLink" TargetType="Button" BasedOn="{StaticResource HomeAction}">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="Padding" Value="6,8"/>
+            <Setter Property="Padding" Value="6,5"/>
             <Style Selector="^:pointerover /template/ Border#Surface">
                 <Setter Property="BorderBrush" Value="Transparent"/>
                 <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
@@ -91,291 +95,283 @@
         </Style>
     </UserControl.Styles>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="3,3,5,3" MinHeight="690">
-            <Border CornerRadius="22" ClipToBounds="True" Height="228" BorderThickness="1" BorderBrush="#45FF9BBF">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,30%">
-                        <GradientStop Color="#302235" Offset="0"/>
-                        <GradientStop Color="#361D35" Offset="0.35"/>
-                        <GradientStop Color="#A33267" Offset="0.77"/>
-                        <GradientStop Color="#682650" Offset="1"/>
-                    </LinearGradientBrush>
-                </Border.Background>
-                <Grid ColumnDefinitions="*,1.07*">
-                    <Panel Grid.ColumnSpan="2" ClipToBounds="True" IsHitTestVisible="False">
-                        <Panel.OpacityMask>
-                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
-                                <GradientStop Color="Transparent" Offset="0.35"/>
-                                <GradientStop Color="Black" Offset="0.53"/>
-                            </LinearGradientBrush>
-                        </Panel.OpacityMask>
-                        <Grid Width="590" Height="228" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <controls:WelcomeDisc Width="590" Height="340" VerticalAlignment="Center" Margin="0,-56"/>
-                            <Border Width="118" Height="118" HorizontalAlignment="Left" Margin="281,0,0,0"
-                                    VerticalAlignment="Center" ClipToBounds="True" CornerRadius="59">
-                                <Image Source="/Assets/MuseDashTOOL.ico" RenderOptions.BitmapInterpolationMode="HighQuality"/>
-                            </Border>
-                            <PathIcon Margin="138,46,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Width="18" Height="18"
-                                      Foreground="#FFE8F4" Data="M0 10Q9 9 10 0Q11 9 20 10Q11 11 10 20Q9 11 0 10"/>
-                            <PathIcon Margin="0,0,75,36" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="14" Height="14"
-                                      Foreground="#FFC5E2" Data="M0 10Q9 9 10 0Q11 9 20 10Q11 11 10 20Q9 11 0 10"/>
-                        </Grid>
-                    </Panel>
-                    <StackPanel VerticalAlignment="Center" Margin="32,0,0,0">
-                        <StackPanel Orientation="Horizontal" Spacing="9">
-                            <PathIcon Data="M0 7H2V15H0ZM5 2H7V20H5ZM10 5H12V17H10ZM15 0H17V22H15ZM20 8H22V14H20Z"
-                                      Foreground="#FF89B8" Width="18" Height="18"/>
-                            <TextBlock Text="{Binding [Str_397], Source={x:Static i18n:I18nService.Instance}}"
-                                       Foreground="#FFA2C9" FontSize="14" LetterSpacing="1.2" FontWeight="Bold"/>
-                        </StackPanel>
-                        <TextBlock Text="{Binding GreetingText}" ToolTip.Tip="{Binding GreetingText}" Foreground="#FFFAFE"
-                                   FontSize="31" FontWeight="Bold" Margin="0,9,0,5" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding SubtitleText}" Foreground="#E1CEDF" FontSize="15" TextWrapping="Wrap"/>
-                        <Button Theme="{StaticResource HomeAction}" Command="{Binding LaunchGameCommand}" HorizontalAlignment="Left"
-                                Background="#FF86B7" BorderBrush="#FFFFB6D4" CornerRadius="13" Margin="0,22,0,0" Padding="24,12">
-                            <StackPanel Orientation="Horizontal" Spacing="12">
-                                <PathIcon Data="M4 3Q2 2 2 5V19Q2 22 4 21L18 13Q20 12 18 11Z"
-                                          Width="15" Height="15" Foreground="#341324"/>
-                                <TextBlock Text="{Binding [Str_326], Source={x:Static i18n:I18nService.Instance}}"
-                                           FontSize="16" FontWeight="Bold" Foreground="#341324"/>
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top" Spacing="8" Margin="0,16,16,0">
-                        <Button x:Name="SupportBanner" Theme="{StaticResource HomeAction}" Background="#65213F" BorderBrush="#45FFFFFF"
-                                Command="{Binding NavigateToCommand}" CommandParameter="Sponsor" Padding="10,7" CornerRadius="10">
-                            <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
-                                <PathIcon Width="14" Height="14" Foreground="#FF9DC5" Data="M12 21.35L10.55 20.03C5.4 15.36 2 12.28 2 8.5C2 5.42 4.42 3 7.5 3C9.24 3 10.91 3.81 12 5.09C13.09 3.81 14.76 3 16.5 3C19.58 3 22 5.42 22 8.5C22 12.28 18.6 15.36 13.45 20.03Z"/>
-                                <TextBlock Text="{Binding [Str_338], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" FontWeight="SemiBold" Foreground="White"/>
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="StarBanner" Theme="{StaticResource HomeAction}" Background="#3D243A" BorderBrush="#45FFFFFF"
-                                Command="{Binding OpenUrlCommand}" CommandParameter="{StaticResource ProjectUrl}" Padding="10,7" CornerRadius="10">
-                            <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
-                                <PathIcon Width="14" Height="14" Foreground="#FFDA87" Data="M12,1 L15.4,8 L23,9 L17.5,14.4 L18.8,22 L12,18.4 L5.2,22 L6.5,14.4 L1,9 L8.6,8 Z"/>
-                                <TextBlock Text="Star" FontSize="13" FontWeight="SemiBold" Foreground="White"/>
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-            <Border Grid.Row="1" Background="{DynamicResource AccentSoftBrush}" IsVisible="{Binding HasNews}" CornerRadius="12"
-                    Padding="16,13" Margin="0,14,0,0">
-                <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="12">
-                    <PathIcon Width="17" Height="17" Foreground="{DynamicResource SvgIconBrush}"
-                              Data="M2 7H8L19 2V20L8 15H7L9 22H5L3 15H2Q0 15 0 13V9Q0 7 2 7ZM21 7Q27 11 21 15Z"/>
-                    <TextBlock Grid.Column="1" Text="{Binding NewsTitle}" FontSize="14" MaxWidth="215" TextWrapping="Wrap"
-                               FontWeight="SemiBold" Foreground="{DynamicResource SvgIconBrush}" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="2" Classes="Caption" Text="{Binding NewsContent}" VerticalAlignment="Center" LineHeight="20"/>
-                    <Button Grid.Column="3" IsVisible="{Binding HasNewsUrl}" Command="{Binding OpenUrlCommand}" Padding="5,2"
-                            Theme="{StaticResource HomeLink}" CommandParameter="{Binding NewsUrl}">
-                        <TextBlock Text="{Binding [Str_327], Source={x:Static i18n:I18nService.Instance}}" FontSize="13"
-                                   Foreground="{DynamicResource ThemeAccentBrush}"/>
-                    </Button>
-                </Grid>
-            </Border>
-
-            <Grid Grid.Row="2" ColumnDefinitions="1.22*,*" ColumnSpacing="24" RowDefinitions="Auto,Auto" RowSpacing="14" Margin="0,24,0,19">
-                <TextBlock Classes="Section" Text="{Binding [Str_328], Source={x:Static i18n:I18nService.Instance}}"/>
-                <TextBlock Grid.Column="1" Classes="Section" Text="{Binding [Str_319], Source={x:Static i18n:I18nService.Instance}}"/>
-                <Grid Grid.Row="1" ColumnDefinitions="*,*" RowDefinitions="*,*" RowSpacing="12" ColumnSpacing="12">
-
-                    <Button Grid.Column="0" Grid.Row="0" Theme="{StaticResource HomeAction}" CornerRadius="15" MinHeight="126"
-                            Command="{Binding NavigateToCommand}" CommandParameter="ModManager">
-                        <StackPanel Spacing="5">
-                            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,5">
-                                <PathIcon Data="M406.186667 120.874667a213.418667 213.418667 0 0 1 211.669333 0l3.370667 1.92a42.666667 42.666667 0 0 1-42.368 74.112l-3.370667-1.92a128.042667 128.042667 0 0 0-126.976 0L267.050667 298.666667a128 128 0 0 0-32.853334 26.794666l0.298667 0.170667L512 484.181333l277.504-158.549333c0.085333 0 0.170667-0.085333 0.256-0.170667A128 128 0 0 0 756.992 298.666667l-2.048-1.152a42.666667 42.666667 0 1 1 42.325333-74.069334l2.048 1.152a213.376 213.376 0 0 1 107.52 185.216v204.373334a213.333333 213.333333 0 0 1-107.52 185.173333l-181.461333 103.722667a213.376 213.376 0 0 1-211.669333 0l-3.413334-1.877334a42.666667 42.666667 0 0 1 42.410667-74.112l3.328 1.92a128 128 0 0 0 21.333333 9.728A42.88 42.88 0 0 1 469.333333 832v-273.92L202.666667 405.76c-0.042667 1.322667-0.128 2.688-0.128 4.053333v204.373334A128 128 0 0 0 267.093333 725.333333l2.048 1.152a42.666667 42.666667 0 0 1-42.368 74.069334l-2.005333-1.152a213.333333 213.333333 0 0 1-107.52-185.216v-204.373334a213.333333 213.333333 0 0 1 107.52-185.173333L406.186667 120.874667zM554.666667 558.08v273.92a42.368 42.368 0 0 1-0.597334 6.741333c7.338667-2.56 14.506667-5.802667 21.418667-9.728L756.992 725.333333a128 128 0 0 0 64.512-111.146666v-204.373334c0-1.365333-0.128-2.773333-0.170667-4.138666L554.666667 558.08z" Foreground="{DynamicResource SvgIconBrush}" Width="22" Height="22" HorizontalAlignment="Left"/>
-                                <PathIcon Grid.Column="1" Classes="Jump"/>
-                            </Grid>
-                            <TextBlock Classes="Title" Text="{Binding [Str_329], Source={x:Static i18n:I18nService.Instance}}"/>
-                            <TextBlock Classes="Caption" Text="{Binding [Str_330], Source={x:Static i18n:I18nService.Instance}}"/>
-                        </StackPanel>
-                    </Button>
-
-                    <Button Grid.Column="1" Grid.Row="0" Theme="{StaticResource HomeAction}" CornerRadius="15" MinHeight="126"
-                            Command="{Binding NavigateToCommand}" CommandParameter="ChartManager">
-                        <StackPanel Spacing="5">
-                            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,5">
-                                <PathIcon Data="M870.4 307.568V262.4a57.664 57.664 0 0 0-51.2-57.232V160a57.664 57.664 0 0 0-57.6-57.6H262.4a57.664 57.664 0 0 0-57.6 57.6v45.168A57.664 57.664 0 0 0 153.6 262.4v45.168A57.664 57.664 0 0 0 102.4 364.8v550.4a57.664 57.664 0 0 0 57.6 57.6h704a57.664 57.664 0 0 0 57.6-57.6V364.8a57.664 57.664 0 0 0-51.2-57.232zM262.4 153.6h499.2a6.4 6.4 0 0 1 6.4 6.4v44.8H256v-44.8a6.4 6.4 0 0 1 6.4-6.4z m-51.2 102.4h601.6a6.4 6.4 0 0 1 6.4 6.4v44.8H204.8v-44.8a6.4 6.4 0 0 1 6.4-6.4z m659.2 659.2a6.4 6.4 0 0 1-6.4 6.4H160a6.4 6.4 0 0 1-6.4-6.4V364.8a6.4 6.4 0 0 1 6.4-6.4h704a6.4 6.4 0 0 1 6.4 6.4zM620.304 536.336a83.136 83.136 0 0 0-29.456-24.256 92.456 92.456 0 0 1-12-16.128C566.184 474.4 563.352 450.888 563.2 434.96a25.6 25.6 0 0 0-25.6-25.36h-0.12A25.6 25.6 0 0 0 512 435.2v240.368c-14.976-6.4-32.424-9.968-51.2-9.968-57.424 0-102.4 33.736-102.4 76.8s44.976 76.8 102.4 76.8 102.4-33.736 102.4-76.8V555.672a24.624 24.624 0 0 0 3.464 1.664 30.768 30.768 0 0 1 13.032 10.192c6.648 8.656 8.664 18.864 9.272 24.184a25.6 25.6 0 0 0 50.864-5.824c-1.48-12.928-6.064-32.024-19.528-49.552zM460.8 768c-31.256 0-51.2-15.2-51.2-25.6s19.944-25.6 51.2-25.6 51.2 15.2 51.2 25.6-19.944 25.6-51.2 25.6z" Foreground="{DynamicResource SvgIconBrush}" Width="22" Height="22" HorizontalAlignment="Left"/>
-                                <PathIcon Grid.Column="1" Classes="Jump"/>
-                            </Grid>
-                            <TextBlock Classes="Title" Text="{Binding [Str_064], Source={x:Static i18n:I18nService.Instance}}"/>
-                            <TextBlock Classes="Caption" Text="{Binding [Str_331], Source={x:Static i18n:I18nService.Instance}}"/>
-                        </StackPanel>
-                    </Button>
-
-                    <Button Grid.Column="0" Grid.Row="1" Theme="{StaticResource HomeAction}" CornerRadius="15" MinHeight="126"
-                            Command="{Binding NavigateToCommand}" CommandParameter="ChartDownload">
-                        <StackPanel Spacing="5">
-                            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,5">
-                                <PathIcon Data="M498.347 824.32l-296.96-296.96c-11.947-11.947-3.414-34.133 13.653-34.133h160.427c11.946 0 20.48-8.534 20.48-20.48V54.613c0-11.946 8.533-20.48 20.48-20.48h189.44c11.946 0 20.48 8.534 20.48 20.48v418.134c0 11.946 8.533 20.48 20.48 20.48h160.426c18.774 0 27.307 22.186 13.654 34.133L525.653 824.32c-6.826 6.827-20.48 6.827-27.306 0zM916.48 989.867H107.52c-18.773 0-35.84-15.36-35.84-35.84 0-18.774 15.36-35.84 35.84-35.84h810.667c18.773 0 35.84 15.36 35.84 35.84-1.707 20.48-17.067 35.84-37.547 35.84z" Foreground="{DynamicResource SvgIconBrush}" Width="22" Height="22" HorizontalAlignment="Left"/>
-                                <PathIcon Grid.Column="1" Classes="Jump"/>
-                            </Grid>
-                            <TextBlock Classes="Title" Text="{Binding [Str_149], Source={x:Static i18n:I18nService.Instance}}"/>
-                            <TextBlock Classes="Caption" Text="{Binding [Str_332], Source={x:Static i18n:I18nService.Instance}}"/>
-                        </StackPanel>
-                    </Button>
-
-                    <Button Grid.Column="1" Grid.Row="1" Theme="{StaticResource HomeAction}" CornerRadius="15" MinHeight="126"
-                            Command="{Binding NavigateToCommand}" CommandParameter="Tutorial">
-                        <StackPanel Spacing="5">
-                            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,5">
-                                <PathIcon Data="M512 85.333333C276.266667 85.333333 85.333333 276.266667 85.333333 512s190.933333 426.666667 426.666667 426.666667 426.666667-190.933333 426.666667-426.666667S747.733333 85.333333 512 85.333333z m42.666667 640h-85.333334v-256h85.333334v256z m0-341.333333h-85.333334v-85.333333h85.333334v85.333333z" Foreground="{DynamicResource SvgIconBrush}" Width="22" Height="22" HorizontalAlignment="Left"/>
-                                <PathIcon Grid.Column="1" Classes="Jump"/>
-                            </Grid>
-                            <TextBlock Classes="Title" Text="{Binding [Str_151], Source={x:Static i18n:I18nService.Instance}}"/>
-                            <TextBlock Classes="Caption" Text="{Binding [Str_333], Source={x:Static i18n:I18nService.Instance}}"/>
-                        </StackPanel>
-                    </Button>
-
-                </Grid>
-                <Border Grid.Row="1" Grid.Column="1" Background="{DynamicResource CardBgBrush}" CornerRadius="15"
-                        BorderBrush="{DynamicResource ShellOutlineBrush}" BorderThickness="1" Padding="19,1">
-                    <Grid RowDefinitions="*,Auto,*,Auto,*,Auto,*">
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" VerticalAlignment="Center">
-                            <PathIcon Data="M128 256h768v85.333333H128V256z m85.333333 213.333333h597.333334v85.333334H213.333333v-85.333334z m128 213.333334h341.333334v85.333333H341.333333v-85.333333z" Width="20" Height="20" Foreground="{DynamicResource SvgIconBrush}"/>
-                            <TextBlock Grid.Column="1" Classes="Caption" Text="MelonLoader" FontSize="14" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="2" Classes="Count" Text="{Binding MelonLoaderVersion}" FontSize="16" MaxWidth="150" TextTrimming="CharacterEllipsis"
-                                       IsVisible="{Binding MelonLoaderVersion, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                            <TextBlock Grid.Column="2" Classes="Caption" VerticalAlignment="Center" Text="—"
-                                       IsVisible="{Binding MelonLoaderVersion, Converter={x:Static StringConverters.IsNullOrEmpty}}"/>
-                        </Grid>
-                        <Border Grid.Row="1" Classes="Divider"/>
-                        <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" VerticalAlignment="Center">
-                            <PathIcon Data="M406.186667 120.874667a213.418667 213.418667 0 0 1 211.669333 0l3.370667 1.92a42.666667 42.666667 0 0 1-42.368 74.112l-3.370667-1.92a128.042667 128.042667 0 0 0-126.976 0L267.050667 298.666667a128 128 0 0 0-32.853334 26.794666l0.298667 0.170667L512 484.181333l277.504-158.549333c0.085333 0 0.170667-0.085333 0.256-0.170667A128 128 0 0 0 756.992 298.666667l-2.048-1.152a42.666667 42.666667 0 1 1 42.325333-74.069334l2.048 1.152a213.376 213.376 0 0 1 107.52 185.216v204.373334a213.333333 213.333333 0 0 1-107.52 185.173333l-181.461333 103.722667a213.376 213.376 0 0 1-211.669333 0l-3.413334-1.877334a42.666667 42.666667 0 0 1 42.410667-74.112l3.328 1.92a128 128 0 0 0 21.333333 9.728A42.88 42.88 0 0 1 469.333333 832v-273.92L202.666667 405.76c-0.042667 1.322667-0.128 2.688-0.128 4.053333v204.373334A128 128 0 0 0 267.093333 725.333333l2.048 1.152a42.666667 42.666667 0 0 1-42.368 74.069334l-2.005333-1.152a213.333333 213.333333 0 0 1-107.52-185.216v-204.373334a213.333333 213.333333 0 0 1 107.52-185.173333L406.186667 120.874667zM554.666667 558.08v273.92a42.368 42.368 0 0 1-0.597334 6.741333c7.338667-2.56 14.506667-5.802667 21.418667-9.728L756.992 725.333333a128 128 0 0 0 64.512-111.146666v-204.373334c0-1.365333-0.128-2.773333-0.170667-4.138666L554.666667 558.08z" Width="20" Height="20" Foreground="{DynamicResource SvgIconBrush}"/>
-                            <StackPanel Grid.Column="1" Spacing="3">
-                                <TextBlock Classes="Caption" Text="Mods" FontSize="14"/>
-                                <TextBlock Classes="Caption" FontSize="12" Foreground="{DynamicResource ThemeTextTertiaryBrush}">
-                                    <Run Text="{Binding EnabledMods}"/> <Run Text="{Binding [Str_322], Source={x:Static i18n:I18nService.Instance}}"/><Run Text="{Binding DisabledMods}"/> <Run Text="{Binding [Str_323], Source={x:Static i18n:I18nService.Instance}}"/>
-                                </TextBlock>
-                            </StackPanel>
-                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                <TextBlock Classes="Count" Text="{Binding TotalMods}"/>
-                                <TextBlock Classes="Caption" Text="{Binding [Str_321], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Grid>
-                        <Border Grid.Row="3" Classes="Divider"/>
-                        <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" VerticalAlignment="Center">
-                            <PathIcon Data="M9 4L21 1V16A4 4 0 1 1 19 12.54V6L9 8V19A4 4 0 1 1 7 15.54V4.5Z" Width="20" Height="20" Foreground="{DynamicResource SvgIconBrush}"/>
-                            <TextBlock Grid.Column="1" Classes="Caption" Text="{Binding [Str_325], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" VerticalAlignment="Center"/>
-                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="5">
-                                <TextBlock Classes="Count" Text="{Binding TotalCharts}"/>
-                                <TextBlock Classes="Caption" Text="{Binding [Str_324], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Grid>
-                        <Border Grid.Row="5" Classes="Divider"/>
-                        <Grid Grid.Row="6" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="12" VerticalAlignment="Center">
-                            <PathIcon Data="M928 352v-48c0-35.3-28.7-64-64-64H485.2c-21 0-40.7-10.3-52.6-27.6l-61.5-88.9c-12-17.3-31.6-27.6-52.6-27.6H64c-35.3 0-64 28.7-64 64v656c0 70.7 57.3 128 128 128h638c57.8 0 108.5-38.8 123.6-94.6L928 707.2l74.2-274.5c11-40.7-19.6-80.7-61.8-80.7H928z" Width="20" Height="20" Foreground="{DynamicResource SvgIconBrush}"/>
-                            <TextBlock Grid.Column="1" Classes="Caption" Text="{Binding [Str_320], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="2" Text="{Binding GamePath}" ToolTip.Tip="{Binding GamePath}" FontSize="13" TextTrimming="CharacterEllipsis"
-                                       Foreground="{DynamicResource ThemeTextMainBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="2" Text="—" Classes="Caption" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                       IsVisible="{Binding GamePath, Converter={x:Static StringConverters.IsNullOrEmpty}}"/>
-                        </Grid>
+    <Grid RowDefinitions="0.76*,Auto,1.14*,Auto" Margin="3,3,5,3">
+        <Border CornerRadius="22" ClipToBounds="True" BorderThickness="1" BorderBrush="#45FF9BBF">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,30%">
+                    <GradientStop Color="#302235" Offset="0"/>
+                    <GradientStop Color="#361D35" Offset="0.35"/>
+                    <GradientStop Color="#A33267" Offset="0.77"/>
+                    <GradientStop Color="#682650" Offset="1"/>
+                </LinearGradientBrush>
+            </Border.Background>
+            <Grid ColumnDefinitions="*,1.07*">
+                <Panel Grid.ColumnSpan="2" ClipToBounds="True" IsHitTestVisible="False">
+                    <Panel.OpacityMask>
+                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                            <GradientStop Color="Transparent" Offset="0.35"/>
+                            <GradientStop Color="Black" Offset="0.53"/>
+                        </LinearGradientBrush>
+                    </Panel.OpacityMask>
+                    <Grid Width="590" Height="228" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <controls:WelcomeDisc Width="590" Height="340" VerticalAlignment="Center" Margin="0,-56"/>
+                        <Border Width="118" Height="118" HorizontalAlignment="Left" Margin="281,0,0,0"
+                                VerticalAlignment="Center" ClipToBounds="True" CornerRadius="59">
+                            <Image Source="/Assets/MuseDashTOOL.ico" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                        </Border>
+                        <PathIcon Margin="138,46,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Width="18" Height="18"
+                                  Foreground="#FFE8F4" Data="M0 10Q9 9 10 0Q11 9 20 10Q11 11 10 20Q9 11 0 10"/>
+                        <PathIcon Margin="0,0,75,36" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="14" Height="14"
+                                  Foreground="#FFC5E2" Data="M0 10Q9 9 10 0Q11 9 20 10Q11 11 10 20Q9 11 0 10"/>
                     </Grid>
-                </Border>
+                </Panel>
+                <StackPanel VerticalAlignment="Center" Margin="32,0,0,0">
+                    <StackPanel Orientation="Horizontal" Spacing="9">
+                        <PathIcon Data="M0 7H2V15H0ZM5 2H7V20H5ZM10 5H12V17H10ZM15 0H17V22H15ZM20 8H22V14H20Z"
+                                  Foreground="#FF89B8" Width="18" Height="18"/>
+                        <TextBlock Text="{Binding [Str_397], Source={x:Static i18n:I18nService.Instance}}"
+                                   Foreground="#FFA2C9" FontSize="14" LetterSpacing="1.2" FontWeight="Bold"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding GreetingText}" ToolTip.Tip="{Binding GreetingText}" Foreground="#FFFAFE"
+                               FontSize="31" FontWeight="Bold" Margin="0,6,0,3" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding SubtitleText}" Foreground="#E1CEDF" FontSize="15" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SubtitleText}"/>
+                    <Button Theme="{StaticResource HomeAction}" Command="{Binding LaunchGameCommand}" HorizontalAlignment="Left"
+                            Background="#FF86B7" BorderBrush="#FFFFB6D4" CornerRadius="13" Margin="0,14,0,0" Padding="22,9">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <PathIcon Data="M4 3Q2 2 2 5V19Q2 22 4 21L18 13Q20 12 18 11Z"
+                                      Width="15" Height="15" Foreground="#341324"/>
+                            <TextBlock Text="{Binding [Str_326], Source={x:Static i18n:I18nService.Instance}}"
+                                       FontSize="16" FontWeight="Bold" Foreground="#341324"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top" Spacing="8" Margin="0,16,16,0">
+                    <Button x:Name="SupportBanner" Theme="{StaticResource HomeAction}" Background="#65213F" BorderBrush="#45FFFFFF"
+                            Command="{Binding NavigateToCommand}" CommandParameter="Sponsor" Padding="10,7" CornerRadius="10">
+                        <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
+                            <PathIcon Width="14" Height="14" Foreground="#FF9DC5" Data="M12 21.35L10.55 20.03C5.4 15.36 2 12.28 2 8.5C2 5.42 4.42 3 7.5 3C9.24 3 10.91 3.81 12 5.09C13.09 3.81 14.76 3 16.5 3C19.58 3 22 5.42 22 8.5C22 12.28 18.6 15.36 13.45 20.03Z"/>
+                            <TextBlock Text="{Binding [Str_338], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" FontWeight="SemiBold" Foreground="White"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="StarBanner" Theme="{StaticResource HomeAction}" Background="#3D243A" BorderBrush="#45FFFFFF"
+                            Command="{Binding OpenUrlCommand}" CommandParameter="{StaticResource ProjectUrl}" Padding="10,7" CornerRadius="10">
+                        <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
+                            <PathIcon Width="14" Height="14" Foreground="#FFDA87" Data="M12,1 L15.4,8 L23,9 L17.5,14.4 L18.8,22 L12,18.4 L5.2,22 L6.5,14.4 L1,9 L8.6,8 Z"/>
+                            <TextBlock Text="Star" FontSize="13" FontWeight="SemiBold" Foreground="White"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
             </Grid>
-            <Border Grid.Row="4" BorderBrush="{DynamicResource ShellOutlineBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
-                <Grid ColumnDefinitions="1.06*,1.03*,1.06*,0.88*,1.05*,Auto" ColumnSpacing="6">
-                    <Button Grid.Column="0" Theme="{StaticResource HomeLink}"
-                            Command="{Binding OpenUrlCommand}"
-                            CommandParameter="{StaticResource ProjectUrl}">
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
-                            <Border Width="32" Height="32" CornerRadius="10"
-                                    Background="{DynamicResource AccentSoftBrush}" VerticalAlignment="Center">
-                                <PathIcon Data="M511.6 76.3C264.3 76.2 64 276.4 64 523.5 64 718.9 189.3 885 370.2 948c22.5 4.1 29.7-9.8 29.7-21.5 0-11.2-.6-48.2-.6-87.6-98.2 17.8-122.7-24-130.4-46-4.4-11.2-23.4-46-40-55.2-13.7-7.3-33.2-25.5-.5-26 30.7-.5 52.6 28.3 59.9 40 35.1 59 91.1 42.4 113.4 32.2 3.5-25 13.7-42.4 24.9-52.2-87-9.8-178.2-43.5-178.2-193 0-42.6 15.2-77.8 40-105.2-4-9.8-17.5-49.8 3.8-103.7 0 0 32.7-10.3 107.2 40.2 31.2-8.7 64.4-13 97.5-13.2 33.1.2 66.3 4.5 97.5 13.2 74.5-50.8 107.2-40.2 107.2-40.2 21.3 53.9 7.8 93.9 3.8 103.7 24.9 27.4 40 62.3 40 105.2 0 150-91.4 183.2-178.6 193 14 12.2 26.2 35.4 26.2 71.6 0 51.7-.5 93.4-.5 106.4 0 11.7 7.3 25.9 29.9 21.5C834.7 885 960 718.7 960 523.5 960 276.4 759.1 76.3 511.6 76.3z"
-                                          Width="17" Height="17" Foreground="{DynamicResource SvgIconBrush}"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                                <TextBlock TextTrimming="CharacterEllipsis" Text="{Binding [Str_334], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                <TextBlock TextTrimming="CharacterEllipsis" Text="{Binding [Str_335], Source={x:Static i18n:I18nService.Instance}}" FontSize="12"
-                                           Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
-                            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="1" Background="{DynamicResource AccentSoftBrush}" IsVisible="{Binding HasNews}" CornerRadius="12"
+                Padding="16,9" Margin="0,12,0,0">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="12">
+                <PathIcon Width="17" Height="17" Foreground="{DynamicResource SvgIconBrush}"
+                          Data="M2 7H8L19 2V20L8 15H7L9 22H5L3 15H2Q0 15 0 13V9Q0 7 2 7ZM21 7Q27 11 21 15Z"/>
+                <TextBlock Grid.Column="1" Text="{Binding NewsTitle}" FontSize="14" MaxWidth="215" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding NewsTitle}"
+                           FontWeight="SemiBold" Foreground="{DynamicResource SvgIconBrush}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Classes="Caption" Text="{Binding NewsContent}" VerticalAlignment="Center" LineHeight="20" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding NewsContent}"/>
+                <Button Grid.Column="3" IsVisible="{Binding HasNewsUrl}" Command="{Binding OpenUrlCommand}" Padding="5,2"
+                        Theme="{StaticResource HomeLink}" CommandParameter="{Binding NewsUrl}">
+                    <TextBlock Text="{Binding [Str_327], Source={x:Static i18n:I18nService.Instance}}" FontSize="13"
+                               Foreground="{DynamicResource ThemeAccentBrush}"/>
+                </Button>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="2" ColumnDefinitions="1.22*,*" ColumnSpacing="24" RowDefinitions="Auto,*" RowSpacing="10" Margin="0,16,0,14">
+            <TextBlock Classes="Section" Text="{Binding [Str_328], Source={x:Static i18n:I18nService.Instance}}"/>
+            <TextBlock Grid.Column="1" Classes="Section" Text="{Binding [Str_319], Source={x:Static i18n:I18nService.Instance}}"/>
+            <Grid Grid.Row="1" ColumnDefinitions="*,*" RowDefinitions="*,*" RowSpacing="12" ColumnSpacing="12">
+
+                <Button Grid.Column="0" Grid.Row="0" Theme="{StaticResource HomeAction}" CornerRadius="15"
+                        Command="{Binding NavigateToCommand}" CommandParameter="ModManager">
+                    <StackPanel Spacing="3">
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,2">
+                            <PathIcon Data="M406.186667 120.874667a213.418667 213.418667 0 0 1 211.669333 0l3.370667 1.92a42.666667 42.666667 0 0 1-42.368 74.112l-3.370667-1.92a128.042667 128.042667 0 0 0-126.976 0L267.050667 298.666667a128 128 0 0 0-32.853334 26.794666l0.298667 0.170667L512 484.181333l277.504-158.549333c0.085333 0 0.170667-0.085333 0.256-0.170667A128 128 0 0 0 756.992 298.666667l-2.048-1.152a42.666667 42.666667 0 1 1 42.325333-74.069334l2.048 1.152a213.376 213.376 0 0 1 107.52 185.216v204.373334a213.333333 213.333333 0 0 1-107.52 185.173333l-181.461333 103.722667a213.376 213.376 0 0 1-211.669333 0l-3.413334-1.877334a42.666667 42.666667 0 0 1 42.410667-74.112l3.328 1.92a128 128 0 0 0 21.333333 9.728A42.88 42.88 0 0 1 469.333333 832v-273.92L202.666667 405.76c-0.042667 1.322667-0.128 2.688-0.128 4.053333v204.373334A128 128 0 0 0 267.093333 725.333333l2.048 1.152a42.666667 42.666667 0 0 1-42.368 74.069334l-2.005333-1.152a213.333333 213.333333 0 0 1-107.52-185.216v-204.373334a213.333333 213.333333 0 0 1 107.52-185.173333L406.186667 120.874667zM554.666667 558.08v273.92a42.368 42.368 0 0 1-0.597334 6.741333c7.338667-2.56 14.506667-5.802667 21.418667-9.728L756.992 725.333333a128 128 0 0 0 64.512-111.146666v-204.373334c0-1.365333-0.128-2.773333-0.170667-4.138666L554.666667 558.08z" Foreground="{DynamicResource SvgIconBrush}" Width="22" Height="22" HorizontalAlignment="Left"/>
+                            <PathIcon Grid.Column="1" Classes="Jump"/>
                         </Grid>
-                    </Button>
-                    <Button Grid.Column="1" Theme="{StaticResource HomeLink}"
-                            Command="{Binding OpenUrlCommand}"
-                            CommandParameter="https://mdmc.moe">
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
-                            <Border Width="32" Height="32" CornerRadius="10"
-                                    Background="{DynamicResource AccentSoftBrush}" VerticalAlignment="Center">
-                                <Image Source="/Assets/mdmc.png"
-                                       Width="20" Height="20"
-                                       RenderOptions.BitmapInterpolationMode="HighQuality"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                                <TextBlock TextTrimming="CharacterEllipsis" Text="MDMC" FontSize="13" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                <TextBlock TextTrimming="CharacterEllipsis" Text="{Binding [Str_336], Source={x:Static i18n:I18nService.Instance}}" FontSize="12"
-                                           Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
-                            </StackPanel>
+                        <TextBlock Classes="Title" Text="{Binding [Str_329], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <TextBlock Classes="Caption" Text="{Binding [Str_330], Source={x:Static i18n:I18nService.Instance}}"/>
+                    </StackPanel>
+                </Button>
+
+                <Button Grid.Column="1" Grid.Row="0" Theme="{StaticResource HomeAction}" CornerRadius="15"
+                        Command="{Binding NavigateToCommand}" CommandParameter="ChartManager">
+                    <StackPanel Spacing="3">
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,2">
+                            <PathIcon Data="M870.4 307.568V262.4a57.664 57.664 0 0 0-51.2-57.232V160a57.664 57.664 0 0 0-57.6-57.6H262.4a57.664 57.664 0 0 0-57.6 57.6v45.168A57.664 57.664 0 0 0 153.6 262.4v45.168A57.664 57.664 0 0 0 102.4 364.8v550.4a57.664 57.664 0 0 0 57.6 57.6h704a57.664 57.664 0 0 0 57.6-57.6V364.8a57.664 57.664 0 0 0-51.2-57.232zM262.4 153.6h499.2a6.4 6.4 0 0 1 6.4 6.4v44.8H256v-44.8a6.4 6.4 0 0 1 6.4-6.4z m-51.2 102.4h601.6a6.4 6.4 0 0 1 6.4 6.4v44.8H204.8v-44.8a6.4 6.4 0 0 1 6.4-6.4z m659.2 659.2a6.4 6.4 0 0 1-6.4 6.4H160a6.4 6.4 0 0 1-6.4-6.4V364.8a6.4 6.4 0 0 1 6.4-6.4h704a6.4 6.4 0 0 1 6.4 6.4zM620.304 536.336a83.136 83.136 0 0 0-29.456-24.256 92.456 92.456 0 0 1-12-16.128C566.184 474.4 563.352 450.888 563.2 434.96a25.6 25.6 0 0 0-25.6-25.36h-0.12A25.6 25.6 0 0 0 512 435.2v240.368c-14.976-6.4-32.424-9.968-51.2-9.968-57.424 0-102.4 33.736-102.4 76.8s44.976 76.8 102.4 76.8 102.4-33.736 102.4-76.8V555.672a24.624 24.624 0 0 0 3.464 1.664 30.768 30.768 0 0 1 13.032 10.192c6.648 8.656 8.664 18.864 9.272 24.184a25.6 25.6 0 0 0 50.864-5.824c-1.48-12.928-6.064-32.024-19.528-49.552zM460.8 768c-31.256 0-51.2-15.2-51.2-25.6s19.944-25.6 51.2-25.6 51.2 15.2 51.2 25.6-19.944 25.6-51.2 25.6z" Foreground="{DynamicResource SvgIconBrush}" Width="22" Height="22" HorizontalAlignment="Left"/>
+                            <PathIcon Grid.Column="1" Classes="Jump"/>
                         </Grid>
-                    </Button>
-                    <Button Grid.Column="2" Theme="{StaticResource HomeLink}"
-                            Command="{Binding OpenUrlCommand}"
-                            CommandParameter="https://space.bilibili.com/289883561?spm_id_from=333.1007.0.0">
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
-                            <Border Width="32" Height="32" CornerRadius="10"
-                                    Background="{DynamicResource AccentSoftBrush}" VerticalAlignment="Center">
-                                <Image Source="/Assets/MuseDashTOOL.ico"
-                                       Width="16" Height="16"
-                                       RenderOptions.BitmapInterpolationMode="HighQuality"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                                <TextBlock TextTrimming="CharacterEllipsis" Text="MuseDashTOOL" FontSize="13" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                <TextBlock TextTrimming="CharacterEllipsis" Text="{Binding [Str_337], Source={x:Static i18n:I18nService.Instance}}" FontSize="12"
-                                           Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
-                            </StackPanel>
+                        <TextBlock Classes="Title" Text="{Binding [Str_064], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <TextBlock Classes="Caption" Text="{Binding [Str_331], Source={x:Static i18n:I18nService.Instance}}"/>
+                    </StackPanel>
+                </Button>
+
+                <Button Grid.Column="0" Grid.Row="1" Theme="{StaticResource HomeAction}" CornerRadius="15"
+                        Command="{Binding NavigateToCommand}" CommandParameter="ChartDownload">
+                    <StackPanel Spacing="3">
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,2">
+                            <PathIcon Data="M498.347 824.32l-296.96-296.96c-11.947-11.947-3.414-34.133 13.653-34.133h160.427c11.946 0 20.48-8.534 20.48-20.48V54.613c0-11.946 8.533-20.48 20.48-20.48h189.44c11.946 0 20.48 8.534 20.48 20.48v418.134c0 11.946 8.533 20.48 20.48 20.48h160.426c18.774 0 27.307 22.186 13.654 34.133L525.653 824.32c-6.826 6.827-20.48 6.827-27.306 0zM916.48 989.867H107.52c-18.773 0-35.84-15.36-35.84-35.84 0-18.774 15.36-35.84 35.84-35.84h810.667c18.773 0 35.84 15.36 35.84 35.84-1.707 20.48-17.067 35.84-37.547 35.84z" Foreground="{DynamicResource SvgIconBrush}" Width="22" Height="22" HorizontalAlignment="Left"/>
+                            <PathIcon Grid.Column="1" Classes="Jump"/>
                         </Grid>
-                    </Button>
-                    <Button x:Name="SupportLink" Grid.Column="3" Theme="{StaticResource HomeLink}"
-                            Command="{Binding NavigateToCommand}"
-                            CommandParameter="Sponsor"
-                            VerticalAlignment="Center"
-                            HorizontalAlignment="Stretch">
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
-                            <Border Width="32" Height="32" CornerRadius="10"
-                                    Background="{DynamicResource AccentSoftBrush}" VerticalAlignment="Center">
-                                <PathIcon Data="M12 21.35L10.55 20.03C5.4 15.36 2 12.28 2 8.5C2 5.42 4.42 3 7.5 3C9.24 3 10.91 3.81 12 5.09C13.09 3.81 14.76 3 16.5 3C19.58 3 22 5.42 22 8.5C22 12.28 18.6 15.36 13.45 20.03Z"
-                                          Width="17" Height="17" Foreground="{Binding #SupportLink.Foreground}"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                                <TextBlock TextTrimming="CharacterEllipsis" Text="{Binding [Str_338], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" FontWeight="SemiBold"
-                                           Foreground="{Binding #SupportLink.Foreground}"/>
-                                <TextBlock TextTrimming="CharacterEllipsis" Text="{Binding [Str_252], Source={x:Static i18n:I18nService.Instance}}" FontSize="12"
-                                           Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
-                            </StackPanel>
+                        <TextBlock Classes="Title" Text="{Binding [Str_149], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <TextBlock Classes="Caption" Text="{Binding [Str_332], Source={x:Static i18n:I18nService.Instance}}"/>
+                    </StackPanel>
+                </Button>
+
+                <Button Grid.Column="1" Grid.Row="1" Theme="{StaticResource HomeAction}" CornerRadius="15"
+                        Command="{Binding NavigateToCommand}" CommandParameter="Tutorial">
+                    <StackPanel Spacing="3">
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,2">
+                            <PathIcon Data="M512 85.333333C276.266667 85.333333 85.333333 276.266667 85.333333 512s190.933333 426.666667 426.666667 426.666667 426.666667-190.933333 426.666667-426.666667S747.733333 85.333333 512 85.333333z m42.666667 640h-85.333334v-256h85.333334v256z m0-341.333333h-85.333334v-85.333333h85.333334v85.333333z" Foreground="{DynamicResource SvgIconBrush}" Width="22" Height="22" HorizontalAlignment="Left"/>
+                            <PathIcon Grid.Column="1" Classes="Jump"/>
                         </Grid>
-                    </Button>
-                    <Button Grid.Column="4" Theme="{StaticResource HomeLink}"
-                            Command="{Binding OpenUrlCommand}"
-                            CommandParameter="https://qun.qq.com/universal-share/share?ac=1&amp;authKey=YhHRlhAB7QZyQ3FcX4Sy2QOD1XdUyMu26%2FRGmr8IBvYxvSv5hnl7YKB%2FjQ0Z5l2K&amp;busi_data=eyJncm91cENvZGUiOiIzMzE1Njg3ODMiLCJ0b2tlbiI6IlMyUktWUXFJU1lVelZaUENLYktvWWtvY2FyRVZnK1ZRMW14amRGRlFyMndKS2JpcFIyRFlMd1hkSHh4WDNWSU0iLCJ1aW4iOiIxOTc1ODM4NjAyIn0%3D&amp;data=nL9sb2jFJvI5JGoPB-pW8rqOIE09UChRBB6KDjicxobhAjZhLFkuz1FK-iqA5CEEiPM-jVsvOCYbH1hnJ_9o-Q&amp;svctype=4&amp;tempid=h5_group_info">
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
-                            <Border Width="32" Height="32" CornerRadius="10"
-                                    Background="{DynamicResource AccentSoftBrush}" VerticalAlignment="Center">
-                                <PathIcon Data="M824.8 613.2c-16-51.4-34.4-94.6-62.7-165.3C766.5 262.2 689.3 112 511.5 112 331.7 112 256.2 265.2 261 447.9c-28.4 70.8-46.7 113.7-62.7 165.3-34 109.5-23 154.8-14.6 155.8 18 2.2 70.1-82.4 70.1-82.4 0 49 25.2 112.9 79.8 159-26.4 8.1-85.7 29.9-71.6 53.8 11.4 19.3 196.2 12.3 249.5 6.3 53.3 6 238.1 13 249.5-6.3 14.1-23.8-45.3-45.7-71.6-53.8 54.6-46.2 79.8-110.1 79.8-159 0 0 52.1 84.6 70.1 82.4 8.5-1.1 19.5-46.4-14.5-155.8z"
-                                          Width="17" Height="17" Foreground="{DynamicResource SvgIconBrush}"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                                <TextBlock TextTrimming="CharacterEllipsis" Text="{Binding [Str_AboutCommunityTitle], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                <TextBlock TextTrimming="CharacterEllipsis" Text="QQ · 331568783" FontSize="12"
-                                           Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
-                            </StackPanel>
-                        </Grid>
-                    </Button>
-                    <!-- 右侧版本号 -->
-                    <TextBlock Grid.Column="5" Text="v1.5.8" FontSize="11"
-                               Foreground="{DynamicResource ThemeTextTertiaryBrush}"
-                               VerticalAlignment="Center" Opacity="0.8"
-                               x:CompileBindings="False"
-                               IsVisible="{Binding !$parent[Window].DataContext.IsSidebarExpanded}"/>
+                        <TextBlock Classes="Title" Text="{Binding [Str_151], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <TextBlock Classes="Caption" Text="{Binding [Str_333], Source={x:Static i18n:I18nService.Instance}}"/>
+                    </StackPanel>
+                </Button>
+
+            </Grid>
+            <Border Grid.Row="1" Grid.Column="1" Background="{DynamicResource CardBgBrush}" CornerRadius="15"
+                    BorderBrush="{DynamicResource ShellOutlineBrush}" BorderThickness="1" Padding="19,1">
+                <Grid RowDefinitions="*,Auto,*,Auto,*,Auto,*">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" VerticalAlignment="Center">
+                        <PathIcon Data="M128 256h768v85.333333H128V256z m85.333333 213.333333h597.333334v85.333334H213.333333v-85.333334z m128 213.333334h341.333334v85.333333H341.333333v-85.333333z" Width="20" Height="20" Foreground="{DynamicResource SvgIconBrush}"/>
+                        <TextBlock Grid.Column="1" Classes="Caption" Text="MelonLoader" FontSize="14" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Classes="Count" Text="{Binding MelonLoaderVersion}" FontSize="16" MaxWidth="150" TextTrimming="CharacterEllipsis"
+                                   IsVisible="{Binding MelonLoaderVersion, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        <TextBlock Grid.Column="2" Classes="Caption" VerticalAlignment="Center" Text="—"
+                                   IsVisible="{Binding MelonLoaderVersion, Converter={x:Static StringConverters.IsNullOrEmpty}}"/>
+                    </Grid>
+                    <Border Grid.Row="1" Classes="Divider"/>
+                    <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" VerticalAlignment="Center">
+                        <PathIcon Data="M406.186667 120.874667a213.418667 213.418667 0 0 1 211.669333 0l3.370667 1.92a42.666667 42.666667 0 0 1-42.368 74.112l-3.370667-1.92a128.042667 128.042667 0 0 0-126.976 0L267.050667 298.666667a128 128 0 0 0-32.853334 26.794666l0.298667 0.170667L512 484.181333l277.504-158.549333c0.085333 0 0.170667-0.085333 0.256-0.170667A128 128 0 0 0 756.992 298.666667l-2.048-1.152a42.666667 42.666667 0 1 1 42.325333-74.069334l2.048 1.152a213.376 213.376 0 0 1 107.52 185.216v204.373334a213.333333 213.333333 0 0 1-107.52 185.173333l-181.461333 103.722667a213.376 213.376 0 0 1-211.669333 0l-3.413334-1.877334a42.666667 42.666667 0 0 1 42.410667-74.112l3.328 1.92a128 128 0 0 0 21.333333 9.728A42.88 42.88 0 0 1 469.333333 832v-273.92L202.666667 405.76c-0.042667 1.322667-0.128 2.688-0.128 4.053333v204.373334A128 128 0 0 0 267.093333 725.333333l2.048 1.152a42.666667 42.666667 0 0 1-42.368 74.069334l-2.005333-1.152a213.333333 213.333333 0 0 1-107.52-185.216v-204.373334a213.333333 213.333333 0 0 1 107.52-185.173333L406.186667 120.874667zM554.666667 558.08v273.92a42.368 42.368 0 0 1-0.597334 6.741333c7.338667-2.56 14.506667-5.802667 21.418667-9.728L756.992 725.333333a128 128 0 0 0 64.512-111.146666v-204.373334c0-1.365333-0.128-2.773333-0.170667-4.138666L554.666667 558.08z" Width="20" Height="20" Foreground="{DynamicResource SvgIconBrush}"/>
+                        <StackPanel Grid.Column="1" Spacing="3">
+                            <TextBlock Classes="Caption" Text="Mods" FontSize="14"/>
+                            <TextBlock Classes="Caption" FontSize="12" Foreground="{DynamicResource ThemeTextTertiaryBrush}">
+                                <Run Text="{Binding EnabledMods}"/> <Run Text="{Binding [Str_322], Source={x:Static i18n:I18nService.Instance}}"/><Run Text="{Binding DisabledMods}"/> <Run Text="{Binding [Str_323], Source={x:Static i18n:I18nService.Instance}}"/>
+                            </TextBlock>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <TextBlock Classes="Count" Text="{Binding TotalMods}"/>
+                            <TextBlock Classes="Caption" Text="{Binding [Str_321], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
+                    <Border Grid.Row="3" Classes="Divider"/>
+                    <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" VerticalAlignment="Center">
+                        <PathIcon Data="M9 4L21 1V16A4 4 0 1 1 19 12.54V6L9 8V19A4 4 0 1 1 7 15.54V4.5Z" Width="20" Height="20" Foreground="{DynamicResource SvgIconBrush}"/>
+                        <TextBlock Grid.Column="1" Classes="Caption" Text="{Binding [Str_325], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="5">
+                            <TextBlock Classes="Count" Text="{Binding TotalCharts}"/>
+                            <TextBlock Classes="Caption" Text="{Binding [Str_324], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
+                    <Border Grid.Row="5" Classes="Divider"/>
+                    <Grid Grid.Row="6" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="12" VerticalAlignment="Center">
+                        <PathIcon Data="M928 352v-48c0-35.3-28.7-64-64-64H485.2c-21 0-40.7-10.3-52.6-27.6l-61.5-88.9c-12-17.3-31.6-27.6-52.6-27.6H64c-35.3 0-64 28.7-64 64v656c0 70.7 57.3 128 128 128h638c57.8 0 108.5-38.8 123.6-94.6L928 707.2l74.2-274.5c11-40.7-19.6-80.7-61.8-80.7H928z" Width="20" Height="20" Foreground="{DynamicResource SvgIconBrush}"/>
+                        <TextBlock Grid.Column="1" Classes="Caption" Text="{Binding [Str_320], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="{Binding GamePath}" ToolTip.Tip="{Binding GamePath}" FontSize="13" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource ThemeTextMainBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="—" Classes="Caption" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                   IsVisible="{Binding GamePath, Converter={x:Static StringConverters.IsNullOrEmpty}}"/>
+                    </Grid>
                 </Grid>
             </Border>
         </Grid>
-    </ScrollViewer>
+        <Border Grid.Row="3" BorderBrush="{DynamicResource ShellOutlineBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+            <Grid ColumnDefinitions="1.06*,1.03*,1.06*,0.88*,1.05*" ColumnSpacing="6">
+                <Button Grid.Column="0" Theme="{StaticResource HomeLink}"
+                        Command="{Binding OpenUrlCommand}"
+                        CommandParameter="{StaticResource ProjectUrl}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
+                        <Border Width="32" Height="32" CornerRadius="10"
+                                Background="{DynamicResource AccentSoftBrush}" VerticalAlignment="Center">
+                            <PathIcon Data="M511.6 76.3C264.3 76.2 64 276.4 64 523.5 64 718.9 189.3 885 370.2 948c22.5 4.1 29.7-9.8 29.7-21.5 0-11.2-.6-48.2-.6-87.6-98.2 17.8-122.7-24-130.4-46-4.4-11.2-23.4-46-40-55.2-13.7-7.3-33.2-25.5-.5-26 30.7-.5 52.6 28.3 59.9 40 35.1 59 91.1 42.4 113.4 32.2 3.5-25 13.7-42.4 24.9-52.2-87-9.8-178.2-43.5-178.2-193 0-42.6 15.2-77.8 40-105.2-4-9.8-17.5-49.8 3.8-103.7 0 0 32.7-10.3 107.2 40.2 31.2-8.7 64.4-13 97.5-13.2 33.1.2 66.3 4.5 97.5 13.2 74.5-50.8 107.2-40.2 107.2-40.2 21.3 53.9 7.8 93.9 3.8 103.7 24.9 27.4 40 62.3 40 105.2 0 150-91.4 183.2-178.6 193 14 12.2 26.2 35.4 26.2 71.6 0 51.7-.5 93.4-.5 106.4 0 11.7 7.3 25.9 29.9 21.5C834.7 885 960 718.7 960 523.5 960 276.4 759.1 76.3 511.6 76.3z"
+                                      Width="17" Height="17" Foreground="{DynamicResource SvgIconBrush}"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                            <TextBlock TextTrimming="CharacterEllipsis" Text="{Binding [Str_334], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                            <TextBlock TextTrimming="CharacterEllipsis" Text="{Binding [Str_335], Source={x:Static i18n:I18nService.Instance}}" FontSize="12"
+                                       Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <Button Grid.Column="1" Theme="{StaticResource HomeLink}"
+                        Command="{Binding OpenUrlCommand}"
+                        CommandParameter="https://mdmc.moe">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
+                        <Border Width="32" Height="32" CornerRadius="10"
+                                Background="{DynamicResource AccentSoftBrush}" VerticalAlignment="Center">
+                            <Image Source="/Assets/mdmc.png"
+                                   Width="20" Height="20"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                            <TextBlock TextTrimming="CharacterEllipsis" Text="MDMC" FontSize="13" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                            <TextBlock TextTrimming="CharacterEllipsis" Text="{Binding [Str_336], Source={x:Static i18n:I18nService.Instance}}" FontSize="12"
+                                       Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <Button Grid.Column="2" Theme="{StaticResource HomeLink}"
+                        Command="{Binding OpenUrlCommand}"
+                        CommandParameter="https://space.bilibili.com/289883561?spm_id_from=333.1007.0.0">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
+                        <Border Width="32" Height="32" CornerRadius="10"
+                                Background="{DynamicResource AccentSoftBrush}" VerticalAlignment="Center">
+                            <Image Source="/Assets/MuseDashTOOL.ico"
+                                   Width="16" Height="16"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                            <TextBlock TextTrimming="CharacterEllipsis" Text="MuseDashTOOL" FontSize="13" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                            <TextBlock TextTrimming="CharacterEllipsis" Text="{Binding [Str_337], Source={x:Static i18n:I18nService.Instance}}" FontSize="12"
+                                       Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <Button x:Name="SupportLink" Grid.Column="3" Theme="{StaticResource HomeLink}"
+                        Command="{Binding NavigateToCommand}"
+                        CommandParameter="Sponsor"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Stretch">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
+                        <Border Width="32" Height="32" CornerRadius="10"
+                                Background="{DynamicResource AccentSoftBrush}" VerticalAlignment="Center">
+                            <PathIcon Data="M12 21.35L10.55 20.03C5.4 15.36 2 12.28 2 8.5C2 5.42 4.42 3 7.5 3C9.24 3 10.91 3.81 12 5.09C13.09 3.81 14.76 3 16.5 3C19.58 3 22 5.42 22 8.5C22 12.28 18.6 15.36 13.45 20.03Z"
+                                      Width="17" Height="17" Foreground="{Binding #SupportLink.Foreground}"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                            <TextBlock TextTrimming="CharacterEllipsis" Text="{Binding [Str_338], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" FontWeight="SemiBold"
+                                       Foreground="{Binding #SupportLink.Foreground}"/>
+                            <TextBlock TextTrimming="CharacterEllipsis" Text="{Binding [Str_252], Source={x:Static i18n:I18nService.Instance}}" FontSize="12"
+                                       Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <Button Grid.Column="4" Theme="{StaticResource HomeLink}"
+                        Command="{Binding OpenUrlCommand}"
+                        CommandParameter="https://qun.qq.com/universal-share/share?ac=1&amp;authKey=YhHRlhAB7QZyQ3FcX4Sy2QOD1XdUyMu26%2FRGmr8IBvYxvSv5hnl7YKB%2FjQ0Z5l2K&amp;busi_data=eyJncm91cENvZGUiOiIzMzE1Njg3ODMiLCJ0b2tlbiI6IlMyUktWUXFJU1lVelZaUENLYktvWWtvY2FyRVZnK1ZRMW14amRGRlFyMndKS2JpcFIyRFlMd1hkSHh4WDNWSU0iLCJ1aW4iOiIxOTc1ODM4NjAyIn0%3D&amp;data=nL9sb2jFJvI5JGoPB-pW8rqOIE09UChRBB6KDjicxobhAjZhLFkuz1FK-iqA5CEEiPM-jVsvOCYbH1hnJ_9o-Q&amp;svctype=4&amp;tempid=h5_group_info">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
+                        <Border Width="32" Height="32" CornerRadius="10"
+                                Background="{DynamicResource AccentSoftBrush}" VerticalAlignment="Center">
+                            <PathIcon Data="M824.8 613.2c-16-51.4-34.4-94.6-62.7-165.3C766.5 262.2 689.3 112 511.5 112 331.7 112 256.2 265.2 261 447.9c-28.4 70.8-46.7 113.7-62.7 165.3-34 109.5-23 154.8-14.6 155.8 18 2.2 70.1-82.4 70.1-82.4 0 49 25.2 112.9 79.8 159-26.4 8.1-85.7 29.9-71.6 53.8 11.4 19.3 196.2 12.3 249.5 6.3 53.3 6 238.1 13 249.5-6.3 14.1-23.8-45.3-45.7-71.6-53.8 54.6-46.2 79.8-110.1 79.8-159 0 0 52.1 84.6 70.1 82.4 8.5-1.1 19.5-46.4-14.5-155.8z"
+                                      Width="17" Height="17" Foreground="{DynamicResource SvgIconBrush}"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                            <TextBlock TextTrimming="CharacterEllipsis" Text="{Binding [Str_AboutCommunityTitle], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                            <TextBlock TextTrimming="CharacterEllipsis" Text="QQ · 331568783" FontSize="12"
+                                       Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
+                        </StackPanel>
+                    </Grid>
+                </Button>
+            </Grid>
+        </Border>
+    </Grid>
 </UserControl>
