@@ -55,7 +55,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     private bool _isLoading;
 
     [ObservableProperty]
-    private string _statusMessage = "就绪";
+    private string _statusMessage = I18nService.Instance["Charts_Ready"];
 
     [ObservableProperty]
     private bool _isCustomAlbumsMissing = false;
@@ -115,20 +115,38 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isCategoryManagerPanelOpen;
 
-    // 是否处于分类删除模式
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanShowCategoryDeleteEntry))]
-    [NotifyPropertyChangedFor(nameof(CanShowCategoryDeleteControls))]
     private bool _isCategoryDeleteMode;
 
+    [ObservableProperty]
+    private string _categoryQuery = "";
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNoCategoryMatches))]
+    private IReadOnlyList<CategoryItem> _visibleCategories = [];
 
+    public bool HasNoCategoryMatches => VisibleCategories.Count == 0;
+    public bool HasManageableCategories => CategoryItems.Any(c => c.CanManage);
 
+    partial void OnCategoryQueryChanged(string value) => FilterCategories();
+    partial void OnIsCategoryDeleteModeChanged(bool value) => FilterCategories();
 
-    public bool CanShowCategoryDeleteEntry => !IsCategoryDeleteMode;
+    private void FilterCategories()
+    {
+        var query = CategoryQuery?.Trim() ?? "";
+        VisibleCategories = CategoryItems.Where(c => IsCategoryDeleteMode
+            ? c.CanManage
+            : c.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
 
-    public bool CanShowCategoryDeleteControls => IsCategoryDeleteMode;
-
+    private void UpdateCategoryCounts()
+    {
+        var counts = _allCharts.CountBy(c => Path.GetFileName(Path.GetDirectoryName(c.FilePath)) ?? "",
+            StringComparer.OrdinalIgnoreCase).ToDictionary(StringComparer.OrdinalIgnoreCase);
+        foreach (var category in CategoryItems)
+            category.ChartCount = category.IsGlobal ? _allCharts.Count
+                : counts.GetValueOrDefault(category.Name == RootCategoryKey ? "Custom_Albums" : category.Name);
+    }
 
     // 当前准备移动的谱面
     [ObservableProperty]
@@ -144,7 +162,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
         {
             var list = new List<MoveCategoryItem>
             {
-                new MoveCategoryItem { Name = "新建分类", IsCreateNew = true }
+                new MoveCategoryItem { IsCreateNew = true }
             };
 
             var targetCategories = Categories.Where(c => c != "全部");
@@ -164,6 +182,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     public int SelectedCategoriesForDeletionCount => CategoryItems.Count(c => c.IsSelectedForDeletion && c.CanManage);
 
     // 是否有选中的分类准备被删除
+    public string DeleteCategoriesLabel => string.Format(I18nService.Instance["Batch_DeleteGroups"], SelectedCategoriesForDeletionCount);
     public bool HasSelectedCategoriesForDeletion => SelectedCategoriesForDeletionCount > 0;
 
     [ObservableProperty]
@@ -194,15 +213,8 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     public bool IsCategorySelected => CanManageCategoryName(SelectedCategory);
 
 
-    // 限制分类名显示字数
-    public string SelectedCategoryDisplay
-    {
-        get
-        {
-            string displayName = string.IsNullOrEmpty(SelectedCategory) || SelectedCategory == "全部" ? Services.I18nService.Instance["Str_389"] : GetCategoryDisplayName(SelectedCategory);
-            return displayName.Length > 6 ? displayName.Substring(0, 6) + ".." : displayName;
-        }
-    }
+    public string SelectedCategoryDisplay => string.IsNullOrEmpty(SelectedCategory) || SelectedCategory == "全部"
+        ? I18nService.Instance["Str_389"] : GetCategoryDisplayName(SelectedCategory);
 
     partial void OnSelectedCategoryChanged(string value)
     {
@@ -281,14 +293,18 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
         _chartIndexService = chartIndexService;
 
         // 订阅语言变更更新排序选项与重新加载文字
-        Services.I18nService.Instance.PropertyChanged += (s, e) =>
-        {
-            if (e.PropertyName == "Item")
-            {
-                UpdateSortOptions();
-                _ = Task.Run(() => Reload());
-            }
-        };
+        I18nService.Instance.PropertyChanged += OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        UpdateSortOptions();
+        OnPropertyChanged(nameof(MoveCategories));
+        OnPropertyChanged(nameof(DeleteCategoriesLabel));
+        OnPropertyChanged(nameof(SelectedCategoryDisplay));
+        foreach (var item in CategoryItems) item.RefreshLocalizedText();
+        FilterCategories();
+        ApplyFilter();
     }
 
     public async Task InitializeAsync(CancellationToken ct = default)
@@ -546,8 +562,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
             }
 
             OnPropertyChanged(nameof(MoveCategories));
-            OnPropertyChanged(nameof(SelectedCategoriesForDeletionCount));
-            OnPropertyChanged(nameof(HasSelectedCategoriesForDeletion));
+            NotifyCategorySelection();
 
             if (Categories.Contains(prevSelected))
                 SelectedCategory = prevSelected;
@@ -556,6 +571,13 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
 
             foreach (var chart in charts)
                 _allCharts.Add(chart);
+
+            OnPropertyChanged(nameof(HasManageableCategories));
+            if (IsCategoryManagerPanelOpen)
+            {
+                UpdateCategoryCounts();
+                FilterCategories();
+            }
 
             // 构建自制谱内存快速哈希索引结构
             _chartIndexService.IndexAll(_allCharts);
@@ -695,13 +717,13 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
 
         if (IsCustomAlbumsMissing)
         {
-            StatusMessage = "请先创建 Custom_Albums 文件夹";
+            StatusMessage = I18nService.Instance["Charts_NeedFolder"];
             return;
         }
 
         if (IsEmpty)
         {
-            StatusMessage = "未找到谱面（Custom_Albums 目录为空）";
+            StatusMessage = I18nService.Instance["Charts_NoLocal"];
             return;
         }
 
@@ -732,7 +754,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     public static string GetCategoryDisplayName(string category)
     {
         if (category == RootCategoryKey)
-            return MdModManager.Services.I18nService.Instance.CurrentLanguage == "zh-CN" ? "未分类" : "Uncategorized";
+            return I18nService.Instance["Str_390"];
         return category;
     }
 
@@ -767,7 +789,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
         if (stream == null)
         {
             // 该谱面文件内没有音频文件
-            StatusMessage = $"《{chart.Name}》没有试听文件";
+            StatusMessage = string.Format(I18nService.Instance["Charts_NoPreview"], chart.Name);
             return;
         }
 
@@ -820,7 +842,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             Console.WriteLine($"[ChartManager] Playback error: {ex.Message}");
-            StatusMessage = $"试听出错: {ex.Message}";
+            StatusMessage = string.Format(I18nService.Instance["Charts_PreviewError"], ex.Message);
             stream.Dispose();
         }
     }
@@ -914,7 +936,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
 
                 if (!isValidChart)
                 {
-                    StatusMessage = "导入失败: 该压缩包内未找到谱面信息 (info.json/map.json)";
+                    StatusMessage = I18nService.Instance["Charts_BadImport"];
                     return;
                 }
 
@@ -927,13 +949,13 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
             ChartService.ConvertEpkToInfoJsonInPlace(destFile);
             _downloadManagerService.SessionDownloadedFiles.Add(System.IO.Path.GetFullPath(destFile));
 
-            StatusMessage = $"导入成功: {destFileName}";
+            StatusMessage = string.Format(I18nService.Instance["Charts_Imported"], destFileName);
             Reload();
         }
         catch (Exception ex)
         {
             Console.WriteLine($"[ChartManager] Import error: {ex.Message}");
-            StatusMessage = "导入失败: " + ex.Message;
+            StatusMessage = I18nService.Instance["Charts_ImportFailed"] + ex.Message;
         }
     }
 
@@ -948,6 +970,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        I18nService.Instance.PropertyChanged -= OnLanguageChanged;
         StopCurrentPlayback();
         foreach (var c in _allCharts)
             c.CleanupCoverResources();
@@ -1032,7 +1055,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
             }
             catch (Exception ex)
             {
-                StatusMessage = $"打开失败: 无法创建 Custom_Albums 文件夹: {ex.Message}";
+                StatusMessage = string.Format(I18nService.Instance["Charts_FolderFailed"], ex.Message);
                 return;
             }
         }
@@ -1043,91 +1066,56 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            StatusMessage = $"打开失败: {ex.Message}";
+            StatusMessage = string.Format(I18nService.Instance["Charts_OpenFailed"], ex.Message);
         }
     }
 
-    // 打开分类管理面板
     [RelayCommand]
     private void OpenCategoryManagerPanel()
     {
-
-        IsCategoryManagerPanelOpen = true;
+        CategoryQuery = "";
         IsCategoryDeleteMode = false;
-        foreach (var item in CategoryItems)
-        {
-            item.IsSelectedForDeletion = false;
-        }
-        OnPropertyChanged(nameof(SelectedCategoriesForDeletionCount));
-        OnPropertyChanged(nameof(HasSelectedCategoriesForDeletion));
+        UpdateCategoryCounts();
+        FilterCategories();
+        IsCategoryManagerPanelOpen = true;
     }
 
-
-
-    // 关闭分类管理面板
     [RelayCommand]
     private void CloseCategoryManagerPanel()
     {
         IsCategoryManagerPanelOpen = false;
-        IsCategoryDeleteMode = false;
+        if (IsCategoryDeleteMode) ToggleCategoryDeleteMode();
     }
 
-    // 切换分类批量删除模式
+    private void NotifyCategorySelection()
+    {
+        OnPropertyChanged(nameof(SelectedCategoriesForDeletionCount));
+        OnPropertyChanged(nameof(DeleteCategoriesLabel));
+        OnPropertyChanged(nameof(HasSelectedCategoriesForDeletion));
+    }
+
     [RelayCommand]
     private void ToggleCategoryDeleteMode()
     {
+        CategoryQuery = "";
+        foreach (var item in CategoryItems) item.IsSelectedForDeletion = false;
         IsCategoryDeleteMode = !IsCategoryDeleteMode;
-        if (!IsCategoryDeleteMode)
-        {
-            foreach (var item in CategoryItems)
-            {
-                item.IsSelectedForDeletion = false;
-            }
-        }
-        OnPropertyChanged(nameof(SelectedCategoriesForDeletionCount));
-        OnPropertyChanged(nameof(HasSelectedCategoriesForDeletion));
+        NotifyCategorySelection();
     }
 
-    // 切换特定分类的勾选状态
-    [RelayCommand]
-    private void ToggleCategorySelectionForDeletion(CategoryItem item)
-    {
-        if (item != null && item.CanManage)
-        {
-            item.IsSelectedForDeletion = !item.IsSelectedForDeletion;
-            OnPropertyChanged(nameof(SelectedCategoriesForDeletionCount));
-            OnPropertyChanged(nameof(HasSelectedCategoriesForDeletion));
-        }
-    }
-
-    // 全选自定义分类
     [RelayCommand]
     private void SelectAllCategoriesForDeletion()
     {
-        foreach (var item in CategoryItems)
-        {
-            if (item.CanManage)
-            {
-                item.IsSelectedForDeletion = true;
-            }
-        }
-        OnPropertyChanged(nameof(SelectedCategoriesForDeletionCount));
-        OnPropertyChanged(nameof(HasSelectedCategoriesForDeletion));
+        foreach (var item in CategoryItems) item.IsSelectedForDeletion = item.CanManage;
+        NotifyCategorySelection();
     }
 
-    // 反全选自定义分类
     [RelayCommand]
     private void InvertCategorySelectionForDeletion()
     {
-        foreach (var item in CategoryItems)
-        {
-            if (item.CanManage)
-            {
-                item.IsSelectedForDeletion = !item.IsSelectedForDeletion;
-            }
-        }
-        OnPropertyChanged(nameof(SelectedCategoriesForDeletionCount));
-        OnPropertyChanged(nameof(HasSelectedCategoriesForDeletion));
+        foreach (var item in CategoryItems.Where(c => c.CanManage))
+            item.IsSelectedForDeletion = !item.IsSelectedForDeletion;
+        NotifyCategorySelection();
     }
 
     // 处理分类项被点击逻辑
@@ -1137,7 +1125,9 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
         if (item == null) return;
         if (IsCategoryDeleteMode)
         {
-            ToggleCategorySelectionForDeletion(item);
+            if (!item.CanManage) return;
+            item.IsSelectedForDeletion = !item.IsSelectedForDeletion;
+            NotifyCategorySelection();
         }
         else
         {
@@ -1177,7 +1167,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
 
         var oldDisplayName = GetCategoryDisplayName(oldName);
         var oldInputName = oldName;
-        var newName = await InputDialog.ShowDialogAsync(mainWindow, "重命名分类", "请输入新的分类名称：", oldInputName);
+        var newName = await InputDialog.ShowDialogAsync(mainWindow, I18nService.Instance["Charts_Rename"], I18nService.Instance["Charts_RenameHint"], oldInputName);
         if (string.IsNullOrWhiteSpace(newName) || newName == oldName)
             return;
 
@@ -1191,7 +1181,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
 
         if (System.IO.Directory.Exists(targetDir))
         {
-            await MessageBox.ShowDialogAsync(mainWindow, "分类已存在");
+            await MessageBox.ShowDialogAsync(mainWindow, I18nService.Instance["Charts_Exists"]);
             return;
         }
 
@@ -1220,7 +1210,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
                 }
             }
 
-            StatusMessage = $"分类《{oldDisplayName}》已重命名为《{GetCategoryDisplayName(targetCategory)}》";
+            StatusMessage = string.Format(I18nService.Instance["Charts_Renamed"], oldDisplayName, GetCategoryDisplayName(targetCategory));
             if (SelectedCategory == oldName)
             {
                 SelectedCategory = targetCategory;
@@ -1229,7 +1219,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            StatusMessage = $"重命名分类失败: {ex.Message}";
+            StatusMessage = string.Format(I18nService.Instance["Charts_RenameError"], ex.Message);
         }
     }
 
@@ -1295,7 +1285,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
             }
 
 
-            StatusMessage = $"分类《{oldDisplayName}》删除成功，谱面已移回未分类";
+            StatusMessage = string.Format(I18nService.Instance["Charts_Deleted"], oldDisplayName);
             if (SelectedCategory == oldName)
             {
                 SelectedCategory = "全部";
@@ -1304,7 +1294,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            StatusMessage = $"删除分类失败: {ex.Message}";
+            StatusMessage = string.Format(I18nService.Instance["Charts_DeleteError"], ex.Message);
         }
     }
 
@@ -1441,7 +1431,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
             }
 
 
-            StatusMessage = $"成功删除 {deletedCount} 个分类，谱面已移回未分类";
+            StatusMessage = string.Format(I18nService.Instance["Charts_DeletedGroups"], deletedCount);
             IsCategoryDeleteMode = false;
 
             if (toDelete.Contains(SelectedCategory))
@@ -1453,7 +1443,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            StatusMessage = $"删除分类失败: {ex.Message}";
+            StatusMessage = string.Format(I18nService.Instance["Charts_DeleteError"], ex.Message);
         }
     }
 
@@ -1545,8 +1535,8 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
 
         var catName = await InputDialog.ShowDialogAsync(
             mainWindow,
-            "新建分类",
-            "请输入分类名称（会创建游戏内常驻分类）：");
+            I18nService.Instance["Charts_New"],
+            I18nService.Instance["Charts_CategoryName"]);
         if (string.IsNullOrWhiteSpace(catName))
             return null;
 
@@ -1559,7 +1549,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
 
         if (System.IO.Directory.Exists(targetDir))
         {
-            await MessageBox.ShowDialogAsync(mainWindow, "分类已存在");
+            await MessageBox.ShowDialogAsync(mainWindow, I18nService.Instance["Charts_Exists"]);
             return null;
         }
 
@@ -1568,12 +1558,12 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
             System.IO.Directory.CreateDirectory(targetDir);
             await WritePackJsonAsync(targetDir, catName);
 
-            StatusMessage = $"分类《{catName}》创建成功";
+            StatusMessage = string.Format(I18nService.Instance["Charts_Created"], catName);
             return targetCategory;
         }
         catch (Exception ex)
         {
-            StatusMessage = $"创建分类失败: {ex.Message}";
+            StatusMessage = string.Format(I18nService.Instance["Charts_CreateError"], ex.Message);
             return null;
         }
     }
@@ -1606,6 +1596,16 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
             ? albumsDir
             : System.IO.Path.Combine(albumsDir, targetCategory);
     }
+    // Moving charts is not permission to overwrite an unrelated file with the same name.
+    private static void MoveWithoutOverwriting(string source, string destination)
+    {
+        var target = destination;
+        for (int suffix = 1; File.Exists(target); suffix++)
+            target = Path.Combine(Path.GetDirectoryName(destination)!,
+                $"{Path.GetFileNameWithoutExtension(destination)} ({suffix}){Path.GetExtension(destination)}");
+        File.Move(source, target);
+    }
+
     // 移动单张谱面至特定分类
     public async Task MoveSingleChartToCategoryAsync(ChartInfo chart, string targetCategory)
     {
@@ -1627,21 +1627,19 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
         try
         {
             var destPath = System.IO.Path.Combine(destFolder, System.IO.Path.GetFileName(chart.FilePath));
-            if (chart.FilePath != destPath)
+            if (!string.Equals(chart.FilePath, destPath, StringComparison.OrdinalIgnoreCase))
             {
                 chart.CleanupCoverResources();
-                if (System.IO.File.Exists(destPath))
-                    System.IO.File.Delete(destPath);
-                System.IO.File.Move(chart.FilePath, destPath);
+                MoveWithoutOverwriting(chart.FilePath, destPath);
     
-                StatusMessage = $"成功移动谱面至分类《{targetCategory}》";
+                StatusMessage = string.Format(I18nService.Instance["Charts_Moved"], GetCategoryDisplayName(targetCategory));
                 Reload(CurrentPage);
             }
         }
         catch (Exception ex)
         {
             Console.WriteLine($"[ChartManager] Move single error: {ex.Message}");
-            StatusMessage = $"移动失败: {ex.Message}";
+            StatusMessage = string.Format(I18nService.Instance["Charts_MoveError"], ex.Message);
         }
     }
 
@@ -1672,12 +1670,10 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
             try
             {
                 var destPath = System.IO.Path.Combine(destFolder, System.IO.Path.GetFileName(chart.FilePath));
-                if (chart.FilePath != destPath)
+                if (!string.Equals(chart.FilePath, destPath, StringComparison.OrdinalIgnoreCase))
                 {
                     chart.CleanupCoverResources();
-                    if (System.IO.File.Exists(destPath))
-                        System.IO.File.Delete(destPath);
-                    System.IO.File.Move(chart.FilePath, destPath);
+                    MoveWithoutOverwriting(chart.FilePath, destPath);
                     successCount++;
                 }
             }
@@ -1688,7 +1684,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
         }
 
 
-        StatusMessage = $"成功移动 {successCount} 张谱面至分类《{targetCategory}》";
+        StatusMessage = string.Format(I18nService.Instance["Charts_BatchMoved"], successCount, GetCategoryDisplayName(targetCategory));
         Reload(CurrentPage);
     }
 
@@ -2149,6 +2145,20 @@ public class CategoryItem : ObservableObject
 
     public string DisplayName => Name == "全部" ? MdModManager.Services.I18nService.Instance["Str_389"] : ChartManagerViewModel.GetCategoryDisplayName(Name);
 
+    private int _chartCount;
+    public int ChartCount
+    {
+        get => _chartCount;
+        set { if (SetProperty(ref _chartCount, value)) OnPropertyChanged(nameof(CountText)); }
+    }
+
+    public string CountText => string.Format(I18nService.Instance[ChartCount == 1 ? "Category_One" : "Category_Count"], ChartCount);
+
+    public void RefreshLocalizedText()
+    {
+        OnPropertyChanged(nameof(DisplayName));
+        OnPropertyChanged(nameof(CountText));
+    }
     public bool IsGlobal => Name == "全部";
 
 
@@ -2178,7 +2188,7 @@ public class MoveCategoryItem
     public string Name { get; set; } = string.Empty;
     public bool IsCreateNew { get; set; }
 
-    public string DisplayName => Name == "新建分类" ? MdModManager.Services.I18nService.Instance["Str_391"] :
+    public string DisplayName => IsCreateNew ? MdModManager.Services.I18nService.Instance["Str_391"] :
                                  (Name == "全部" ? MdModManager.Services.I18nService.Instance["Str_389"] : ChartManagerViewModel.GetCategoryDisplayName(Name));
 }
 

@@ -43,7 +43,7 @@ public sealed class ReplayService
     public bool Import(string source, string gamePath, CancellationToken cancellation)
     {
         if (!Path.GetExtension(source).Equals(".mdrp", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("请选择 .mdrp 回放文件。");
+            throw new InvalidDataException(I18nService.Instance["Replay_Choose"]);
         var directory = GetDirectory(gamePath);
         Directory.CreateDirectory(directory);
         var temporary = Path.Combine(directory, $".import-{Guid.NewGuid():N}.tmp");
@@ -93,7 +93,7 @@ public sealed class ReplayService
         if (!string.Equals(Path.GetDirectoryName(path), GetDirectory(gamePath), StringComparison.OrdinalIgnoreCase)
             || !Path.GetExtension(path).Equals(".mdrp", StringComparison.OrdinalIgnoreCase)
             || (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
-            throw new InvalidOperationException("只能删除本地回放目录中的 .mdrp 文件。");
+            throw new InvalidOperationException(I18nService.Instance["Replay_LocalOnly"]);
         File.Delete(path);
         lock (_gate) _cache.Remove(path);
     }
@@ -133,7 +133,7 @@ public sealed class ReplayService
             {
                 if (!sawRoot)
                 {
-                    if (reader.TokenType != JsonTokenType.StartObject) throw new InvalidDataException("回放根节点必须是对象。");
+                    if (reader.TokenType != JsonTokenType.StartObject) throw new InvalidDataException(I18nService.Instance["Replay_InvalidRoot"]);
                     sawRoot = true;
                 }
                 if (reader.TokenType == JsonTokenType.EndObject && reader.CurrentDepth == 0) endedRoot = true;
@@ -143,13 +143,13 @@ public sealed class ReplayService
             remaining = length - consumed;
             if (final)
             {
-                if (!endedRoot || remaining != 0) throw new InvalidDataException("回放数据不完整。");
+                if (!endedRoot || remaining != 0) throw new InvalidDataException(I18nService.Instance["Replay_Incomplete"]);
                 return;
             }
             if (remaining > 0) Buffer.BlockCopy(buffer, consumed, buffer, 0, remaining);
             if (remaining == buffer.Length)
             {
-                if (buffer.Length >= 131072) throw new InvalidDataException("回放字段过大。");
+                if (buffer.Length >= 131072) throw new InvalidDataException(I18nService.Instance["Replay_TooLarge"]);
                 Array.Resize(ref buffer, buffer.Length * 2);
             }
         }

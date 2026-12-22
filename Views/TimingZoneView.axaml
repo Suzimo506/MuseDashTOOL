@@ -90,7 +90,7 @@
             <StackPanel Spacing="4">
                 <StackPanel Orientation="Horizontal" Spacing="11">
                     <PathIcon Classes="PageMark"/>
-                    <TextBlock Text="喵斯兔专区" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding [Zone_Title], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
                 <TextBlock Text="{Binding Status}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource ThemeTextSubBrush}"/>
             </StackPanel>
@@ -100,33 +100,33 @@
                 <TextBlock Text="{Binding AccountLabel}" ToolTip.Tip="{Binding AccountLabel}" MaxWidth="150" VerticalAlignment="Center" FontSize="13"
                            TextTrimming="CharacterEllipsis" Foreground="{DynamicResource ThemeTextMainBrush}"/>
                 <Button Classes="SortBtn" IsVisible="{Binding IsSignedIn}" Command="{Binding LogoutCommand}"
-                        AutomationProperties.Name="退出登录" ToolTip.Tip="退出喵斯兔账号" Padding="9,7" Margin="3,0,0,0">
+                        AutomationProperties.Name="{Binding [Zone_Logout], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Zone_LogoutHint], Source={x:Static i18n:I18nService.Instance}}" Padding="9,7" Margin="3,0,0,0">
                     <StackPanel Orientation="Horizontal" Spacing="5">
                         <PathIcon Width="13" Height="13" Data="M2 2H12V4H4V20H12V22H2ZM8 11H18L14 7L15.5 5.5L22 12L15.5 18.5L14 17L18 13H8Z"/>
-                        <TextBlock Text="退出登录" FontSize="12"/>
+                        <TextBlock Text="{Binding [Zone_Logout], Source={x:Static i18n:I18nService.Instance}}" FontSize="12"/>
                     </StackPanel>
                 </Button>
             </StackPanel>
             <Button Grid.Column="2" Classes="SortBtn Active" Command="{Binding OpenTimingUploadCommand}"
-                    AutomationProperties.Name="上传谱面" VerticalAlignment="Center" Padding="16,10" FontSize="14"
-                    ToolTip.Tip="上传需登录邮箱，上传期间请保持喵斯兔运行">
+                    AutomationProperties.Name="{Binding [Zone_Upload], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center" Padding="16,10" FontSize="14"
+                    ToolTip.Tip="{Binding [Zone_UploadHint], Source={x:Static i18n:I18nService.Instance}}">
                 <StackPanel Orientation="Horizontal" Spacing="7">
                     <PathIcon Data="M11 5.8V16H13V5.8L17 9.8L18.4 8.4L12 2L5.6 8.4L7 9.8ZM3 14H5V20H19V14H21V22H3Z" Width="14" Height="14" Foreground="{DynamicResource SvgIconBrush}"/>
-                    <TextBlock Text="上传谱面" FontWeight="SemiBold" Foreground="{DynamicResource SvgIconBrush}"/>
+                    <TextBlock Text="{Binding [Zone_Upload], Source={x:Static i18n:I18nService.Instance}}" FontWeight="SemiBold" Foreground="{DynamicResource SvgIconBrush}"/>
                 </StackPanel>
             </Button>
         </Grid>
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,14">
-            <TextBox Text="{Binding SearchText}" Watermark="搜索谱面名称、曲师或谱师" Padding="10,8" MinHeight="42" FontSize="14"
+            <TextBox Text="{Binding SearchText}" Watermark="{Binding [Zone_Search], Source={x:Static i18n:I18nService.Instance}}" Padding="10,8" MinHeight="42" FontSize="14"
                      MaxLength="100" VerticalAlignment="Center">
                 <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding SearchCommand}"/></TextBox.KeyBindings>
                 <TextBox.InnerLeftContent>
                     <Button Theme="{StaticResource PagingIconBtn}" Command="{Binding SearchCommand}" Padding="0"
-                            AutomationProperties.Name="搜索" ToolTip.Tip="搜索">
+                            AutomationProperties.Name="{Binding [Search_Go], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Search_Go], Source={x:Static i18n:I18nService.Instance}}">
                         <PathIcon Data="M909.6 854.5L649.9 594.8C690.2 542.7 712 479 712 412c0-80.2-31.3-155.4-87.9-212.1C567.2 143.9 492.3 112 413 112s-154.2 31.9-211.1 88.9C145.5 257.5 114 332.7 114 412c0 79.3 31.3 154.5 88 211.4C259.3 680.3 334.4 712 413 712c67 0 130.6-21.8 182.7-62l259.7 259.6a8.2 8.2 0 0 0 11.6 0l42.6-42.6a8.2 8.2 0 0 0 0-11.5zM570.4 570.4C528 612.7 471.8 636 412 636s-116-23.3-158.4-65.6C211.3 528 188 471.8 188 412s23.3-116.1 65.6-158.4C296 211.3 352.2 188 412 188s116.1 23.2 158.4 65.6S636 352.2 636 412s-23.3 116.1-65.6 158.4z" Foreground="{DynamicResource ThemeTextTertiaryBrush}" Width="17" Height="17" Margin="12,0,0,0"/>
                     </Button>
                 </TextBox.InnerLeftContent>
-                <TextBox.InnerRightContent><Button Command="{Binding ClearSearchCommand}" IsVisible="{Binding SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Theme="{StaticResource PagingIconBtn}" Margin="0,0,6,0" AutomationProperties.Name="清空搜索"><TextBlock Text="{Binding [Str_021], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource SvgIconBrush}"/></Button></TextBox.InnerRightContent>
+                <TextBox.InnerRightContent><Button Command="{Binding ClearSearchCommand}" IsVisible="{Binding SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Theme="{StaticResource PagingIconBtn}" Margin="0,0,6,0" AutomationProperties.Name="{Binding [Search_Clear], Source={x:Static i18n:I18nService.Instance}}"><TextBlock Text="{Binding [Str_021], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource SvgIconBrush}"/></Button></TextBox.InnerRightContent>
             </TextBox>
             <Border Grid.Column="1" Background="{DynamicResource CardBgBrush}" Margin="10,0,0,0" Padding="7,4" CornerRadius="12" BorderBrush="{DynamicResource ShellOutlineBrush}" BorderThickness="1" MinHeight="42" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal" Spacing="5">
@@ -177,7 +177,7 @@
                                         <!-- 使用独立按钮接住按下事件，避免主窗口将卡片点击识别成拖窗。 -->
                                         <Button Classes="FlipCard" Click="OnFlipClick" Cursor="Hand"
                                                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                                                AutomationProperties.Name="翻转谱面卡片">
+                                                AutomationProperties.Name="{Binding [Zone_FlipCard], Source={x:Static i18n:I18nService.Instance}}">
                                             <Button.Template>
                                                 <ControlTemplate>
                                                     <ContentPresenter Content="{TemplateBinding Content}" Background="Transparent"
@@ -199,11 +199,11 @@
                                                                     Background="#C81C1329" CornerRadius="9" Padding="9,4" Margin="9">
                                                                 <StackPanel Orientation="Horizontal" Spacing="5">
                                                                     <PathIcon Width="13" Height="13" Foreground="White" Data="M3 6H16L13 3L14.5 1.5L20 7L14.5 12.5L13 11L16 8H3ZM21 16H8L11 13L9.5 11.5L4 17L9.5 22.5L11 21L8 18H21Z"/>
-                                                                    <TextBlock Text="翻面" FontSize="12" Foreground="White"/>
+                                                                    <TextBlock Text="{Binding [Zone_Flip], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="White"/>
                                                                 </StackPanel>
                                                             </Border>
                                                             <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="#CC181322"
-                                                                    CornerRadius="8" Height="23" Padding="8,2" Margin="0,0,10,10" ToolTip.Tip="累计下载次数">
+                                                                    CornerRadius="8" Height="23" Padding="8,2" Margin="0,0,10,10" ToolTip.Tip="{Binding [Zone_Count], Source={x:Static i18n:I18nService.Instance}}">
                                                                 <StackPanel Orientation="Horizontal" Spacing="5">
                                                                     <PathIcon Data="M8 1H10V11L14 7L15.5 8.5L9 15L2.5 8.5L4 7L8 11ZM1 16H17V18H1Z"
                                                                               Foreground="White" Width="12" Height="12"/>
@@ -278,45 +278,45 @@
                                                                 <loader:AdvancedImage Source="{Binding CustomCoverUrl}" Stretch="UniformToFill"/>
                                                             </Border>
                                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                                                <TextBlock Text="谱面详情" FontSize="11" Foreground="{DynamicResource ThemeAccentBrush}"/>
+                                                                <TextBlock Text="{Binding [Zone_Info], Source={x:Static i18n:I18nService.Instance}}" FontSize="11" Foreground="{DynamicResource ThemeAccentBrush}"/>
                                                                 <TextBlock Classes="DetailValue" Text="{Binding Title}" ToolTip.Tip="{Binding Title}"/>
                                                             </StackPanel>
                                                         </Grid>
                                                     </Border>
                                                     <StackPanel Grid.Row="1" Spacing="10" VerticalAlignment="Center">
                                                         <StackPanel Spacing="2">
-                                                            <TextBlock Classes="DetailLabel" Text="上传者"/>
+                                                            <TextBlock Classes="DetailLabel" Text="{Binding [Zone_Uploader], Source={x:Static i18n:I18nService.Instance}}"/>
                                                             <TextBlock Classes="DetailValue" Text="{Binding Uploader}" ToolTip.Tip="{Binding Uploader}"/>
                                                         </StackPanel>
                                                         <StackPanel Spacing="2">
-                                                            <TextBlock Classes="DetailLabel" Text="上传时间"/>
+                                                            <TextBlock Classes="DetailLabel" Text="{Binding [Zone_Time], Source={x:Static i18n:I18nService.Instance}}"/>
                                                             <TextBlock Classes="DetailValue" Text="{Binding UploadedText}"/>
                                                         </StackPanel>
                                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
                                                             <StackPanel Spacing="2">
-                                                                <TextBlock Classes="DetailLabel" Text="文件大小"/>
+                                                                <TextBlock Classes="DetailLabel" Text="{Binding [Zone_Size], Source={x:Static i18n:I18nService.Instance}}"/>
                                                                 <TextBlock Classes="DetailValue" Text="{Binding ZoneSizeText}"/>
                                                             </StackPanel>
                                                             <StackPanel Grid.Column="1" Spacing="2">
-                                                                <TextBlock Classes="DetailLabel" Text="下载量"/>
+                                                                <TextBlock Classes="DetailLabel" Text="{Binding [Zone_Downloads], Source={x:Static i18n:I18nService.Instance}}"/>
                                                                 <TextBlock Classes="DetailValue" Text="{Binding DownloadCountText}" HorizontalAlignment="Right"/>
                                                             </StackPanel>
                                                         </Grid>
                                                     </StackPanel>
-                                                    <TextBlock Grid.Row="2" Text="点击翻回" HorizontalAlignment="Center" Foreground="{DynamicResource ThemeAccentBrush}" FontSize="12"/>
+                                                    <TextBlock Grid.Row="2" Text="{Binding [Zone_Back], Source={x:Static i18n:I18nService.Instance}}" HorizontalAlignment="Center" Foreground="{DynamicResource ThemeAccentBrush}" FontSize="12"/>
                                                 </Grid>
                                             </Panel>
                                         </Button>
                                         <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6" Margin="11,0,11,12">
                                             <Button Theme="{StaticResource PagingIconBtn}" Command="{Binding $parent[UserControl].((vm:TimingZoneViewModel)DataContext).WithdrawCommand}"
-                                                    CommandParameter="{Binding}" IsVisible="{Binding IsOwnUpload}" ToolTip.Tip="删除您上传的谱面" AutomationProperties.Name="删除谱面">
+                                                    CommandParameter="{Binding}" IsVisible="{Binding IsOwnUpload}" ToolTip.Tip="{Binding [Zone_RemoveHint], Source={x:Static i18n:I18nService.Instance}}" AutomationProperties.Name="{Binding [Zone_Remove], Source={x:Static i18n:I18nService.Instance}}">
                                                 <PathIcon Data="M9 2H15L16 4H21V6H3V4H8ZM5 8H19L18 21H6ZM9 10V19H11V10ZM13 10V19H15V10Z"
                                                           Foreground="{DynamicResource SoftDangerBrush}" Width="18" Height="18"/>
                                             </Button>
                                             <Button Grid.Column="1" Classes="ChartAction preview" Classes.playing="{Binding IsPlaying}"
                                                     Command="{Binding $parent[UserControl].((vm:TimingZoneViewModel)DataContext).PreviewCommand}"
-                                                    CommandParameter="{Binding}" IsEnabled="{Binding HasPreview}" AutomationProperties.Name="试听或停止"
-                                                    ToolTip.Tip="试听 / 停止">
+                                                    CommandParameter="{Binding}" IsEnabled="{Binding HasPreview}" AutomationProperties.Name="{Binding [Zone_Preview], Source={x:Static i18n:I18nService.Instance}}"
+                                                    ToolTip.Tip="{Binding [Zone_Toggle], Source={x:Static i18n:I18nService.Instance}}">
                                                 <Panel>
                                                     <PathIcon Width="14" Height="15" IsVisible="{Binding !IsPlaying}" Data="M4 2Q4 0 6 1L21 10Q24 12 21 14L6 23Q4 24 4 22Z"/>
                                                     <PathIcon Width="13" Height="13" IsVisible="{Binding IsPlaying}" Data="M2 2H22V22H2Z"/>
@@ -324,7 +324,7 @@
                                             </Button>
                                             <Button Grid.Column="2" Classes="ChartAction download"
                                                     Command="{Binding $parent[UserControl].((vm:TimingZoneViewModel)DataContext).DownloadChartCommand}" CommandParameter="{Binding}"
-                                                    ToolTip.Tip="每 24 小时最多下载 10 次，账号、设备和 IP 分别计数">
+                                                    ToolTip.Tip="{Binding [Zone_Limit], Source={x:Static i18n:I18nService.Instance}}">
                                                 <StackPanel Orientation="Horizontal" Spacing="7">
                                                     <PathIcon Data="M8 1H10V11L14 7L15.5 8.5L9 15L2.5 8.5L4 7L8 11ZM1 16H17V18H1Z" Width="15" Height="15"/>
                                                     <TextBlock Text="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>

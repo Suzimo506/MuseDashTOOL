@@ -1,3 +1,4 @@
+using MdModManager.Services;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
@@ -54,11 +55,11 @@ public partial class ChartUploadView : UserControl
 
         var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "选择要上传的谱面文件",
+            Title = I18nService.Instance["Upload_Choose"],
             AllowMultiple = false,
             FileTypeFilter = new[]
             {
-                new FilePickerFileType("Muse Dash 谱面 (.mdm, .zip)")
+                new FilePickerFileType(I18nService.Instance["Import_Types"])
                 {
                     Patterns = new[] { "*.mdm", "*.zip" }
                 }

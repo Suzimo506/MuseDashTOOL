@@ -1,3 +1,4 @@
+using MdModManager.Services;
 using System.Text.Json.Serialization;
 
 namespace MdModManager.Models;
@@ -15,13 +16,13 @@ public sealed class TimingZoneChart : MdmcChart
     public string DownloadCountText => DownloadCount.ToString("N0");
 
     [JsonPropertyName("uploader")]
-    public string Uploader { get; set; } = "未知";
+    public string Uploader { get; set; } = I18nService.Instance["Common_Unknown"];
 
     [JsonPropertyName("hasPreview")]
     public bool HasPreview { get; set; }
 
     [JsonIgnore]
-    public string UploadedText => UploadedAt?.ToLocalTime().ToString("yyyy-MM-dd  HH:mm") ?? "未知";
+    public string UploadedText => UploadedAt?.ToLocalTime().ToString("yyyy-MM-dd  HH:mm") ?? I18nService.Instance["Common_Unknown"];
 
     [JsonPropertyName("size")]
     public long ZoneSize { get; set; }

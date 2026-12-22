@@ -141,7 +141,7 @@
                 <StackPanel Grid.Column="0" Spacing="4">
                     <StackPanel Orientation="Horizontal" Spacing="11">
                         <PathIcon Classes="PageMark"/>
-                        <TextBlock Text="全局搜索" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding [Nav_Search], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                     <TextBlock Text="{Binding StatusMessage}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource ThemeTextSubBrush}"/>
                 </StackPanel>
@@ -202,7 +202,7 @@
                 <TextBox Grid.Column="0"
                          Name="SearchTextBox"
                          Text="{Binding SearchDraftText}"
-                         Watermark="搜索歌曲名、曲师或谱师"
+                         Watermark="{Binding [Search_Hint], Source={x:Static i18n:I18nService.Instance}}"
                          Padding="10,8" MinHeight="42" FontSize="14"
                          IsReadOnly="{Binding IsLoading}"
                          KeyDown="OnSearchBoxKeyDown">
@@ -218,7 +218,7 @@
                 <Button Grid.Column="1" Classes="SearchBtn" Command="{Binding SearchCommand}" IsEnabled="{Binding !IsLoading}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <PathIcon Data="M415.59889935 818.40673751c-103.69194019 0-207.38388041-39.48836529-286.31642412-118.42090898-157.86508737-157.87981634-157.86508737-414.78248979 0-572.66230613 157.85035841-157.85035841 414.76776082-157.90927428 572.64757719 0 157.86508737 157.87981634 157.86508737 414.78248979 0 572.66230613-78.93254368 78.93254368-182.63921287 118.42090898-286.33115307 118.42090898z m0-725.22496474c-82.09927197 0-164.21327292 31.25487175-226.70828746 93.74988629-125.00475803 125.00475803-125.00475803 328.44127481 0 453.44603281 125.01948701 124.9753001 328.41181686 125.03421596 453.43130386 0 125.00475803-125.00475803 125.00475803-328.44127481 0-453.44603281-62.5097435-62.49501453-144.60901547-93.74988627-226.7230164-93.74988629zM973.48804978 1013.69813456c-10.78160515 0-21.57793927-4.10938229-29.79670383-12.34287584L658.31757585 715.95203069c-16.46698708-16.46698708-16.46698708-43.14114955 0-59.60813666s43.14114955-16.46698708 59.60813665 0l285.37377009 285.38849908c16.46698708 16.46698708 16.46698708 43.14114955 0 59.60813663a42.07329932 42.07329932 0 0 1-29.81143281 12.35760482z" Width="15" Height="15" Foreground="White"/>
-                        <TextBlock Text="搜索"/>
+                        <TextBlock Text="{Binding [Search_Go], Source={x:Static i18n:I18nService.Instance}}"/>
                     </StackPanel>
                 </Button>
             </Grid>
@@ -231,8 +231,8 @@
 
                 <StackPanel IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
                     <controls:ChartEmptyArt/>
-                    <TextBlock Text="没有可显示的谱面" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextMainBrush}" HorizontalAlignment="Center"/>
-                    <TextBlock Text="输入关键词后按 Enter 或点击搜索" FontSize="14" Foreground="{DynamicResource ThemeTextSubBrush}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding [Search_Empty], Source={x:Static i18n:I18nService.Instance}}" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextMainBrush}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding [Search_Start], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" Foreground="{DynamicResource ThemeTextSubBrush}" HorizontalAlignment="Center"/>
                 </StackPanel>
 
                 <ScrollViewer x:Name="ResultScrollViewer" IsVisible="{Binding !IsEmpty}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">

@@ -1,3 +1,4 @@
+using MdModManager.Services;
 using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
@@ -29,7 +30,7 @@ public sealed partial class GlobalChartSearchSourceState : ObservableObject
     private GlobalChartSourceStatus _status = GlobalChartSourceStatus.Idle;
 
     [ObservableProperty]
-    private string _message = "等待搜索";
+    private string _message = I18nService.Instance["Search_Wait"];
 
     [ObservableProperty]
     private int _resultCount;
@@ -91,7 +92,7 @@ public sealed partial class GlobalChartSearchResult : ObservableObject
         get
         {
             var clean = FirstLine(Artist);
-            return string.IsNullOrWhiteSpace(clean) ? string.Empty : $"曲：{clean}";
+            return string.IsNullOrWhiteSpace(clean) ? string.Empty : string.Format(I18nService.Instance["Search_Artist"], clean);
         }
     }
 
@@ -100,7 +101,7 @@ public sealed partial class GlobalChartSearchResult : ObservableObject
         get
         {
             var clean = FirstLine(Charter);
-            return string.IsNullOrWhiteSpace(clean) ? string.Empty : $"谱：{clean}";
+            return string.IsNullOrWhiteSpace(clean) ? string.Empty : string.Format(I18nService.Instance["Search_Charter"], clean);
         }
     }
 

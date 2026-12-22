@@ -79,7 +79,7 @@ public partial class LaunchModUpdateDialog : Window
 
         if (updates.Count > 12)
         {
-            builder.AppendLine($"以及另外 {updates.Count - 12} 个模组...");
+            builder.AppendLine(string.Format(I18nService.Instance["Mod_Others"], updates.Count - 12));
         }
 
         return builder.ToString().TrimEnd();

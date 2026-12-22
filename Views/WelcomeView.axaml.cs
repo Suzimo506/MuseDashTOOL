@@ -22,7 +22,7 @@ public partial class WelcomeView : UserControl
             RuntimeLog.Write("WelcomeView", $"欢迎页视图创建失败：{ex}");
             Content = new TextBlock
             {
-                Text = "欢迎页加载失败，请查看运行日志。",
+                Text = I18nService.Instance["Main_WelcomeError"],
                 Margin = new Avalonia.Thickness(24)
             };
         }

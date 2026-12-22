@@ -20,75 +20,10 @@ public static class MuseDashAccountService
 
     // Fast client for player API (Increased to 60s to handle extremely slow server/network)
     private static readonly HttpClient _http = Helpers.HttpHelper.CreateOptimizedClient(TimeSpan.FromSeconds(60));
-    // Background character and elfin metadata
-    private static readonly HttpClient _httpCache = Helpers.HttpHelper.CreateOptimizedClient(TimeSpan.FromSeconds(90), TimeSpan.FromSeconds(15));
-
-    // Dynamic character and elfin cache loaded from api.musedash.moe/ce
-    private static System.Collections.Generic.List<string>? _characterNames = null;
-    private static System.Collections.Generic.List<string>? _elfinNames = null;
 
     public static void Configure(IConfigService configService)
     {
         _configService = configService;
-    }
-
-    private static async Task EnsureCharacterCacheAsync()
-    {
-        if (_characterNames != null && _elfinNames != null) return;
-        try
-        {
-            var json = await _httpCache.GetStringAsync($"{ApiBase}/ce");
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-
-            // c.ChineseS = array of character names (index == character_uid)
-            if (root.TryGetProperty("c", out var c))
-            {
-                _characterNames = new();
-                if (c.TryGetProperty("ChineseS", out var chars))
-                    foreach (var el in chars.EnumerateArray())
-                        _characterNames.Add(el.GetString() ?? "?");
-
-                _elfinNames = new();
-                if (c.TryGetProperty("elfin", out var elfinArr) && elfinArr.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var el in elfinArr.EnumerateArray())
-                        _elfinNames.Add(el.GetString() ?? "?");
-                }
-            }
-
-            // Fallback: try the 'e' key for elfins (some versions use that)
-            if ((_elfinNames == null || _elfinNames.Count == 0) && root.TryGetProperty("e", out var e))
-            {
-                _elfinNames = new();
-                if (e.TryGetProperty("ChineseS", out var elArr))
-                    foreach (var el in elArr.EnumerateArray())
-                        _elfinNames.Add(el.GetString() ?? "?");
-            }
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"[MuseDashAccountService] EnsureCharacterCacheAsync failed: {ex.Message}");
-        }
-        // Ensure not null so we don't retry on failure
-        _characterNames ??= new();
-        _elfinNames ??= new();
-    }
-
-    private static string GetCharacterName(string? uid)
-    {
-        if (uid == null || _characterNames == null) return "未知角色";
-        if (int.TryParse(uid, out int idx) && idx >= 0 && idx < _characterNames.Count)
-            return _characterNames[idx];
-        return $"角色#{uid}";
-    }
-
-    private static string GetElfinName(string? uid)
-    {
-        if (uid == null || _elfinNames == null) return "无精灵";
-        if (int.TryParse(uid, out int idx) && idx >= 0 && idx < _elfinNames.Count)
-            return _elfinNames[idx];
-        return $"精灵#{uid}";
     }
 
     private static string GetDifficultyName(int difficulty)
@@ -331,7 +266,7 @@ public static class MuseDashAccountService
             // 增加防御性检查：如果返回的是 HTML 错误页面（常见于 522 错误），GetStringAsync 虽可能不报错，但解析会崩
             if (string.IsNullOrWhiteSpace(json) || !json.TrimStart().StartsWith("{"))
             {
-                LastError = "服务器返回了无效数据 (可能是 API 正在维护或被 Cloudflare 拦截)";
+                LastError = I18nService.Instance["Moe_Invalid"];
                 return null;
             }
 
@@ -354,7 +289,7 @@ public static class MuseDashAccountService
             };
 
             var library = OfficialSongLibrary.OpenAsync(_configService?.Config.GamePath);
-            await EnsureCharacterCacheAsync();
+
             var songs = await library;
 
             decimal totalAcc = 0;
@@ -372,8 +307,8 @@ public static class MuseDashAccountService
                         exactCount++;
                     }
 
-                    string charName = GetCharacterName(p.CharacterUid);
-                    string elfinName = GetElfinName(p.ElfinUid);
+                    string charName = int.TryParse(p.CharacterUid, out var character) ? EnsembleLobbyPlayer.ResolveGirlName(character) : I18nService.Instance["Common_Unknown"];
+                    string elfinName = EnsembleLobbyPlayer.ResolveElfinName(int.TryParse(p.ElfinUid, out var elfin) ? elfin : -1);
 
                     var difficultyIndex = p.Difficulty ?? -1;
                     string difficultyStr = GetDifficultyName(difficultyIndex);
@@ -434,8 +369,8 @@ public static class MuseDashAccountService
         catch (Exception ex)
         {
             LastError = ex is TaskCanceledException
-                ? "请求超时（网络较慢或 musedash.moe 不可访问）"
-                : $"连接失败：{ex.Message}";
+                ? I18nService.Instance["Moe_Timeout"]
+                : string.Format(I18nService.Instance["Moe_Failed"], ex.Message);
             Console.WriteLine($"[MuseDashAccountService] FetchPlayerProfileAsync failed: {ex}");
             return null;
         }

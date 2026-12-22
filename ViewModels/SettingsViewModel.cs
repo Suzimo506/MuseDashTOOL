@@ -759,7 +759,7 @@ public partial class SettingsViewModel : ObservableObject
     {
         if (HasUnconfirmedCustomIp())
         {
-            _notificationService?.ShowFailure("无法退出", "请输入 IP 并点击确认后退出");
+            _notificationService?.ShowFailure(I18nService.Instance["Settings_Exit"], I18nService.Instance["Main_ConfirmIP"]);
             return;
         }
         _ipRefreshTimer?.Stop();
@@ -776,7 +776,7 @@ public partial class SettingsViewModel : ObservableObject
     {
         if (!await CustomChartInstallerLock.WaitAsync(0))
         {
-            _notificationService?.ShowInfo("一键安装自制谱正在进行中");
+            _notificationService?.ShowInfo(I18nService.Instance["Settings_Busy"]);
             return;
         }
 
@@ -795,7 +795,7 @@ public partial class SettingsViewModel : ObservableObject
         var gamePath = _configService.Config.GamePath;
         if (!new GamePathService().IsValidGamePath(gamePath))
         {
-            _notificationService?.ShowFailure("一键安装自制谱", "请先选择有效的游戏目录。");
+            _notificationService?.ShowFailure(I18nService.Instance["Settings_Setup"], I18nService.Instance["Settings_Game"]);
             return;
         }
 
@@ -809,7 +809,7 @@ public partial class SettingsViewModel : ObservableObject
             if (env.Ready || gamePath != _configService.Config.GamePath) return;
 
             if (env.NeedsPackage) EnsureGameClosed();
-            notification = _notificationService?.ShowPersistentProgress("正在检查自制谱环境…");
+            notification = _notificationService?.ShowPersistentProgress(I18nService.Instance["Settings_Check"]);
             if (!env.HasRuntime)
             {
                 await DotNetRuntimeInstaller.EnsureInstalledAsync((message, progress) =>
@@ -828,7 +828,7 @@ public partial class SettingsViewModel : ObservableObject
 
             var result = await Task.Run(() => CustomChartEnvironment.Inspect(gamePath));
             if (!result.Ready) throw new InvalidOperationException("安装后仍有缺失项，请重新检查自制谱环境。");
-            _notificationService?.ShowSuccess("自制谱环境已就绪");
+            _notificationService?.ShowSuccess(I18nService.Instance["Settings_Ready"]);
         }
         catch (OperationCanceledException ex) when (ex.InnerException is System.ComponentModel.Win32Exception)
         {
@@ -837,7 +837,7 @@ public partial class SettingsViewModel : ObservableObject
         catch (Exception ex)
         {
             RuntimeLog.Write("SettingsViewModel", $"自制谱环境安装失败：{ex}");
-            _notificationService?.ShowFailure("一键安装自制谱", ex.Message);
+            _notificationService?.ShowFailure(I18nService.Instance["Settings_Setup"], ex.Message);
         }
         finally
         {
@@ -865,11 +865,11 @@ public partial class SettingsViewModel : ObservableObject
         {
             if (notification != null)
             {
-                notification.Message = "正在下载自制谱安装包…";
+                notification.Message = I18nService.Instance["Settings_Downloading"];
                 notification.ProgressValue = 0;
             }
             await DownloadFileWithProgressAsync(url, path, notification);
-            if (notification != null) notification.Message = "正在校验并补齐缺失组件…";
+            if (notification != null) notification.Message = I18nService.Instance["Settings_Repair"];
             await Task.Run(() =>
             {
                 if (gamePath != _configService.Config.GamePath || !new GamePathService().IsValidGamePath(gamePath))
@@ -931,7 +931,7 @@ public partial class SettingsViewModel : ObservableObject
             {
                 var progress = Math.Clamp((double)downloadedBytes / totalBytes * 100, 0, 100);
                 notification.ProgressValue = progress;
-                notification.Message = $"正在下载自制谱安装包... {progress:F0}%";
+                notification.Message = I18nService.Instance["Settings_Downloading"] + $" {progress:F0}%";
             }
         }
 
@@ -943,14 +943,14 @@ public partial class SettingsViewModel : ObservableObject
     {
         if (UseCustomIp && string.IsNullOrWhiteSpace(CustomIpAddress))
         {
-            _notificationService?.ShowFailure("设置失败", "请输入自定义 IP 或关掉自定义模式！");
+            _notificationService?.ShowFailure(I18nService.Instance["Settings_Failed"], I18nService.Instance["Settings_IP"]);
             return;
         }
 
         HttpHelper.StaticIp = UseCustomIp ? CustomIpAddress.Trim() : null;
         _configService.Config.CustomIpAddress = CustomIpAddress.Trim();
         await _configService.SaveAsync();
-        _notificationService?.ShowSuccess("高级设置已保存");
+        _notificationService?.ShowSuccess(I18nService.Instance["Settings_Saved"]);
     }
 
     /// <summary>检查是否存在未确认的自定义 IP 设置（开关开了但 IP 还未应用到 HttpHelper）</summary>
@@ -971,7 +971,7 @@ public partial class SettingsViewModel : ObservableObject
         // Transparent/Mica/AcrylicBlur 与背景图不兼容（BackgroundAlpha 可以与图片共存）
         if (mode is "Transparent" or "Mica" or "AcrylicBlur" && HasBackgroundImage)
         {
-            _notificationService?.ShowInfo("导入图片后无法使用该效果");
+            _notificationService?.ShowInfo(I18nService.Instance["Settings_Effect"]);
             return;
         }
         WindowTransparencyMode = mode ?? "None";
@@ -1126,7 +1126,7 @@ public partial class SettingsViewModel : ObservableObject
     {
         if (Environment.OSVersion.Version < new Version(10, 0, 17134))
         {
-            _notificationService?.ShowFailure("导入失败", "windows版本过低，导入失败");
+            _notificationService?.ShowFailure(I18nService.Instance["Import_Failed"], I18nService.Instance["Settings_Windows"]);
             return;
         }
 
@@ -1162,7 +1162,7 @@ public partial class SettingsViewModel : ObservableObject
     {
         if (Environment.OSVersion.Version < new Version(10, 0, 17134))
         {
-            _notificationService?.ShowFailure("导入失败", "windows版本过低，导入失败");
+            _notificationService?.ShowFailure(I18nService.Instance["Import_Failed"], I18nService.Instance["Settings_Windows"]);
             return;
         }
 
@@ -1257,11 +1257,11 @@ public partial class SettingsViewModel : ObservableObject
             if (installedCount > 0)
                 hasImported = true;
             else
-                _notificationService?.ShowFailure("字体安装失败", "无法写入用户字体目录");
+                _notificationService?.ShowFailure(I18nService.Instance["Settings_FontFailed"], I18nService.Instance["Settings_FontPath"]);
         }
         else
         {
-            _notificationService?.ShowInfo("未找到受支持的字体文件");
+            _notificationService?.ShowInfo(I18nService.Instance["Settings_NoFont"]);
         }
 
         // Cleanup staging dir AFTER all installs
@@ -1276,7 +1276,7 @@ public partial class SettingsViewModel : ObservableObject
             await RefreshFontListAsync();
             Avalonia.Threading.Dispatcher.UIThread.Invoke(() =>
             {
-                _notificationService?.ShowSuccess($"成功安装了 {fontFiles.Count} 个字体！请在列表中查找。");
+                _notificationService?.ShowSuccess(string.Format(I18nService.Instance["Settings_FontCount"], fontFiles.Count));
             });
             NotifyMainWindow(mwVm => mwVm.UpdateFontFamily());
         }

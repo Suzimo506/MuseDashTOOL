@@ -409,11 +409,12 @@ public class ChartService : IChartService
             ConvertEpkToInfoJsonInPlace(filePath);
         }
 
-        var chart = new ChartInfo
-        {
-            FilePath = filePath,
-            Name = Path.GetFileNameWithoutExtension(filePath)
-        };
+        return ReadMetadata(filePath, Path.GetFileNameWithoutExtension(filePath));
+    }
+
+    internal static ChartInfo ReadMetadata(string filePath, string fallback = "")
+    {
+        var chart = new ChartInfo { FilePath = filePath, Name = fallback };
 
         using var zip = ZipFile.OpenRead(filePath);
         foreach (var entry in zip.Entries)

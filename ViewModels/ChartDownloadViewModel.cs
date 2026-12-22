@@ -44,7 +44,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
     private bool _isLoading = false;
 
     [ObservableProperty] private bool _isLoadingMore = false;
-    [ObservableProperty] private string _statusMessage = "正在初始化…";
+    [ObservableProperty] private string _statusMessage = I18nService.Instance["Charts_Init"];
     [ObservableProperty] private string _previewStatusText = string.Empty;
     [ObservableProperty] private bool _isEmpty = true;
     [ObservableProperty] private int _todayUpdatesCount = 0;
@@ -73,9 +73,9 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
     /// <summary>排序方式列表，显示中文，Value 是 API 参数</summary>
     public (string Label, string Value)[] SortOptions { get; } = new[]
     {
-        ("点赞数", "likes"),
-        ("最新上传", "latest"),
-        ("难度", "difficulty"),
+        (I18nService.Instance["Charts_Likes"], "likes"),
+        (I18nService.Instance["Charts_Recent"], "latest"),
+        (I18nService.Instance["Charts_Difficulty"], "difficulty"),
     };
 
     private int _selectedSortIndex = 0;
@@ -545,11 +545,6 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
             }
         }
 
-        ExecuteEnqueueDownload(chart);
-    }
-
-    private void ExecuteEnqueueDownload(MdmcChart chart)
-    {
         var url = chart.DownloadUrl;
         if (!string.IsNullOrEmpty(url) && (url.Contains("~%23FFFFFF~") || url.Contains("~#FFFFFF~") || (chart.Title?.Contains("调色盘") == true)))
         {
@@ -558,10 +553,8 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
             chart.CustomDownloadUrl = url;
         }
 
-        _downloadManagerService.EnqueueDownload(chart);
-        string successMsg = MdModManager.Services.I18nService.Instance.CurrentLanguage == "zh-CN" 
-            ? $"已添加到下载列表: 《{chart.Title}》" 
-            : $"Added to download list: \"{chart.Title}\"";
+        if (!await _downloadManagerService.EnqueueDownloadAsync(chart)) return;
+        string successMsg = string.Format(I18nService.Instance["Search_Queued"], chart.Title);
         _notificationService.ShowSuccess(successMsg);
     }
 
@@ -616,7 +609,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
             {
                 // 仅在需要从网络获取时才显示“正在加载”
                 IsLoading = true;
-                StatusMessage = "正在加载谱面列表…";
+                StatusMessage = I18nService.Instance["Charts_Loading"];
 
                 var result = await _downloadService.FetchChartsAsync(
                     CurrentPage, sort, order, query, !ShowUnranked, ct);
@@ -635,7 +628,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
                 else if (charts.Count == 0 && CurrentPage > 1)
                 {
                     // 非搜索模式下，如果第 2 页及以后返回空，提示用户手动重试
-                    _notificationService.ShowFailure("翻页失败", "服务器未返回数据，请尝试重试");
+                    _notificationService.ShowFailure(I18nService.Instance["Charts_PageError"], I18nService.Instance["Charts_EmptyResponse"]);
                 }
 
                 // 加入缓存
@@ -662,8 +655,8 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
             // 加载失败时，如果不是第一页，考虑恢复页码（可选，或者保持现状提示用户手动刷新）
             if (myId == _currentLoadId)
             {
-                StatusMessage = "加载失败：" + ex.Message;
-                _notificationService.ShowFailure("网络异常", "请检查网络或点击页码重试");
+                StatusMessage = I18nService.Instance["Charts_LoadFailed"] + ex.Message;
+                _notificationService.ShowFailure(I18nService.Instance["Charts_Network"], I18nService.Instance["Charts_Retry"]);
             }
         }
         finally
@@ -723,13 +716,13 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
 
         if (IsLoading)
         {
-            StatusMessage = "正在加载谱面列表…";
+            StatusMessage = I18nService.Instance["Charts_Loading"];
             return;
         }
 
         if (IsEmpty)
         {
-            StatusMessage = "没有找到符合条件的谱面";
+            StatusMessage = I18nService.Instance["Charts_NoResults"];
             return;
         }
 
@@ -837,13 +830,13 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
                 {
                     StopPlayback();
                     RuntimeLog.Write("TimingPreview", $"{stage}失败：{ex.GetType().Name} (0x{ex.HResult:X8})，{ex.TargetSite?.Name}");
-                    _notificationService.ShowFailure("试听失败", (stage, ex) switch
+                    _notificationService.ShowFailure(I18nService.Instance["Preview_Failed"], (stage, ex) switch
                     {
-                        ("请求音频", OperationCanceledException) => "试听请求超时，请稍后重试",
+                        ("请求音频", OperationCanceledException) => I18nService.Instance["Preview_Timeout"],
                         ("请求音频", InvalidOperationException or InvalidDataException) => ex.Message,
-                        ("请求音频", _) => "未能获取试听音频，请检查网络后重试",
-                        ("解码音频", _) => "无法解码这首歌的试听音频",
-                        _ => "无法启动音频输出，请检查 Windows 默认播放设备"
+                        ("请求音频", _) => I18nService.Instance["Preview_Connection"],
+                        ("解码音频", _) => I18nService.Instance["Preview_Decode"],
+                        _ => I18nService.Instance["Preview_Device"]
                     });
                 }
             }
@@ -868,7 +861,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
                 string ext = Path.GetExtension(url ?? string.Empty);
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
-                    PreviewStatusText = $"正在缓冲 {chart.Title} 试听文件";
+                    PreviewStatusText = string.Format(I18nService.Instance["Preview_Buffer"], chart.Title);
                     UpdateStatusMessage();
                 });
 
@@ -892,7 +885,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
 
                 if (!response.IsSuccessStatusCode)
                 {
-                    throw new HttpRequestException($"HTTP 响应异常: {(int)response.StatusCode}");
+                    throw new HttpRequestException(string.Format(I18nService.Instance["Preview_Http"], (int)response.StatusCode));
                 }
 
                 var bytes = await response.Content.ReadAsByteArrayAsync(ct);
@@ -912,7 +905,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
                 }
 
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                    StatusMessage = $"试听音频加载失败: {ex.Message}");
+                    StatusMessage = string.Format(I18nService.Instance["Preview_Error"], ex.Message));
                 break;
             }
         }
@@ -924,7 +917,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
         using var input = new MemoryStream(mp3, writable: false);
         using var decoder = new NLayer.MpegFile(input);
         if (decoder.SampleRate != 44100 || decoder.Channels != 2)
-            throw new InvalidDataException("试听音频参数异常");
+            throw new InvalidDataException(I18nService.Instance["Preview_Params"]);
         using var output = new MemoryStream();
         var samples = new float[8192];
         var buffer = new short[samples.Length];
@@ -933,12 +926,12 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
         {
             ct.ThrowIfCancellationRequested();
             if (output.Length + count * 2 > 44100 * 4 * 21)
-                throw new InvalidDataException("试听时长异常");
+                throw new InvalidDataException(I18nService.Instance["Preview_Duration"]);
             for (int i = 0; i < count; i++)
                 buffer[i] = (short)(Math.Clamp(samples[i] * volume, -1f, 1f) * short.MaxValue);
             output.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(buffer.AsSpan(0, count)));
         }
-        if (output.Length == 0) throw new InvalidDataException("试听音频为空");
+        if (output.Length == 0) throw new InvalidDataException(I18nService.Instance["Preview_Empty"]);
         return output.ToArray();
     }
 
@@ -988,7 +981,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
                         if (isZone && args.Exception is { } error)
                         {
                             RuntimeLog.Write("TimingPreview", $"播放中断：{error.GetType().Name} (0x{error.HResult:X8})");
-                            _notificationService.ShowFailure("试听失败", "音频播放中断，请检查默认播放设备");
+                            _notificationService.ShowFailure(I18nService.Instance["Preview_Failed"], I18nService.Instance["Preview_Stopped"]);
                         }
                         _playingChart = null;
                         PreviewStatusText = string.Empty;
@@ -1012,7 +1005,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
 
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            PreviewStatusText = $"正在播放 {chart.Title} 试听";
+            PreviewStatusText = string.Format(I18nService.Instance["Preview_Play"], chart.Title);
             UpdateStatusMessage();
         });
 

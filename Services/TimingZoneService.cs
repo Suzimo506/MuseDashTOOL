@@ -35,18 +35,18 @@ internal static class TimingZoneService
             ? uri.GetLeftPart(UriPartial.Path).TrimEnd('/') + "/" : "";
     }
 
-    public static string Website => Root.Length > 0 ? Root : throw new InvalidOperationException("喵斯兔专区尚未开放");
+    public static string Website => Root.Length > 0 ? Root : throw new InvalidOperationException(I18nService.Instance["Zone_Closed"]);
     private static string Api => Website + "api/";
 
     public static async Task<(IList<TimingZoneChart> charts, int totalPages, bool transfersEnabled, bool uploadEnabled)> FetchAsync(int page, string query, CancellationToken ct)
     {
         var result = await Http.GetFromJsonAsync<ChartPage>(
             $"{Api}charts?page={page}&q={Uri.EscapeDataString(query)}", ct)
-            ?? throw new InvalidDataException("专区数据无效");
+            ?? throw new InvalidDataException(I18nService.Instance["Zone_BadData"]);
         foreach (var chart in result.Charts)
         {
             if (chart.Id.Length != 64 || !chart.Id.All(char.IsAsciiHexDigit))
-                throw new InvalidDataException("谱面编号无效");
+                throw new InvalidDataException(I18nService.Instance["Zone_BadId"]);
             chart.CustomCoverUrl = Api + "cover/" + chart.Id + "?v=2";
             chart.CustomDownloadUrl = Api + "download/" + chart.Id;
             chart.IsOwnUpload = result.WithdrawEnabled && File.Exists(SessionPath("owner:" + chart.Id));
@@ -62,7 +62,7 @@ internal static class TimingZoneService
         var id = chart.GetProperty("id").GetString();
         var receipt = chart.GetProperty("receipt").GetString();
         if (id is not { Length: 64 } || !id.All(char.IsAsciiHexDigit) || receipt is not { Length: 43 })
-            throw new InvalidDataException("上传回执无效");
+            throw new InvalidDataException(I18nService.Instance["Zone_BadReceipt"]);
         var path = SessionPath("owner:" + id);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path, ProtectedData.Protect(Encoding.UTF8.GetBytes(receipt), null, DataProtectionScope.CurrentUser));
@@ -72,7 +72,7 @@ internal static class TimingZoneService
     public static async Task WithdrawAsync(TimingZoneChart chart)
     {
         if (!chart.IsOwnUpload || chart.Id.Length != 64 || !chart.Id.All(char.IsAsciiHexDigit))
-            throw new InvalidOperationException("缺少上传凭证");
+            throw new InvalidOperationException(I18nService.Instance["Zone_NoProof"]);
         var path = SessionPath("owner:" + chart.Id);
         var token = ProtectedData.Unprotect(await File.ReadAllBytesAsync(path), null, DataProtectionScope.CurrentUser);
         using var request = new HttpRequestMessage(HttpMethod.Delete, Api + "charts/" + chart.Id);
@@ -80,7 +80,7 @@ internal static class TimingZoneService
         using var response = await Http.SendAsync(request);
         if (!response.IsSuccessStatusCode)
             throw new InvalidOperationException(response.StatusCode == HttpStatusCode.Forbidden
-                ? "谱面已下架或上传凭证无效，请刷新列表" : "未能下架谱面，请稍后重试");
+                ? I18nService.Instance["Zone_BadProof"] : I18nService.Instance["Zone_FailedWithdraw"]);
     }
 
     private static string SessionPath(string uid)
@@ -122,7 +122,7 @@ internal static class TimingZoneService
         {
             var uid = MuseDashAccountService.ReadRegistryAccountInfo()?.Uid?.ToLowerInvariant();
             if (uid is not { Length: 32 } || !uid.All(char.IsAsciiHexDigit))
-                throw new InvalidOperationException("请先在喵斯快跑中登录账号，专区不支持手填 UID");
+                throw new InvalidOperationException(I18nService.Instance["Zone_NeedLogin"]);
             var path = SessionPath("signed-v1:" + uid);
             var session = Read(path);
             if (session is { Token.Length: > 0 } && session.Expires > DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 30)
@@ -139,12 +139,12 @@ internal static class TimingZoneService
             {
                 var code = data.GetProperty("code").GetString()!;
                 Save(path, new("", 0, data.GetProperty("ticket").GetString()!, code));
-                throw new InvalidOperationException($"首次验证需要临时将游戏昵称改为 {code}，等待公开档案同步后在 24 小时内重试。验证成功后可改回原名。请先确认游戏改名限制和费用。");
+                throw new InvalidOperationException(string.Format(I18nService.Instance["Zone_Challenge"], code));
             }
             if (!response.IsSuccessStatusCode)
             {
                 var hint = session is { Code.Length: > 0 } && response.StatusCode == HttpStatusCode.Forbidden
-                    ? $"。当前验证码为 {session.Code}" : "";
+                    ? string.Format(I18nService.Instance["Zone_Code"], session.Code) : "";
                 throw new InvalidOperationException(data.GetProperty("error").GetString() + hint);
             }
             var token = data.GetProperty("token").GetString()!;
@@ -160,7 +160,7 @@ internal static class TimingZoneService
     {
         if (uid.Length != 32 || !uid.All(char.IsAsciiHexDigit) ||
             !string.Equals(uid, MuseDashAccountService.ReadRegistryAccountInfo()?.Uid, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("请在游戏中登录后再进入大厅");
+            throw new InvalidOperationException(I18nService.Instance["Lobby_SignIn"]);
         var body = JsonSerializer.SerializeToUtf8Bytes(new { uid });
         var (token, path) = await AuthenticateAsync(ct);
         using var request = new HttpRequestMessage(HttpMethod.Post, Api + "observer") { Content = new ByteArrayContent(body) };
@@ -177,11 +177,11 @@ internal static class TimingZoneService
                 if (error.TryGetProperty("error", out var message))
                     throw new InvalidOperationException(message.GetString());
             }
-            throw new InvalidOperationException("大厅授权暂不可用，请稍后重试");
+            throw new InvalidOperationException(I18nService.Instance["Lobby_AuthOffline"]);
         }
         var ticket = await response.Content.ReadFromJsonAsync<ObserverTicket>(cancellationToken: ct);
         if (ticket is not { Nonce.Length: 32, Signature.Length: 44, TimestampUnixMs: > 0 })
-            throw new InvalidDataException("大厅凭证无效");
+            throw new InvalidDataException(I18nService.Instance["Lobby_BadTicket"]);
         return ticket;
     }
 
@@ -190,7 +190,7 @@ internal static class TimingZoneService
     public static async Task<HttpResponseMessage> MailAsync(string route, byte[] json, string grant, CancellationToken ct)
     {
         if (route is not ("mail/send" or "mail/verify" or "mail/logout" or "mail/username" or "mail/permissions"))
-            throw new InvalidOperationException("无效的验证请求");
+            throw new InvalidOperationException(I18nService.Instance["Zone_BadRequest"]);
         var (token, path) = await AuthenticateAsync(ct);
         using var request = new HttpRequestMessage(HttpMethod.Post, Api + route) { Content = new ByteArrayContent(json) };
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
@@ -214,7 +214,7 @@ internal static class TimingZoneService
 
     public static async Task<byte[]> PreviewAsync(string id, CancellationToken ct)
     {
-        if (id.Length != 64 || !id.All(char.IsAsciiHexDigit)) throw new InvalidDataException("谱面编号无效");
+        if (id.Length != 64 || !id.All(char.IsAsciiHexDigit)) throw new InvalidDataException(I18nService.Instance["Zone_BadId"]);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(25));
         var route = "preview/" + id;
@@ -238,7 +238,7 @@ internal static class TimingZoneService
                     if (error.TryGetProperty("error", out var message))
                         throw new InvalidOperationException(message.GetString());
                 }
-                throw new InvalidOperationException($"试听服务返回 HTTP {(int)response.StatusCode}，请稍后重试");
+                throw new InvalidOperationException(string.Format(I18nService.Instance["Zone_PreviewHttp"], (int)response.StatusCode));
             }
             return await ReadPreviewAsync(response.Content, timeout.Token);
         }
@@ -251,12 +251,12 @@ internal static class TimingZoneService
         var length = content.Headers.ContentLength;
         if (!string.Equals(content.Headers.ContentType?.MediaType, "audio/mpeg", StringComparison.OrdinalIgnoreCase)
             || length is < 256 or > max)
-            throw new InvalidDataException("试听响应格式或大小异常");
+            throw new InvalidDataException(I18nService.Instance["Zone_PreviewBad"]);
         await using var stream = await content.ReadAsStreamAsync(ct);
         var buffer = new byte[max + 1];
         var size = await stream.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken: ct);
         if (size is < 256 or > max || length.HasValue && size != length.Value)
-            throw new InvalidDataException("试听数据不完整或超出大小限制");
+            throw new InvalidDataException(I18nService.Instance["Zone_PreviewSize"]);
         return buffer[..size];
     }
 
@@ -264,7 +264,7 @@ internal static class TimingZoneService
     public static async Task<(HttpResponseMessage Response, string? Ticket)> SendAsync(HttpRequestMessage request, string id, CancellationToken ct)
     {
         if (request.RequestUri?.AbsoluteUri != Api + "download/" + id)
-            throw new InvalidOperationException("专区下载地址异常");
+            throw new InvalidOperationException(I18nService.Instance["Zone_BadUrl"]);
         var (token, path) = await AuthenticateAsync(ct);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -290,14 +290,14 @@ internal static class TimingZoneService
             !uri.IsDefaultPort || uri.UserInfo.Length != 0 || uri.Fragment.Length != 0 ||
             uri.Host != "musetool-timing-1448412421.cos.ap-chengdu.myqcloud.com" ||
             uri.AbsolutePath != $"/charts/{id}.mdm")
-            throw new InvalidDataException("专区 COS 下载地址异常");
+            throw new InvalidDataException(I18nService.Instance["Zone_CosUrl"]);
 
         // 单独创建 COS 请求，不转发游戏会话、设备签名或 If-Range。
         using var direct = new HttpRequestMessage(HttpMethod.Get, uri);
         direct.Headers.Range = new RangeHeaderValue(start, grant.Size - 1);
         HttpResponseMessage file;
         try { file = await Http.SendAsync(direct, HttpCompletionOption.ResponseHeadersRead, ct); }
-        catch (HttpRequestException) { throw new IOException("无法连接专区 COS，请检查网络"); }
+        catch (HttpRequestException) { throw new IOException(I18nService.Instance["Zone_CosOffline"]); }
         var range = file.Content.Headers.ContentRange;
         if (file.StatusCode == HttpStatusCode.PartialContent && range?.From == start &&
             range.To == grant.Size - 1 && range.Length == grant.Size &&
@@ -305,7 +305,7 @@ internal static class TimingZoneService
             return (file, grant.Ticket);
         file.Dispose();
         throw new IOException(file.StatusCode == HttpStatusCode.Forbidden
-            ? "COS 授权失效，请保持网络出口一致并重试" : $"COS 返回的文件范围异常（{(int)file.StatusCode}）");
+            ? I18nService.Instance["Zone_CosAuth"] : string.Format(I18nService.Instance["Zone_CosRange"], (int)file.StatusCode));
     }
 
     public static async Task ConfirmDownloadAsync(string id, string ticket)

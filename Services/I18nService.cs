@@ -18,6 +18,8 @@ public class I18nService : INotifyPropertyChanged
 
     public string CurrentLanguage { get; private set; } = System.Globalization.CultureInfo.CurrentUICulture.Name == "zh-CN" ? "zh-CN" : "en-US";
 
+    public bool TryGet(string key, out string value) => _strings.TryGetValue(key, out value!);
+
     public string this[string key]
     {
         get
@@ -32,9 +34,6 @@ public class I18nService : INotifyPropertyChanged
 
     public void LoadLanguage(string language)
     {
-        CurrentLanguage = language;
-        _strings.Clear();
-
         try
         {
             var uri = new Uri($"avares://MuseDashTOOL/Assets/Locales/{language}.json");
@@ -42,15 +41,14 @@ public class I18nService : INotifyPropertyChanged
             using var reader = new StreamReader(stream);
             var json = reader.ReadToEnd();
             var dict = JsonSerializer.Deserialize<Dictionary<string, string>>(json);
-            if (dict != null)
-            {
-                _strings = dict;
-            }
+            if (dict == null) return;
+            _strings = dict;
+            CurrentLanguage = language;
         }
         catch (Exception ex)
         {
             Console.WriteLine($"Failed to load language {language}: {ex.Message}");
-            // Optional fallback logic here
+            return;
         }
 
         OnPropertyChanged("Item"); // Notify indexer changed

@@ -558,7 +558,7 @@
                         <!-- 当前选择状态提示 -->
                         <TextBlock FontSize="13"
                                    Foreground="{DynamicResource ThemeTextMainBrush}"
-                                   Text="{Binding TransparencyModeDisplayName, StringFormat='当前效果：{0}'}"/>
+                                   Text="{Binding TransparencyModeDisplayName}"/>
                     </StackPanel>
                 </Border>
 
@@ -865,7 +865,7 @@
                                                    FontSize="16" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource ThemeTextMainBrush}"/>
                                         <!-- 显示当前正在使用的 IP -->
-                                        <TextBlock Text="{Binding CurrentEffectiveIp, StringFormat='(当前使用: {0})'}"
+                                        <TextBlock Text="{Binding CurrentEffectiveIp}"
                                                    FontSize="12" VerticalAlignment="Bottom" Margin="0,0,0,2"
                                                    Foreground="{DynamicResource ThemeTextSubBrush}"
                                                    IsVisible="{Binding UseOptimizedIps}"/>

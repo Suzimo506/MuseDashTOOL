@@ -21,10 +21,10 @@ public partial class ChartUploadViewModel : ObservableObject
     public ObservableCollection<ChartUploadQueueItem> UploadItems { get; } = new();
 
     [ObservableProperty]
-    private string _uploadStatus = "等待选择谱面文件...";
+    private string _uploadStatus = I18nService.Instance["Upload_Empty"];
 
     [ObservableProperty]
-    private string _accountSummary = "正在读取喵斯快跑账号...";
+    private string _accountSummary = I18nService.Instance["Upload_Account"];
 
     [ObservableProperty]
     private string _configNotice = string.Empty;
@@ -35,7 +35,7 @@ public partial class ChartUploadViewModel : ObservableObject
 
 
     public bool CanEditQueue => !IsBusy;
-    public string UploadButtonText => IsBusy ? "上传中..." : "开始上传";
+    public string UploadButtonText => IsBusy ? I18nService.Instance["Upload_Progress"] : I18nService.Instance["Upload_Start"];
 
     public string DropZoneTitle
     {
@@ -43,8 +43,8 @@ public partial class ChartUploadViewModel : ObservableObject
         {
             var item = UploadItems.FirstOrDefault();
             return item != null
-                ? $"已选择：{item.Title} - {item.Artist}"
-                : "拖入 `.mdm` 或 `.zip` 文件，或者点击右侧图标选择文件";
+                ? string.Format(I18nService.Instance["Upload_Selected"], item.Title, item.Artist)
+                : I18nService.Instance["Upload_Drop"];
         }
     }
 
@@ -100,7 +100,7 @@ public partial class ChartUploadViewModel : ObservableObject
                 if (fileInfo.Exists && fileInfo.Length > maxSize)
                 {
                     var sizeMb = fileInfo.Length / (1024.0 * 1024.0);
-                    _notificationService.ShowFailure("文件过大", $"谱面大小 {sizeMb:F1}MB 超过 100MB 限制，请压缩后上传！");
+                    _notificationService.ShowFailure(I18nService.Instance["Upload_Size"], string.Format(I18nService.Instance["Upload_TooLarge"], sizeMb));
                     continue;
                 }
 
@@ -112,24 +112,24 @@ public partial class ChartUploadViewModel : ObservableObject
                 UploadItems.Add(new ChartUploadQueueItem
                 {
                     Package = prepared,
-                    StatusText = "等待上传"
+                    StatusText = I18nService.Instance["Upload_Waiting"]
                 });
                 added++;
             }
             catch (Exception)
             {
-                _notificationService.ShowFailure("解析失败", "请放入正确的谱面文件！");
+                _notificationService.ShowFailure(I18nService.Instance["Upload_Parse"], I18nService.Instance["Upload_Invalid"]);
             }
         }
 
         if (added > 0)
         {
-            UploadStatus = $"已加入 {added} 个待上传谱面。";
-            _notificationService.ShowInfo($"已加入 {added} 个谱面");
+            UploadStatus = string.Format(I18nService.Instance["Upload_Added"], added);
+            _notificationService.ShowInfo(string.Format(I18nService.Instance["Upload_Count"], added));
         }
         else if (normalizedPaths.Count > 0)
         {
-            UploadStatus = "没有新增可处理的谱面文件。";
+            UploadStatus = I18nService.Instance["Upload_NoMore"];
         }
     }
 
@@ -140,7 +140,7 @@ public partial class ChartUploadViewModel : ObservableObject
             return;
 
         UploadItems.Remove(item);
-        UploadStatus = UploadItems.Count == 0 ? "等待选择谱面文件..." : $"当前还有 {UploadItems.Count} 个待上传谱面。";
+        UploadStatus = UploadItems.Count == 0 ? I18nService.Instance["Upload_Empty"] : string.Format(I18nService.Instance["Upload_Left"], UploadItems.Count);
     }
 
     [RelayCommand]
@@ -150,7 +150,7 @@ public partial class ChartUploadViewModel : ObservableObject
             return;
 
         UploadItems.Clear();
-        UploadStatus = "待上传列表已清空。";
+        UploadStatus = I18nService.Instance["Upload_Cleared"];
     }
 
     [RelayCommand]
@@ -169,8 +169,8 @@ public partial class ChartUploadViewModel : ObservableObject
             for (var index = 0; index < itemsToUpload.Count; index++)
             {
                 var item = itemsToUpload[index];
-                item.StatusText = $"上传中 {index + 1}/{itemsToUpload.Count}";
-                UploadStatus = $"正在上传：{item.Title} ({index + 1}/{itemsToUpload.Count})";
+                item.StatusText = string.Format(I18nService.Instance["Upload_Current"], index + 1, itemsToUpload.Count);
+                UploadStatus = string.Format(I18nService.Instance["Upload_Status"], item.Title, index + 1, itemsToUpload.Count);
 
                 var progressIndicator = new Progress<double>(p => 
                 {
@@ -187,26 +187,26 @@ public partial class ChartUploadViewModel : ObservableObject
                 {
                     item.IsUploaded = true;
                     item.StatusText = string.IsNullOrWhiteSpace(result.UploadId)
-                        ? "上传成功"
-                        : $"上传成功 #{result.UploadId}";
+                        ? I18nService.Instance["Upload_Success"]
+                        : string.Format(I18nService.Instance["Upload_Id"], result.UploadId);
                     successCount++;
                 }
                 else
                 {
                     item.IsUploaded = false;
-                    item.StatusText = $"上传失败：{result.Message}";
+                    item.StatusText = string.Format(I18nService.Instance["Upload_Error"], result.Message);
                     failureCount++;
                 }
             }
 
             UploadStatus = failureCount == 0
-                ? $"全部上传完成，共 {successCount} 个。"
-                : $"上传结束，成功 {successCount} 个，失败 {failureCount} 个。";
+                ? string.Format(I18nService.Instance["Upload_All"], successCount)
+                : string.Format(I18nService.Instance["Upload_Result"], successCount, failureCount);
 
             if (failureCount == 0)
-                _notificationService.ShowSuccess($"谱面上传完成，共 {successCount} 个");
+                _notificationService.ShowSuccess(string.Format(I18nService.Instance["Upload_Finished"], successCount));
             else
-                _notificationService.ShowInfo($"上传结束，成功 {successCount} 个，失败 {failureCount} 个", 2500);
+                _notificationService.ShowInfo(string.Format(I18nService.Instance["Upload_Mixed"], successCount, failureCount), 2500);
         }
         finally
         {
@@ -225,7 +225,7 @@ public partial class ChartUploadViewModel : ObservableObject
 
         if (!IsUploadEnabled)
         {
-            UploadStatus = "上传服务当前不可用，请先配置远程上传接口。";
+            UploadStatus = I18nService.Instance["Upload_Offline"];
         }
     }
 
@@ -237,7 +237,7 @@ public partial class ChartUploadViewModel : ObservableObject
         if (_accountInfo == null || string.IsNullOrWhiteSpace(_accountInfo.Uid))
         {
             IsLoggedIn = false;
-            AccountSummary = "未读取到喵斯快跑账号，请先打开游戏并登录。";
+            AccountSummary = I18nService.Instance["Upload_Login"];
             return;
         }
 
@@ -250,7 +250,7 @@ public partial class ChartUploadViewModel : ObservableObject
         }
         else
         {
-            displayName = _accountInfo.Nickname ?? _accountInfo.Username ?? _accountInfo.Uid ?? "玩家";
+            displayName = _accountInfo.Nickname ?? _accountInfo.Username ?? _accountInfo.Uid ?? I18nService.Instance["Upload_Player"];
         }
 
         AccountSummary = displayName;

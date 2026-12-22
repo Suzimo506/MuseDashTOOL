@@ -82,7 +82,7 @@ public partial class ModManagerView : UserControl
 
         var result = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "选择要导入的 Mod (.dll)",
+            Title = I18nService.Instance["Main_ModFile"],
             AllowMultiple = false,
             FileTypeFilter = new[]
             {
@@ -98,7 +98,7 @@ public partial class ModManagerView : UserControl
         if (!filePath.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
         {
             var notificationService = Ioc.Default.GetRequiredService<INotificationService>();
-            notificationService.ShowFailure("导入失败", "此文件格式错误！");
+            notificationService.ShowFailure(I18nService.Instance["Import_Failed"], I18nService.Instance["Import_Format"]);
             return;
         }
 

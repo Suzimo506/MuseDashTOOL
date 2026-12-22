@@ -89,7 +89,7 @@ public partial class MainWindow : Window
     {
         var result = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "选择 Muse Dash 游戏目录",
+            Title = I18nService.Instance["Main_GameFolder"],
             AllowMultiple = false
         });
 

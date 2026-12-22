@@ -91,13 +91,13 @@ public sealed class GlobalChartSearchService : IGlobalChartSearchService
                 sourceName,
                 Array.Empty<GlobalChartSearchResult>(),
                 GlobalChartSourceStatus.Error,
-                "MDMC 搜索失败：" + ex.Message);
+                I18nService.Instance["Search_MDMCError"] + ex.Message);
         }
     }
 
     private async Task<GlobalChartSearchServiceResult> SearchQqGroupAsync(string query, CancellationToken ct)
     {
-        const string sourceName = "QQ群谱面";
+        var sourceName = I18nService.Instance["Search_QQ"];
         try
         {
             var missingIndexes = AlbumCollectionService.CommunityConfigs
@@ -139,8 +139,8 @@ public sealed class GlobalChartSearchService : IGlobalChartSearchService
                     results,
                     GlobalChartSourceStatus.Warning,
                     results.Count == 0
-                        ? "QQ群谱面索引 JSON 尚未下载。请先进入“QQ群谱面”页面同步索引。"
-                        : "群友自制谱面索引 JSON 尚未下载，已返回曲包与谱师个人仓库结果。");
+                        ? I18nService.Instance["Search_IndexMissing"]
+                        : I18nService.Instance["Search_IndexPartial"]);
             }
 
             if (missingIndexes.Count > 0)
@@ -150,7 +150,7 @@ public sealed class GlobalChartSearchService : IGlobalChartSearchService
                     sourceName,
                     results,
                     GlobalChartSourceStatus.Warning,
-                    $"部分 QQ 群谱面索引未下载：{string.Join("、", missingIndexes)}");
+                    string.Format(I18nService.Instance["Search_MissingList"], string.Join(", ", missingIndexes)));
             }
 
             return BuildResult(GlobalChartSource.QQGroup, sourceName, results);
@@ -167,7 +167,7 @@ public sealed class GlobalChartSearchService : IGlobalChartSearchService
                 sourceName,
                 Array.Empty<GlobalChartSearchResult>(),
                 GlobalChartSourceStatus.Error,
-                "QQ群谱面搜索失败：" + ex.Message);
+                I18nService.Instance["Search_QQError"] + ex.Message);
         }
     }
 
@@ -176,7 +176,7 @@ public sealed class GlobalChartSearchService : IGlobalChartSearchService
         string sourceName,
         IReadOnlyList<GlobalChartSearchResult> results)
     {
-        var message = results.Count == 0 ? "没有找到匹配谱面" : $"找到 {results.Count} 张谱面";
+        var message = results.Count == 0 ? I18nService.Instance["Search_Nothing"] : string.Format(I18nService.Instance["Search_Matched"], results.Count);
         return new GlobalChartSearchServiceResult(source, sourceName, results, GlobalChartSourceStatus.Ready, message);
     }
 

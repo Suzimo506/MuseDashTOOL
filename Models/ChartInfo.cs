@@ -124,9 +124,10 @@ public partial class ChartInfo : ObservableObject
     {
         get
         {
-            if (string.IsNullOrEmpty(FilePath)) return "未分类";
+            var fallback = Services.I18nService.Instance["Str_390"];
+            if (string.IsNullOrEmpty(FilePath)) return fallback;
             var parent = Path.GetFileName(Path.GetDirectoryName(FilePath));
-            return parent == "Custom_Albums" ? "未分类" : (parent ?? "未分类");
+            return parent == "Custom_Albums" ? fallback : (parent ?? fallback);
         }
     }
 

@@ -15,9 +15,11 @@ public enum DownloadStatus
     Error
 }
 
+internal sealed record LocalChartCopy(string Path, string Digest);
+
 public sealed class DownloadBatch
 {
-    internal bool? KeepCopies { get; set; }
+    internal bool? ReplaceCopies { get; set; }
     internal Dictionary<long, List<string>>? FilesBySize { get; set; }
     internal long IndexVersion { get; set; }
 }
@@ -25,6 +27,7 @@ public sealed class DownloadBatch
 public partial class DownloadTaskItem : ObservableObject
 {
     internal DownloadBatch? Batch { get; init; }
+    internal IReadOnlyList<LocalChartCopy> ConfirmedCopies { get; init; } = [];
     public MdmcChart Chart { get; }
 
     [ObservableProperty]

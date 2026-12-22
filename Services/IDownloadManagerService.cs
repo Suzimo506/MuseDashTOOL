@@ -12,7 +12,7 @@ public interface IDownloadManagerService
 {
     ObservableCollection<DownloadTaskItem> Tasks { get; }
     System.Collections.Generic.HashSet<string> SessionDownloadedFiles { get; }
-    void EnqueueDownload(MdmcChart chart, DownloadBatch? batch = null);
+    Task<bool> EnqueueDownloadAsync(MdmcChart chart, DownloadBatch? batch = null, CancellationToken ct = default);
     Task<DownloadCompletionResult> EnqueueDownloadAndWaitAsync(
         MdmcChart chart,
         Func<string, CancellationToken, Task<string?>>? completedFileValidator = null);

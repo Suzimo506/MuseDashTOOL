@@ -548,7 +548,7 @@
 
                                                     <!-- BetterMD 不兼容的已废弃模组 -->
                                                     <Border Classes="Badge BadgeDeprecated" IsVisible="{Binding IsDeprecated}">
-                                                        <TextBlock Classes="BadgeText" Text="已废弃"/>
+                                                        <TextBlock Classes="BadgeText" Text="{Binding [Mod_Deprecated], Source={x:Static i18n:I18nService.Instance}}"/>
                                                     </Border>
                                                     
                                                     <!-- 不兼容徽章 -->

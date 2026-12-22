@@ -47,7 +47,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
     public ObservableCollection<GlobalChartSearchResult> Results { get; } = new();
     public ObservableCollection<GlobalChartSearchSourceState> SourceStates { get; } = new()
     {
-        new(GlobalChartSource.QQGroup, "QQ群谱面"),
+        new(GlobalChartSource.QQGroup, I18nService.Instance["Search_QQ"]),
         new(GlobalChartSource.Mdmc, "MDMC")
     };
 
@@ -69,7 +69,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
     private string _searchText = string.Empty;
 
     [ObservableProperty]
-    private string _statusMessage = "输入关键词，同时搜索 QQ群谱面与 MDMC";
+    private string _statusMessage = I18nService.Instance["Search_Instructions"];
 
     [ObservableProperty]
     private string _previewStatusText = string.Empty;
@@ -156,7 +156,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
         {
             ClearResults();
             SearchText = string.Empty;
-            StatusMessage = "输入关键词，同时搜索 QQ群谱面与 MDMC";
+            StatusMessage = I18nService.Instance["Search_Instructions"];
             return;
         }
 
@@ -206,8 +206,8 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
         catch (Exception ex)
         {
             RuntimeLog.Write("GlobalSearchVM", $"Search failed: {ex}");
-            StatusMessage = "全局搜索失败：" + ex.Message;
-            _notificationService.ShowFailure("全局搜索失败", ex.Message);
+            StatusMessage = I18nService.Instance["Search_Error"] + ex.Message;
+            _notificationService.ShowFailure(I18nService.Instance["Search_Failed"], ex.Message);
         }
         finally
         {
@@ -241,7 +241,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
         SearchDraftText = string.Empty;
         SearchText = string.Empty;
         ClearResults();
-        StatusMessage = "输入关键词，同时搜索 QQ群谱面与 MDMC";
+        StatusMessage = I18nService.Instance["Search_Instructions"];
     }
 
     [RelayCommand]
@@ -337,15 +337,13 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
         await ExecuteDownloadAsync(result);
     }
 
-    private Task ExecuteDownloadAsync(GlobalChartSearchResult result)
+    private async Task ExecuteDownloadAsync(GlobalChartSearchResult result)
     {
         var chart = BuildDownloadChart(result);
-        if (chart != null)
+        if (chart != null && await _downloadManagerService.EnqueueDownloadAsync(chart))
         {
-            _downloadManagerService.EnqueueDownload(chart);
-            _notificationService.ShowSuccess($"已添加到下载列表: 《{chart.Title}》");
+            _notificationService.ShowSuccess(string.Format(I18nService.Instance["Search_Queued"], chart.Title));
         }
-        return Task.CompletedTask;
     }
 
     private MdmcChart? BuildDownloadChart(GlobalChartSearchResult result)
@@ -719,7 +717,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
                 return;
             }
 
-            PreviewStatusText = $"正在缓冲 {result.Title} 试听文件";
+            PreviewStatusText = string.Format(I18nService.Instance["Search_Buffering"], result.Title);
             UpdateStatusMessage();
 
             using var response = await PreviewHttp.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
@@ -738,7 +736,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
         {
             PreviewStatusText = string.Empty;
             UpdateStatusMessage();
-            _notificationService.ShowFailure("试听加载失败", ex.Message);
+            _notificationService.ShowFailure(I18nService.Instance["Search_FailedPreview"], ex.Message);
         }
     }
 
@@ -778,7 +776,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
         _waveOut.Play();
         _playingResult = result;
         SetPlaying(result, true);
-        PreviewStatusText = $"正在播放 {result.Title} 试听";
+        PreviewStatusText = string.Format(I18nService.Instance["Search_Playing"], result.Title);
         UpdateStatusMessage();
         await Task.CompletedTask;
     }
@@ -872,7 +870,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
         foreach (var state in SourceStates)
         {
             state.Status = GlobalChartSourceStatus.Idle;
-            state.Message = "等待搜索";
+            state.Message = I18nService.Instance["Search_Wait"];
             state.ResultCount = 0;
             state.IsSelected = false;
         }
@@ -884,7 +882,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
         foreach (var state in SourceStates)
         {
             state.Status = GlobalChartSourceStatus.Searching;
-            state.Message = "搜索中...";
+            state.Message = I18nService.Instance["Search_Loading"];
             state.ResultCount = 0;
             state.IsSelected = false;
         }
@@ -932,42 +930,42 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
 
         if (IsLoading)
         {
-            StatusMessage = $"正在全局搜索 “{SearchText}”...";
+            StatusMessage = string.Format(I18nService.Instance["Search_Progress"], SearchText);
             return;
         }
 
         if (!HasSearched)
         {
-            StatusMessage = "输入关键词，同时搜索 QQ群谱面与 MDMC";
+            StatusMessage = I18nService.Instance["Search_Instructions"];
             return;
         }
 
         if (_allResults.Count == 0)
         {
-            StatusMessage = WithSourceNotice("没有找到匹配的谱面");
+            StatusMessage = WithSourceNotice(I18nService.Instance["Search_NoResults"]);
             return;
         }
 
         if (_filteredResults.Count == 0)
         {
-            var sourceName = SourceStates.FirstOrDefault(s => s.Source == SelectedSource)?.DisplayName ?? "当前来源";
-            StatusMessage = WithSourceNotice($"{sourceName} 没有匹配的谱面");
+            var sourceName = SourceStates.FirstOrDefault(s => s.Source == SelectedSource)?.DisplayName ?? I18nService.Instance["Search_Source"];
+            StatusMessage = WithSourceNotice(string.Format(I18nService.Instance["Search_SourceEmpty"], sourceName));
             return;
         }
 
         var prefix = SelectedSource.HasValue
             ? $"{SourceStates.FirstOrDefault(s => s.Source == SelectedSource)?.DisplayName} | "
             : string.Empty;
-        StatusMessage = WithSourceNotice($"{prefix}第 {CurrentPage} / {TotalPages} 页，共 {_filteredResults.Count} 张谱面");
+        StatusMessage = WithSourceNotice(string.Format(I18nService.Instance["Search_Page"], prefix, CurrentPage, TotalPages, _filteredResults.Count));
     }
 
     private string WithSourceNotice(string message)
     {
-        var notice = string.Join("；", SourceStates
+        var notice = string.Join(" · ", SourceStates
             .Where(s => s.HasNotice && !string.IsNullOrWhiteSpace(s.Message))
             .Select(s => s.Message));
 
-        var result = string.IsNullOrWhiteSpace(notice) ? message : $"{message}；{notice}";
+        var result = string.IsNullOrWhiteSpace(notice) ? message : $"{message} · {notice}";
         if (_mdenSearchRequest != null)
         {
             result = string.IsNullOrWhiteSpace(_mdenCandidateStatus)

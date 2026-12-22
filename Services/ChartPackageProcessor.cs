@@ -20,7 +20,7 @@ public sealed class ChartPackageProcessor : IChartPackageProcessor
     public async Task<PreparedChartUpload> PrepareUploadAsync(string filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
-            throw new FileNotFoundException("未找到要上传的谱面文件。", filePath);
+            throw new FileNotFoundException(I18nService.Instance["Upload_Missing"], filePath);
 
         ChartService.ConvertEpkToInfoJsonInPlace(filePath);
 
@@ -38,26 +38,26 @@ public sealed class ChartPackageProcessor : IChartPackageProcessor
                 .ToList();
 
             if (entries.Count == 0)
-                throw new InvalidOperationException("压缩包里没有可用文件。");
+                throw new InvalidOperationException(I18nService.Instance["Upload_ArchiveEmpty"]);
 
             var coverEntry = FindPreferredEntry(entries, ImageExtensions, ["cover", "album", "illustration"]);
             var demoEntry = FindPreferredEntry(entries, AudioExtensions, ["demo", "preview", "music"]);
             var infoEntry = FindInfoEntry(entries);
 
             if (coverEntry is null)
-                throw new InvalidOperationException("请放入正确的谱面文件！");
+                throw new InvalidOperationException(I18nService.Instance["Upload_Invalid"]);
 
             if (demoEntry is null)
-                throw new InvalidOperationException("请放入正确的谱面文件！");
+                throw new InvalidOperationException(I18nService.Instance["Upload_Invalid"]);
 
             if (infoEntry is null)
-                throw new InvalidOperationException("请放入正确的谱面文件！");
+                throw new InvalidOperationException(I18nService.Instance["Upload_Invalid"]);
 
             var mapEntry = entries.FirstOrDefault(e => e.Name.EndsWith(".bms", StringComparison.OrdinalIgnoreCase)
                                                     || e.Name.EndsWith(".bme", StringComparison.OrdinalIgnoreCase)
                                                     || e.Name.EndsWith(".bml", StringComparison.OrdinalIgnoreCase));
             if (mapEntry is null)
-                throw new InvalidOperationException("请放入正确的谱面文件！");
+                throw new InvalidOperationException(I18nService.Instance["Upload_Invalid"]);
 
             var info = ReadPackageInfo(infoEntry);
             var id = GenerateUniqueId();
@@ -85,7 +85,7 @@ public sealed class ChartPackageProcessor : IChartPackageProcessor
         catch (Exception ex) when (ex is InvalidDataException ||
                                    ex.Message.Contains("End of Central Directory", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException("压缩包目录信息损坏，无法读取。这个文件虽然像 zip/mdm，但不是完整可用的压缩包。", ex);
+            throw new InvalidOperationException(I18nService.Instance["Upload_BadArchive"], ex);
         }
     }
 
@@ -181,7 +181,7 @@ public sealed class ChartPackageProcessor : IChartPackageProcessor
         if (TryReadKeyValueInfo(text, out var kvInfo))
             return kvInfo;
 
-        throw new InvalidOperationException("找到了 info 文件，但无法识别里面的字段格式。");
+        throw new InvalidOperationException(I18nService.Instance["Upload_Info"]);
     }
 
     private static string DecodeText(byte[] bytes)

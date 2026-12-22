@@ -226,63 +226,6 @@ public partial class EnsembleLobbyPlayer : ObservableObject
     private static readonly IBrush ReadyBackgroundBrush = new SolidColorBrush(Avalonia.Media.Color.Parse("#1F66E38E"));
     private static readonly IBrush NotReadyBackgroundBrush = new SolidColorBrush(Avalonia.Media.Color.Parse("#1CA894A4"));
 
-    private static readonly string[] GirlNames =
-    {
-        "贝斯手凛",
-        "问题少女凛",
-        "梦游少女凛",
-        "兔女郎凛",
-        "飞行员布若",
-        "偶像布若",
-        "僵尸少女布若",
-        "华服小丑布若",
-        "提琴少女玛莉嘉",
-        "女仆玛莉嘉",
-        "魔法少女玛莉嘉",
-        "小恶魔玛莉嘉",
-        "黑衣少女玛莉嘉",
-        "圣诞礼物凛",
-        "制服少女布若",
-        "领航员柚梅",
-        "游戏主播NEKO#ΦωΦ",
-        "打工战士凛",
-        "红白巫女博丽灵梦",
-        "重生的少女El_Clear",
-        "修女玛莉嘉",
-        "黑白魔法使雾雨魔理沙",
-        "罗德岛的领导者阿米娅",
-        "拳击手欧拉",
-        "道士布若",
-        "虚拟歌手初音未来",
-        "虚拟歌手镜音铃·连",
-        "摩托车手凛",
-        "机械舞伶玛莉嘉",
-        "萨卡兹的雇佣兵维什戴尔",
-        "传奇神装布若",
-        "夜勤血裔布若",
-        "焚海魔盗凛",
-        "潜水员布若",
-        "made by Ora 2马莉嘉",
-        "幽灵玛莉嘉",
-        "凛·双面怪盗"
-    };
-
-    private static readonly string[] ElfinNames =
-    {
-        "喵斯",
-        "安吉拉",
-        "塔纳托斯",
-        "Rabot-233",
-        "小护士",
-        "小女巫",
-        "小龙女",
-        "莉莉丝",
-        "佩奇医生",
-        "静音灵",
-        "霓虹彩蛋",
-        "Beta狗"
-    };
-
     [ObservableProperty] private string _uid = "";
     [ObservableProperty] private string _name = "";
     [ObservableProperty] private string _chatColor = "";
@@ -326,8 +269,8 @@ public partial class EnsembleLobbyPlayer : ObservableObject
 
     internal static string ResolveGirlName(int index)
     {
-        return index >= 0 && index < GirlNames.Length
-            ? GirlNames[index]
+        return I18nService.Instance.TryGet($"Game_Girl_{index}", out var name)
+            ? name
             : string.Format(I18nService.Instance["OnlineLobby_UnknownGirl"], index);
     }
 
@@ -336,8 +279,8 @@ public partial class EnsembleLobbyPlayer : ObservableObject
         if (index == -1)
             return I18nService.Instance["OnlineLobby_NoElfin"];
 
-        return index >= 0 && index < ElfinNames.Length
-            ? ElfinNames[index]
+        return I18nService.Instance.TryGet($"Game_Elfin_{index}", out var name)
+            ? name
             : string.Format(I18nService.Instance["OnlineLobby_UnknownElfin"], index);
     }
 

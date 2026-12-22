@@ -54,9 +54,9 @@ public partial class ChartBlindBoxViewModel : ObservableObject, IDisposable
 
     public string FilterLabel => SelectedFilterIndex switch
     {
-        1 => "高难谱面 (≥11)",
-        2 => "低难谱面 (≤8)",
-        _ => "全部谱面"
+        1 => I18nService.Instance["Box_High"],
+        2 => I18nService.Instance["Box_Low"],
+        _ => I18nService.Instance["Box_All"]
     };
 
     // 转发试听和下载命令
@@ -133,7 +133,7 @@ public partial class ChartBlindBoxViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            StatusMessage = $"加载失败: {ex.Message}";
+            StatusMessage = string.Format(I18nService.Instance["Box_Error"], ex.Message);
             RuntimeLog.Write("BlindBoxVM", $"Init failed: {ex.Message}");
         }
         finally

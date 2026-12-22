@@ -110,16 +110,16 @@ public partial class MelonLoaderViewModel : ObservableObject
             HttpHelper.UseOptimizedIps = true;
             await _melonLoaderService.InstallAsync(downloadUrl, progress, _installCts.Token);
             RefreshCurrentVersion();
-            _notificationService.ShowSuccess("MelonLoader 安装成功");
+            _notificationService.ShowSuccess(I18nService.Instance["Loader_Ready"]);
         }
         catch (OperationCanceledException)
         {
-            _notificationService.ShowInfo("已中止下载");
+            _notificationService.ShowInfo(I18nService.Instance["Loader_Aborted"]);
         }
         catch (Exception ex)
         {
             Console.WriteLine($"Install failed: {ex.Message}");
-            _notificationService.ShowFailure("安装失败", ex.Message);
+            _notificationService.ShowFailure(I18nService.Instance["Loader_Failed"], ex.Message);
         }
         finally
         {
@@ -153,12 +153,12 @@ public partial class MelonLoaderViewModel : ObservableObject
         {
             await _melonLoaderService.UninstallAsync();
             RefreshCurrentVersion();
-            _notificationService.ShowSuccess("MelonLoader 卸载成功");
+            _notificationService.ShowSuccess(I18nService.Instance["Loader_Removed"]);
         }
         catch (Exception ex)
         {
             Console.WriteLine($"Uninstall failed: {ex.Message}");
-            _notificationService.ShowFailure("卸载失败", ex.Message);
+            _notificationService.ShowFailure(I18nService.Instance["Loader_RemoveError"], ex.Message);
         }
         finally
         {

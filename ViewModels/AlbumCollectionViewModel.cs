@@ -953,13 +953,13 @@ public partial class AlbumCollectionViewModel : ObservableObject
             catch (Exception ex)
             {
                 RuntimeLog.Write("DownloadPictures", $"获取远端清单失败: {ex.Message}");
-                _notificationService.ShowFailure("同步失败", "无法获取远端文件清单，请检查网络或 Worker 配置。");
+                _notificationService.ShowFailure(I18nService.Instance["Packs_SyncError"], I18nService.Instance["Packs_SyncList"]);
                 return;
             }
 
             if (remoteFiles.Count == 0)
             {
-                _notificationService.ShowSuccess("远端仓库目前没有任何封面。");
+                _notificationService.ShowSuccess(I18nService.Instance["Packs_NoCovers"]);
                 return;
             }
 
@@ -977,11 +977,11 @@ public partial class AlbumCollectionViewModel : ObservableObject
             
             if (missingFiles.Count == 0)
             {
-                _notificationService.ShowSuccess("所有封面均已同步至最新，无需更新！");
+                _notificationService.ShowSuccess(I18nService.Instance["Packs_UpToDate"]);
                 return;
             }
 
-            var notification = _notificationService.ShowPersistentProgress($"准备同步 {missingFiles.Count} 个新封面...");
+            var notification = _notificationService.ShowPersistentProgress(string.Format(I18nService.Instance["Packs_Preparing"], missingFiles.Count));
             
             int successCount = 0;
             int failCount = 0;
@@ -992,7 +992,7 @@ public partial class AlbumCollectionViewModel : ObservableObject
                 // 确保在主线程更新 UI
                 Avalonia.Threading.Dispatcher.UIThread.Post(() => {
                     notification.ProgressValue = (double)i / missingFiles.Count * 100;
-                    notification.Message = $"正在同步封面: {fileName} ({i + 1}/{missingFiles.Count})";
+                    notification.Message = string.Format(I18nService.Instance["Packs_Syncing"], fileName, i + 1, missingFiles.Count);
                 });
 
                 var encodedName = Uri.EscapeDataString(fileName);
@@ -1030,11 +1030,11 @@ public partial class AlbumCollectionViewModel : ObservableObject
 
             if (failCount > 0)
             {
-                _notificationService.ShowInfo($"同步完成！成功 {successCount} 个，失败 {failCount} 个。", 3000);
+                _notificationService.ShowInfo(string.Format(I18nService.Instance["Packs_Synced"], successCount, failCount), 3000);
             }
             else
             {
-                _notificationService.ShowSuccess($"同步完成！成功下载 {successCount} 个新封面。");
+                _notificationService.ShowSuccess(string.Format(I18nService.Instance["Packs_Done"], successCount));
             }
 
             // 4. 刷新封面 (先释放旧资源，再重新加载)
@@ -1047,7 +1047,7 @@ public partial class AlbumCollectionViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _notificationService.ShowFailure("操作失败", ex.Message);
+            _notificationService.ShowFailure(I18nService.Instance["Main_ActionError"], ex.Message);
         }
     }
 
@@ -1183,7 +1183,7 @@ public partial class AlbumCollectionViewModel : ObservableObject
                     Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
                     {
                         await LoadCategoriesAsync(remoteCollections);
-                        _notificationService?.ShowSuccess($"发现新增曲包：《{string.Join("》《", addedNames)}》", UpdateNotificationDurationMs);
+                        _notificationService?.ShowSuccess(string.Format(I18nService.Instance["Packs_New"], string.Join(" · ", addedNames)), UpdateNotificationDurationMs);
                     });
                 }
                 else if (orderOrMetadataChanged)
@@ -1271,7 +1271,7 @@ public partial class AlbumCollectionViewModel : ObservableObject
                     Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
                     {
                         await LoadCategoriesAsync(survivingCollections);
-                        _notificationService?.ShowSuccess("检测到远端有曲包已删除，目录已自动同步。", UpdateNotificationDurationMs);
+                        _notificationService?.ShowSuccess(I18nService.Instance["Packs_Removed"], UpdateNotificationDurationMs);
                     });
                 }
 
@@ -1293,11 +1293,11 @@ public partial class AlbumCollectionViewModel : ObservableObject
     {
         if (updatedCollections.Count <= 3)
         {
-            return $"检测到曲包内容更新：《{string.Join("》《", updatedCollections)}》";
+            return string.Format(I18nService.Instance["Packs_Updated"], string.Join(" · ", updatedCollections));
         }
 
-        var preview = string.Join("》《", updatedCollections.Take(3));
-        return $"检测到 {updatedCollections.Count} 个曲包内容更新：《{preview}》等";
+        var preview = string.Join(" · ", updatedCollections.Take(3));
+        return string.Format(I18nService.Instance["Packs_Multiple"], updatedCollections.Count, preview);
     }
 
     private async Task LoadCategoriesAsync(List<DesignerCategory> collections)

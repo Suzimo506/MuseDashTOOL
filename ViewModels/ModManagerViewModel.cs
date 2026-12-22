@@ -495,14 +495,14 @@ public partial class ModManagerViewModel : ObservableObject
         var gamePath = _configService.Config.GamePath;
         if (string.IsNullOrEmpty(gamePath))
         {
-            _notificationService.ShowFailure("打开失败", "游戏路径未设置");
+            _notificationService.ShowFailure(I18nService.Instance["Mods_Open"], I18nService.Instance["Mods_NoPath"]);
             return;
         }
 
         var modsFolderPath = System.IO.Path.Combine(gamePath, "Mods");
         if (!System.IO.Directory.Exists(modsFolderPath))
         {
-            _notificationService.ShowFailure("打开失败", "Mods 文件夹不存在");
+            _notificationService.ShowFailure(I18nService.Instance["Mods_Open"], I18nService.Instance["Mods_NoFolder"]);
             return;
         }
 
@@ -513,7 +513,7 @@ public partial class ModManagerViewModel : ObservableObject
         catch (Exception ex)
         {
             Console.WriteLine($"[ModManagerViewModel] OpenFolder 操作异常: {ex}");
-            _notificationService.ShowFailure("打开失败", ex.Message);
+            _notificationService.ShowFailure(I18nService.Instance["Mods_Open"], ex.Message);
         }
     }
 
@@ -558,7 +558,7 @@ public partial class ModManagerViewModel : ObservableObject
         catch (Exception ex)
         {
             Console.WriteLine($"[ModManagerViewModel] ToggleModAsync({mod.Name}) 操作异常: {ex}");
-            _notificationService.ShowFailure("操作失败", ex.Message);
+            _notificationService.ShowFailure(I18nService.Instance["Main_ActionError"], ex.Message);
         }
 
         await InitializeAsync();
@@ -575,14 +575,14 @@ public partial class ModManagerViewModel : ObservableObject
                 // 游戏运行中且非暂存 Mod → 标记为待删除，游戏关闭后自动删除的
                 _pendingDeletePaths.Add(mod.FilePath);
                 _stagingService.Refresh(_configService.Config.GamePath);
-                _notificationService.ShowSuccess("将在游戏关闭后自动删除");
+                _notificationService.ShowSuccess(I18nService.Instance["Mods_PendingDelete"]);
                 await InitializeAsync();
             }
             else
             {
                 // 游戏未运行，或是暂存 Mod（未被游戏加载锁定） → 直接删除
                 await _localModService.DeleteModAsync(mod);
-                _notificationService.ShowSuccess("删除成功");
+                _notificationService.ShowSuccess(I18nService.Instance["Mods_Deleted"]);
                 
                 if (mod.IsStaged)
                 {
@@ -595,7 +595,7 @@ public partial class ModManagerViewModel : ObservableObject
         catch (Exception ex)
         {
             Console.WriteLine($"[ModManagerViewModel] DeleteModAsync({mod.Name}) 操作异常: {ex}");
-            _notificationService.ShowFailure("删除失败", ex.Message);
+            _notificationService.ShowFailure(I18nService.Instance["Mods_DeleteError"], ex.Message);
         }
     }
 
@@ -628,7 +628,7 @@ public partial class ModManagerViewModel : ObservableObject
         var homePage = mod.RemoteInfo?.HomePage;
         if (string.IsNullOrWhiteSpace(homePage))
         {
-            _notificationService.ShowFailure("跳转失败", "此 Mod 暂无仓库地址");
+            _notificationService.ShowFailure(I18nService.Instance["Mods_Link"], I18nService.Instance["Mods_Repo"]);
             return;
         }
 
@@ -651,7 +651,7 @@ public partial class ModManagerViewModel : ObservableObject
             var gamePath = _configService.Config.GamePath;
             if (string.IsNullOrEmpty(gamePath))
             {
-                _notificationService.ShowFailure("导入失败", "游戏路径未设置");
+                _notificationService.ShowFailure(I18nService.Instance["Import_Failed"], I18nService.Instance["Mods_NoPath"]);
                 return;
             }
 
@@ -665,7 +665,7 @@ public partial class ModManagerViewModel : ObservableObject
                 var targetPath = System.IO.Path.Combine(stagingPath, fileName);
                 await Task.Run(() => System.IO.File.Copy(sourcePath, targetPath, true));
                 _stagingService.Refresh(gamePath);
-                _notificationService.ShowSuccess("已暂存，将在游戏关闭后自动安装");
+                _notificationService.ShowSuccess(I18nService.Instance["Mods_Pending"]);
             }
             else
             {
@@ -674,7 +674,7 @@ public partial class ModManagerViewModel : ObservableObject
                 System.IO.Directory.CreateDirectory(modsFolderPath);
                 var targetPath = System.IO.Path.Combine(modsFolderPath, fileName);
                 await Task.Run(() => System.IO.File.Copy(sourcePath, targetPath, true));
-                _notificationService.ShowSuccess("导入成功");
+                _notificationService.ShowSuccess(I18nService.Instance["Mods_Import"]);
             }
             
             // 重新初始化以刷新列表
@@ -683,7 +683,7 @@ public partial class ModManagerViewModel : ObservableObject
         catch (Exception ex)
         {
             Console.WriteLine($"[ModManagerViewModel] ImportModFileAsync({sourcePath}) 操作异常: {ex}");
-            _notificationService.ShowFailure("导入失败", ex.Message);
+            _notificationService.ShowFailure(I18nService.Instance["Import_Failed"], ex.Message);
         }
     }
 
@@ -692,7 +692,7 @@ public partial class ModManagerViewModel : ObservableObject
     {
         if (string.IsNullOrEmpty(mod.ConfigFilePath) || (!File.Exists(mod.ConfigFilePath) && !Directory.Exists(mod.ConfigFilePath)))
         {
-            _notificationService.ShowFailure("跳转失败", "找不到配置文件或文件夹");
+            _notificationService.ShowFailure(I18nService.Instance["Mods_Link"], I18nService.Instance["Mods_Find"]);
             return;
         }
 
@@ -729,7 +729,7 @@ public partial class ModManagerViewModel : ObservableObject
             {
                 var url = !string.IsNullOrEmpty(remoteInfo.DownloadLink) ? remoteInfo.DownloadLink : remoteInfo.HomePage;
                 Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-                _notificationService.ShowSuccess("正在开始下载 .NET 6 运行时");
+                _notificationService.ShowSuccess(I18nService.Instance["Mods_Net"]);
             }
             catch (Exception ex)
             {
@@ -742,7 +742,7 @@ public partial class ModManagerViewModel : ObservableObject
         var gamePath = _configService.Config.GamePath;
         if (string.IsNullOrEmpty(gamePath))
         {
-            _notificationService.ShowFailure(remoteInfo.Name, "游戏路径未设置");
+            _notificationService.ShowFailure(remoteInfo.Name, I18nService.Instance["Mods_NoPath"]);
             return;
         }
 
@@ -1027,22 +1027,22 @@ public partial class ModManagerViewModel : ObservableObject
         {
             if (dependencyCount == 0)
             {
-                _notificationService.ShowSuccess("已暂存，将在游戏关闭后自动安装");
+                _notificationService.ShowSuccess(I18nService.Instance["Mods_Pending"]);
                 return;
             }
 
             var parts = new List<string>();
-            if (modDependencyCount > 0) parts.Add($"{modDependencyCount + 1} 个 Mod 已暂存");
-            else parts.Add("Mod 已暂存");
-            if (libDependencyCount > 0) parts.Add($"{libDependencyCount} 个 UserLibs 库已安装");
+            if (modDependencyCount > 0) parts.Add(string.Format(I18nService.Instance["Mods_Staged"], modDependencyCount + 1));
+            else parts.Add(I18nService.Instance["Mods_Stage"]);
+            if (libDependencyCount > 0) parts.Add(string.Format(I18nService.Instance["Mods_Libs"], libDependencyCount));
 
-            _notificationService.ShowSuccess(string.Join("，", parts) + "，重启游戏后生效");
+            _notificationService.ShowSuccess(string.Join(" · ", parts) + I18nService.Instance["Mods_Restart"]);
             return;
         }
 
-        var actionText = isUpdate ? "更新成功" : "下载成功";
+        var actionText = isUpdate ? I18nService.Instance["Mods_Updated"] : I18nService.Instance["Mods_Downloaded"];
         _notificationService.ShowSuccess(dependencyCount > 0
-            ? $"{actionText}，已同时安装 {dependencyCount} 个依赖"
+            ? string.Format(I18nService.Instance["Mods_Dependencies"], actionText, dependencyCount)
             : actionText);
     }
 

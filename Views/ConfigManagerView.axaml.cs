@@ -88,7 +88,7 @@ public partial class ConfigManagerView : UserControl
 
         var result = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "选择要导入的配置文件",
+            Title = I18nService.Instance["Main_ConfigFile"],
             AllowMultiple = false
         });
 

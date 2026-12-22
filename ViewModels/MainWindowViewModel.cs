@@ -253,7 +253,7 @@ public partial class MainWindowViewModel : ObservableObject
         catch (Exception ex)
         {
             RuntimeLog.Write("MainWindowViewModel", $"缺谱搜索跳转失败：{ex}");
-            _notificationService?.ShowFailure("缺谱搜索失败", ex.Message);
+            _notificationService?.ShowFailure(I18nService.Instance["Main_Missing"], ex.Message);
         }
         finally
         {
@@ -329,13 +329,13 @@ public partial class MainWindowViewModel : ObservableObject
                 if (migration.Errors.Count > 0)
                 {
                     RuntimeLog.Write("LibraryMigration", string.Join("\n", migration.Errors));
-                    _notificationService?.ShowFailure("旧谱面迁移未完全完成", "迁移失败的原文件已保留，请检查文件权限。");
+                    _notificationService?.ShowFailure(I18nService.Instance["Main_Partial"], I18nService.Instance["Main_Permission"]);
                 }
             }
             catch (Exception ex)
             {
                 RuntimeLog.Write("LibraryMigration", ex.ToString());
-                _notificationService?.ShowFailure("旧谱面迁移失败", "原文件已保留：" + ex.Message);
+                _notificationService?.ShowFailure(I18nService.Instance["Main_Failed"], I18nService.Instance["Main_Kept"] + ex.Message);
             }
             await ConvertLegacyCustomChartsAsync();
         }
@@ -461,7 +461,7 @@ public partial class MainWindowViewModel : ObservableObject
         }
         else if (result.MigratedChartCount > 0)
         {
-            _notificationService?.ShowSuccess($"谱面转换完成：{result.MigratedChartCount} 个谱面");
+            _notificationService?.ShowSuccess(string.Format(I18nService.Instance["Main_Converted"], result.MigratedChartCount));
         }
     }
 
@@ -875,7 +875,7 @@ public partial class MainWindowViewModel : ObservableObject
         var gamePath = _configService.Config.GamePath;
         if (string.IsNullOrEmpty(gamePath) || !(isValidGamePath ?? _gamePathService.IsValidGamePath(gamePath)))
         {
-            _notificationService.ShowInfo("未检测到游戏，请手动选择路径", -1);
+            _notificationService.ShowInfo(I18nService.Instance["Main_Manual"], -1);
         }
         else
         {
@@ -887,17 +887,17 @@ public partial class MainWindowViewModel : ObservableObject
                     var bytes = System.Text.Encoding.GetEncoding(0).GetBytes(steamNameRaw);
                     var steamNameStr = System.Text.Encoding.UTF8.GetString(bytes);
 
-                    _notificationService.ShowInfo($"欢迎回来\n{steamNameStr}", 1500);
+                    _notificationService.ShowInfo(I18nService.Instance["Main_Welcome"] + "\n" + steamNameStr, 1500);
                 }
                 else
                 {
-                    _notificationService.ShowInfo("欢迎回来", 1500);
+                    _notificationService.ShowInfo(I18nService.Instance["Main_Welcome"], 1500);
                 }
             }
             catch
             {
                 // 如果注册表访问失败，回退到默认
-                _notificationService.ShowInfo("欢迎回来", 1500);
+                _notificationService.ShowInfo(I18nService.Instance["Main_Welcome"], 1500);
             }
         }
     }
@@ -1028,15 +1028,15 @@ public partial class MainWindowViewModel : ObservableObject
         try
         {
             await StopRunningGameAsync();
-            notification = _notificationService.ShowPersistentProgress("正在自动更新模组...");
+            notification = _notificationService.ShowPersistentProgress(I18nService.Instance["Main_Updating"]);
             await _modUpdateService.UpdateModsAsync(updates);
-            _notificationService.ShowSuccess("模组更新完成，正在进入游戏");
+            _notificationService.ShowSuccess(I18nService.Instance["Main_Updated"]);
             return true;
         }
         catch (Exception ex)
         {
             System.Console.WriteLine($"[LaunchGame] Auto mod update failed: {ex}");
-            _notificationService.ShowFailure("自动更新失败", ex.Message);
+            _notificationService.ShowFailure(I18nService.Instance["Main_UpdateError"], ex.Message);
             return false;
         }
         finally
@@ -1070,9 +1070,9 @@ public partial class MainWindowViewModel : ObservableObject
                 }
                 catch (System.Exception ex)
                 {
-                    var message = $"无法删除 {fileName}：{ex.Message}";
+                    var message = string.Format(I18nService.Instance["Main_File"], fileName, ex.Message);
                     System.Console.WriteLine($"[LaunchGame] {message}");
-                    _notificationService?.ShowFailure("启动前清理模组失败", message);
+                    _notificationService?.ShowFailure(I18nService.Instance["Main_Clean"], message);
                     return false;
                 }
             }
@@ -1088,9 +1088,9 @@ public partial class MainWindowViewModel : ObservableObject
             }
             catch (System.Exception ex)
             {
-                var message = $"无法删除 {modName}：{ex.Message}";
+                var message = string.Format(I18nService.Instance["Main_Mod"], modName, ex.Message);
                 System.Console.WriteLine($"[LaunchGame] {message}");
-                _notificationService?.ShowFailure("启动前清理模组失败", message);
+                _notificationService?.ShowFailure(I18nService.Instance["Main_Clean"], message);
                 return false;
             }
         }
@@ -1246,7 +1246,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (CurrentPage is SettingsViewModel settingsVm && settingsVm.IsAdvancedPanelVisible && settingsVm.HasUnconfirmedCustomIp())
         {
-            _notificationService?.ShowFailure("无法离开", "请输入 IP 并点击确认后退出");
+            _notificationService?.ShowFailure(I18nService.Instance["Main_Leave"], I18nService.Instance["Main_ConfirmIP"]);
             return true;
         }
         return false;
@@ -1453,7 +1453,7 @@ public partial class MainWindowViewModel : ObservableObject
 
             if (_notificationService != null)
             {
-                _notificationService.ShowSuccess("运行日志已保存到桌面！");
+                _notificationService.ShowSuccess(I18nService.Instance["Main_Logs"]);
             }
 
     }
@@ -1461,7 +1461,7 @@ public partial class MainWindowViewModel : ObservableObject
         {
             if (_notificationService != null)
             {
-                _notificationService.ShowFailure("生成日志失败", ex.Message);
+                _notificationService.ShowFailure(I18nService.Instance["Main_LogFailed"], ex.Message);
             }
         }
     }

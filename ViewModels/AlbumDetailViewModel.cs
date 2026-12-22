@@ -124,7 +124,7 @@ public partial class AlbumDetailViewModel : ObservableObject, IDisposable
     public bool ShowChartContent => !IsVirtualCategory;
     public bool ShowVirtualCardMode => IsVirtualCategory && !IsListMode;
     public bool ShowVirtualListMode => IsVirtualCategory && IsListMode;
-    public string ViewModeToolTip => IsListMode ? "切换为封面模式" : "切换为列表模式";
+    public string ViewModeToolTip => IsListMode ? I18nService.Instance["Packs_ViewGrid"] : I18nService.Instance["Packs_ViewList"];
     public string ViewModeIconData => IsListMode
         ? "M796.444444 1024 227.555556 1024C102.4 1024 0 921.6 0 796.444444L0 227.555556C0 102.4 102.4 0 227.555556 0L796.444444 0C921.6 0 1024 102.4 1024 227.555556L1024 796.444444C1024 921.6 921.6 1024 796.444444 1024ZM910.222222 227.555556C910.222222 164.807111 859.192889 113.777778 796.444444 113.777778L227.555556 113.777778C164.807111 113.777778 113.777778 164.807111 113.777778 227.555556L113.777778 796.444444C113.777778 859.192889 164.807111 910.222222 227.555556 910.222222L796.444444 910.222222C859.192889 910.222222 910.222222 859.192889 910.222222 796.444444L910.222222 227.555556ZM739.555556 796.444444 512 796.444444C480.711111 796.444444 455.111111 770.844444 455.111111 739.555556 455.111111 708.266667 480.711111 682.666667 512 682.666667L739.555556 682.666667C770.844444 682.666667 796.444444 708.266667 796.444444 739.555556 796.444444 770.844444 770.844444 796.444444 739.555556 796.444444ZM739.555556 568.888889 512 568.888889C480.711111 568.888889 455.111111 543.288889 455.111111 512 455.111111 480.711111 480.711111 455.111111 512 455.111111L739.555556 455.111111C770.844444 455.111111 796.444444 480.711111 796.444444 512 796.444444 543.288889 770.844444 568.888889 739.555556 568.888889ZM739.555556 341.333333 512 341.333333C480.711111 341.333333 455.111111 315.733333 455.111111 284.444444 455.111111 253.155556 480.711111 227.555556 512 227.555556L739.555556 227.555556C770.844444 227.555556 796.444444 253.155556 796.444444 284.444444 796.444444 315.847111 770.844444 341.333333 739.555556 341.333333ZM284.444444 796.444444C253.041778 796.444444 227.555556 770.958222 227.555556 739.555556 227.555556 708.152889 253.041778 682.666667 284.444444 682.666667 315.847111 682.666667 341.333333 708.152889 341.333333 739.555556 341.333333 770.958222 315.847111 796.444444 284.444444 796.444444ZM284.444444 568.888889C253.041778 568.888889 227.555556 543.402667 227.555556 512 227.555556 480.597333 253.041778 455.111111 284.444444 455.111111 315.847111 455.111111 341.333333 480.597333 341.333333 512 341.333333 543.402667 315.847111 568.888889 284.444444 568.888889ZM284.444444 341.333333C253.041778 341.333333 227.555556 315.847111 227.555556 284.444444 227.555556 253.041778 253.041778 227.555556 284.444444 227.555556 315.847111 227.555556 341.333333 253.041778 341.333333 284.444444 341.333333 315.847111 315.847111 341.333333 284.444444 341.333333Z"
         : "M905.846154 0h-708.923077A196.923077 196.923077 0 0 0 0 196.923077v630.153846A196.923077 196.923077 0 0 0 196.923077 1024h708.923077a196.923077 196.923077 0 0 0 196.923077-196.923077v-630.153846A196.923077 196.923077 0 0 0 905.846154 0z m-708.923077 945.230769A118.153846 118.153846 0 0 1 78.769231 827.076923v-630.153846A118.153846 118.153846 0 0 1 196.923077 78.769231h708.923077A118.153846 118.153846 0 0 1 1024 196.923077V472.615385a464.738462 464.738462 0 0 0-393.846154 454.498461V945.230769z m708.923077 0H708.923077v-18.904615A385.969231 385.969231 0 0 1 1024 551.384615v275.692308a118.153846 118.153846 0 0 1-118.153846 118.153846z M393.846154 236.307692a157.538462 157.538462 0 1 0 157.538461 157.538462 157.538462 157.538462 0 0 0-157.538461-157.538462z m0 236.307693a78.769231 78.769231 0 1 1 78.769231-78.769231 78.769231 78.769231 0 0 1-78.769231 78.769231z";
@@ -207,7 +207,7 @@ public partial class AlbumDetailViewModel : ObservableObject, IDisposable
 
         IsEmpty = false;
         IsLoading = true;
-        StatusMessage = category.IsVirtualGroup ? "正在载入子曲包..." : "正在获取整合包谱面...";
+        StatusMessage = category.IsVirtualGroup ? I18nService.Instance["Packs_Sub"] : I18nService.Instance["Packs_Load"];
         SearchText = searchText;
     }
 
@@ -338,7 +338,7 @@ public partial class AlbumDetailViewModel : ObservableObject, IDisposable
     private void UpdateStatusMessage()
     {
         var previewText = _chartDownloadViewModel.PreviewStatusText;
-        if (!string.IsNullOrEmpty(previewText) && (previewText.Contains("正在缓冲") || previewText.Contains("正在播放")))
+        if (!string.IsNullOrEmpty(previewText))
         {
             StatusMessage = previewText;
             return;
@@ -346,23 +346,23 @@ public partial class AlbumDetailViewModel : ObservableObject, IDisposable
 
         if (IsLoading)
         {
-            StatusMessage = "正在载入...";
+            StatusMessage = I18nService.Instance["Packs_Loading"];
             return;
         }
 
         if (IsEmpty)
         {
-            StatusMessage = IsVirtualCategory ? "未找到符合条件的子曲包" : "未找到符合条件的谱面";
+            StatusMessage = IsVirtualCategory ? I18nService.Instance["Packs_NoGroup"] : I18nService.Instance["Packs_NoCharts"];
             return;
         }
 
         if (IsVirtualCategory)
         {
-            StatusMessage = $"共 {SubCategories.Count} 个子曲包";
+            StatusMessage = string.Format(I18nService.Instance["Packs_GroupCount"], SubCategories.Count);
             return;
         }
 
-        StatusMessage = $"第 {CurrentPage} / {TotalPages} 页，共 {_filteredIndex.Count} 张谱面";
+        StatusMessage = string.Format(I18nService.Instance["Packs_Page"], CurrentPage, TotalPages, _filteredIndex.Count);
     }
 
     public async Task InitializeAsync(DesignerCategory category, string searchText = "")
@@ -405,7 +405,7 @@ public partial class AlbumDetailViewModel : ObservableObject, IDisposable
                         {
                             ProcessAndLoadCharts(remoteCharts);
                             await ReloadAsync();
-                            _notificationService.ShowSuccess("曲包检测到更新，已强制刷新界面~", UpdateNotificationDurationMs);
+                            _notificationService.ShowSuccess(I18nService.Instance["Packs_Update"], UpdateNotificationDurationMs);
                             Log($"Remote update detected and applied for '{category.Name}'.");
                         });
                     }
@@ -669,14 +669,14 @@ public partial class AlbumDetailViewModel : ObservableObject, IDisposable
             return;
         }
 
-        ExecuteBatchDownload();
+        await ExecuteBatchDownloadAsync();
     }
 
-    private void ExecuteBatchDownload()
+    private async Task ExecuteBatchDownloadAsync()
     {
         var batch = new DownloadBatch();
         var queued = 0;
-        foreach (var chart in _filteredIndex)
+        foreach (var chart in _filteredIndex.ToArray())
         {
             var url = chart.CustomDownloadUrl;
             if (string.IsNullOrWhiteSpace(url))
@@ -689,8 +689,7 @@ public partial class AlbumDetailViewModel : ObservableObject, IDisposable
                 chart.CustomDownloadUrl = url;
             }
 
-            _downloadManagerService.EnqueueDownload(chart, batch);
-            queued++;
+            if (await _downloadManagerService.EnqueueDownloadAsync(chart, batch)) queued++;
         }
 
         if (queued > 0)
@@ -703,7 +702,6 @@ public partial class AlbumDetailViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>确认批量去重拦截后的操作并开始分流下载</summary>
     private bool IsDotNet6Installed()
     {
         return DotNetRuntimeHelper.IsDotNet6Installed();
@@ -820,7 +818,7 @@ public partial class AlbumDetailViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            _notificationService.ShowFailure("打开失败", "无法打开个人主页链接");
+            _notificationService.ShowFailure(I18nService.Instance["Packs_Open"], I18nService.Instance["Packs_Profile"]);
             Log($"Failed to open homepage for '{Category?.Name}': {ex.Message}");
         }
     }

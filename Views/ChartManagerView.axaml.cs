@@ -150,11 +150,11 @@ public partial class ChartManagerView : UserControl
 
         var result = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "选择要导入的谱面 (.mdm)",
+            Title = I18nService.Instance["Import_Choose"],
             AllowMultiple = false,
             FileTypeFilter = new[]
             {
-                new FilePickerFileType("Muse Dash 谱面 (.mdm, .zip)") { Patterns = new[] { "*.mdm", "*.zip" } }
+                new FilePickerFileType(I18nService.Instance["Import_Types"]) { Patterns = new[] { "*.mdm", "*.zip" } }
             }
         });
 
@@ -167,7 +167,7 @@ public partial class ChartManagerView : UserControl
             !filePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
         {
             var notificationService = Ioc.Default.GetRequiredService<INotificationService>();
-            notificationService.ShowFailure("导入失败", "此文件格式错误！");
+            notificationService.ShowFailure(I18nService.Instance["Import_Failed"], I18nService.Instance["Import_Format"]);
             return;
         }
 
@@ -239,10 +239,18 @@ public partial class ChartManagerView : UserControl
         }
     }
 
+    // Keep the search field stationary as the number of results changes.
+    private void OnCategorySearchChanging(object? sender, TextChangingEventArgs e)
+    {
+        if (sender is not TextBox search || CategoryScroller == null) return;
+        CategoryScroller.MinHeight = string.IsNullOrWhiteSpace(search.Text) ? 0 : CategoryScroller.Bounds.Height;
+        CategoryScroller.Offset = default;
+    }
+
     // 点击分类管理面板背景时关闭面板
     private void OnCloseCategoryManagerPanelBackgroundPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (e.Source is Grid && DataContext is ChartManagerViewModel vm)
+        if (ReferenceEquals(e.Source, sender) && DataContext is ChartManagerViewModel vm)
         {
             vm.CloseCategoryManagerPanelCommand.Execute(null);
             e.Handled = true;

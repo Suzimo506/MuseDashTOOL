@@ -46,6 +46,13 @@ public sealed class ReplayInfo : ObservableObject
         Card.Chart?.Charter ?? ""
     }.Where(s => !string.IsNullOrWhiteSpace(s)));
     public string Character => Card == null ? "" : $"{EnsembleLobbyPlayer.ResolveGirlName(Card.CharacterIndex)} / {EnsembleLobbyPlayer.ResolveElfinName(Card.ElfinIndex)}";
+    internal void RefreshLocalizedText()
+    {
+        OnPropertyChanged(nameof(Character));
+        OnPropertyChanged(nameof(ChartDetails));
+        OnPropertyChanged(nameof(Player));
+    }
+
     public int Perfect => Card?.Result.Perfect ?? 0;
     public int Great => Card?.Result.Great ?? 0;
     public int Miss => Card?.Result.Miss ?? 0;

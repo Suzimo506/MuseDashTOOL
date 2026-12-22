@@ -45,6 +45,14 @@ public partial class ReplayManagerViewModel : ObservableObject, IDisposable
         _service = service;
         _config = config;
         _gamePath = gamePath;
+        I18nService.Instance.PropertyChanged += OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        foreach (var replay in Replays) replay.RefreshLocalizedText();
+        if (!IsBusy && _loadedGamePath.Length > 0)
+            Status = string.Format(L("Replay_Count"), _all.Count, _all.Count(r => !r.IsValid));
     }
 
     public async Task InitializeAsync(CancellationToken cancellation = default)
@@ -188,6 +196,7 @@ public partial class ReplayManagerViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        I18nService.Instance.PropertyChanged -= OnLanguageChanged;
         _disposed = true;
         _lifetime.Cancel();
         _all.Clear();

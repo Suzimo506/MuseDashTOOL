@@ -301,7 +301,7 @@ public static class CustomChartMigrationService
             throw new InvalidDataException("未找到 BMS 谱面文件");
     }
 
-    private static bool IsChartMapFile(string fileName)
+    internal static bool IsChartMapFile(string fileName)
     {
         var extension = Path.GetExtension(fileName);
         return extension.Equals(".bms", StringComparison.OrdinalIgnoreCase) ||

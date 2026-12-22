@@ -1,7 +1,7 @@
-<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns:i18n="using:MdModManager.Services" xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="MdModManager.Views.LaunchModUpdateDialog"
-        Title="模组更新提示"
+        Title="{Binding [Mod_UpdateTitle], Source={x:Static i18n:I18nService.Instance}}"
         Width="560"
         Height="340"
         MinWidth="560"
@@ -19,12 +19,12 @@
                 CornerRadius="8"
                 Padding="18,14">
             <Grid RowDefinitions="Auto,Auto,*">
-                <TextBlock Text="有以下模组可以更新了"
+                <TextBlock Text="{Binding [Mod_Available], Source={x:Static i18n:I18nService.Instance}}"
                            FontSize="17"
                            FontWeight="Bold"
                            Foreground="{DynamicResource ThemeTextMainBrush}"/>
                 <TextBlock Grid.Row="1"
-                           Text="不更新可能会影响游戏。"
+                           Text="{Binding [Mod_Warning], Source={x:Static i18n:I18nService.Instance}}"
                            Margin="0,8,0,12"
                            FontSize="13"
                            Foreground="{DynamicResource ThemeTextSubBrush}"/>
@@ -41,19 +41,19 @@
         </Border>
 
         <Grid Grid.Row="1"
-              ColumnDefinitions="Auto,*,Auto,10,Auto,10,Auto"
+              RowDefinitions="Auto,Auto" RowSpacing="6" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10"
               Margin="0,18,0,0">
-            <CheckBox Grid.Column="0"
+            <CheckBox Grid.ColumnSpan="4"
                       x:Name="DontShowAgainCheckBox"
-                      Content="此次更新不再弹出该弹窗"
+                      Content="{Binding [Mod_Dismiss], Source={x:Static i18n:I18nService.Instance}}"
                       Foreground="{DynamicResource ThemeTextSubBrush}"
                       CornerRadius="6"
                       FontSize="13"
                       VerticalAlignment="Center"/>
 
-            <Button Grid.Column="2"
-                    Content="继续进入游戏"
-                    Width="110"
+            <Button Grid.Row="1" Grid.Column="1"
+                    Content="{Binding [Mod_Continue], Source={x:Static i18n:I18nService.Instance}}"
+                    MinWidth="120"
                     Height="34"
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
@@ -68,14 +68,14 @@
                 </Button.Styles>
             </Button>
 
-            <Button Grid.Column="4"
-                    Content="自动更新后进入游戏"
+            <Button Grid.Row="1" Grid.Column="2"
+                    Content="{Binding [Mod_Auto], Source={x:Static i18n:I18nService.Instance}}"
                     Width="150"
                     Height="34"
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
                     Background="{DynamicResource ThemeAccentBrush}"
-                    Foreground="White"
+                    Foreground="{DynamicResource SvgIconContrastBrush}"
                     CornerRadius="10"
                     Click="OnUpdateClick">
                 <Button.Styles>
@@ -85,8 +85,8 @@
                 </Button.Styles>
             </Button>
 
-            <Button Grid.Column="6"
-                    Content="取消"
+            <Button Grid.Row="1" Grid.Column="3"
+                    Content="{Binding [Str_086], Source={x:Static i18n:I18nService.Instance}}"
                     Width="80"
                     Height="34"
                     HorizontalContentAlignment="Center"

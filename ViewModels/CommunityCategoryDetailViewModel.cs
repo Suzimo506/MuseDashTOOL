@@ -178,7 +178,7 @@ public partial class CommunityCategoryDetailViewModel : ObservableObject, IDispo
 
         IsEmpty = false;
         IsLoading = true;
-        StatusMessage = "正在获取远程索引...";
+        StatusMessage = I18nService.Instance["Packs_Index"];
     }
 
     public async Task InitializeAsync(string categoryName, string repoUrl = "")
@@ -215,7 +215,7 @@ public partial class CommunityCategoryDetailViewModel : ObservableObject, IDispo
                         {
                             _allFullIndex = remoteCharts;
                             await ReloadAsync();
-                            _notificationService.ShowSuccess("曲包检测到更新，已强制刷新界面~", UpdateNotificationDurationMs);
+                            _notificationService.ShowSuccess(I18nService.Instance["Packs_Update"], UpdateNotificationDurationMs);
                             Log($"Remote update applied for '{categoryName}'.");
                         });
                     }
@@ -231,14 +231,14 @@ public partial class CommunityCategoryDetailViewModel : ObservableObject, IDispo
     private void UpdateStatusMessage()
     {
         var previewText = _chartDownloadViewModel.PreviewStatusText;
-        if (!string.IsNullOrEmpty(previewText) && (previewText.Contains("正在缓冲") || previewText.Contains("正在播放")))
+        if (!string.IsNullOrEmpty(previewText))
         {
             StatusMessage = previewText;
             return;
         }
-        if (IsLoading) { StatusMessage = "正在载入..."; return; }
-        if (IsEmpty) { StatusMessage = "未找到符合条件的谱面"; return; }
-        StatusMessage = $"第 {CurrentPage} / {TotalPages} 页，共 {_filteredIndex.Count} 张谱面";
+        if (IsLoading) { StatusMessage = I18nService.Instance["Packs_Loading"]; return; }
+        if (IsEmpty) { StatusMessage = I18nService.Instance["Packs_NoCharts"]; return; }
+        StatusMessage = string.Format(I18nService.Instance["Packs_Page"], CurrentPage, TotalPages, _filteredIndex.Count);
     }
 
     public void Dispose()
@@ -498,14 +498,14 @@ public partial class CommunityCategoryDetailViewModel : ObservableObject, IDispo
             return;
         }
 
-        ExecuteBatchDownload();
+        await ExecuteBatchDownloadAsync();
     }
 
-    private void ExecuteBatchDownload()
+    private async Task ExecuteBatchDownloadAsync()
     {
         var batch = new DownloadBatch();
         var queued = 0;
-        foreach (var chart in _filteredIndex)
+        foreach (var chart in _filteredIndex.ToArray())
         {
             var url = chart.CustomDownloadUrl;
             if (string.IsNullOrWhiteSpace(url))
@@ -518,8 +518,7 @@ public partial class CommunityCategoryDetailViewModel : ObservableObject, IDispo
                 chart.CustomDownloadUrl = url;
             }
 
-            _downloadManagerService.EnqueueDownload(chart, batch);
-            queued++;
+            if (await _downloadManagerService.EnqueueDownloadAsync(chart, batch)) queued++;
         }
 
         if (queued > 0)
@@ -532,7 +531,6 @@ public partial class CommunityCategoryDetailViewModel : ObservableObject, IDispo
         }
     }
 
-    /// <summary>确认批量去重拦截后的操作并开始分流下载</summary>
     private bool IsDotNet6Installed()
     {
         return DotNetRuntimeHelper.IsDotNet6Installed();
