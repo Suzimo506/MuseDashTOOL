@@ -20,6 +20,7 @@ public class ModCatalogService : IModCatalogService
 {
     private readonly IConfigService _configService;
     private List<ModInfo>? _cachedMods;
+    private DateTime _lastVerifiedUtc;
     public void Invalidate() => _cachedMods = null;
     private static readonly JsonSerializerOptions CatalogJsonOptions = new();
 
@@ -33,7 +34,8 @@ public class ModCatalogService : IModCatalogService
     /// </summary>
     public async Task<List<ModInfo>> GetModsAsync(bool forceRefresh = false, CancellationToken cancellationToken = default)
     {
-        if (!forceRefresh && _cachedMods != null) return _cachedMods;
+        if (!forceRefresh && _cachedMods != null && DateTime.UtcNow - _lastVerifiedUtc < TimeSpan.FromMinutes(10))
+            return _cachedMods;
 
         try
         {
@@ -84,7 +86,11 @@ public class ModCatalogService : IModCatalogService
                 Source = ModInfo.MirrorSource
             }).ToList();
 
-            if (verified) _cachedMods = mods;
+            if (verified)
+            {
+                _cachedMods = mods;
+                _lastVerifiedUtc = DateTime.UtcNow;
+            }
             return mods;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }

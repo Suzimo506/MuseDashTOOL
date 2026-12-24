@@ -55,16 +55,18 @@ public class LocalModService : ILocalModService
         // --- 扫描暂存文件夹（Mods_Staging） ---
         if (!string.IsNullOrEmpty(stagingPath) && Directory.Exists(stagingPath))
         {
-            // 收集已有文件名，防止重复
-            var existingFileNames = new HashSet<string>(
-                result.Select(m => Path.GetFileName(m.FilePath)),
-                StringComparer.OrdinalIgnoreCase);
+            var installed = result.ToDictionary(m => m.FileName, StringComparer.OrdinalIgnoreCase);
 
             foreach (var file in Directory.GetFiles(stagingPath, "*.dll"))
             {
-                if (existingFileNames.Contains(Path.GetFileName(file))) continue;
-
                 var localMod = ParseModFile(file);
+                if (installed.TryGetValue(Path.GetFileName(file), out var active))
+                {
+                    // 已下载但尚未生效的版本也参与比较，保留当前运行版本的卡片。
+                    if (localMod != null && localMod.Name.Equals(active.Name, StringComparison.OrdinalIgnoreCase))
+                        active.StagedVersion = localMod.Version;
+                    continue;
+                }
                 if (localMod != null)
                 {
                     localMod.IsStaged = true;

@@ -275,6 +275,7 @@
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Path Data="M4 3H20Q22 3 22 5V15Q22 17 20 17H4Q2 17 2 15V5Q2 3 4 3Z M12 17V21 M7 21H17" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.65" StrokeLineCap="Round" StrokeJoin="Round" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center"/>
                                 <TextBlock Text="{Binding [Nav_Local], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center"/>
+                                <Ellipse Classes="managementDot" IsVisible="{Binding ModManager.HasModUpdates}"/>
                             </StackPanel>
                         </Button>
                         <Button Classes="Section" Classes.active="{Binding IsCommunitySection}" Command="{Binding NavigateToGlobalChartSearchCommand}"
@@ -426,6 +427,7 @@
                                 <PathIcon Data="{StaticResource NavMod}"/>
                                 <TextBlock Grid.Column="1" Text="{Binding [Str_148], Source={x:Static i18n:I18nService.Instance}}"
                                            IsVisible="{Binding IsSidebarExpanded}"/>
+                                <Ellipse Classes="managementDot" IsVisible="{Binding ModManager.HasModUpdates}"/>
                             </Grid>
                         </Button>
                         <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToDraftsCommand}"

@@ -216,50 +216,43 @@ public partial class LocalMod : ObservableObject
         OnPropertyChanged(nameof(DownloadCountText));
     }
 
-    /// <summary>
-    /// 只有当远端版本严格大于本地版本时才判定为有更新。
-    /// 使用 System.Version 进行 SemVer 语义比较，忽略版本号前缀 'v'。
-    /// </summary>
-    public bool HasUpdate
+    internal string? StagedVersion { get; set; }
+
+    // 不把无法比较的版本、构建标记或末尾补零当作更新。
+    private static bool IsNewer(string? remote, string? installed)
     {
-        get
+        static (System.Version? Number, string? Preview) Parse(string? value)
         {
-            if (RemoteInfo is null || string.IsNullOrEmpty(Version)) return false;
-
-            var localStr = Version.TrimStart('v', 'V');
-            var remoteStr = RemoteInfo.Version.TrimStart('v', 'V');
-
-            if (System.Version.TryParse(localStr, out var localVer) &&
-                System.Version.TryParse(remoteStr, out var remoteVer))
-            {
-                return remoteVer > localVer; // 远端严格更新才算有更新
-            }
-
-            // fallback: 字符串相同则无更新，不同才提示
-            return !string.Equals(localStr, remoteStr, StringComparison.OrdinalIgnoreCase);
+            if (string.IsNullOrWhiteSpace(value)) return default;
+            var parts = value.Trim().TrimStart('v', 'V').Split('+', 2)[0].Split('-', 2);
+            var number = parts[0].Contains('.') ? parts[0] : parts[0] + ".0";
+            if (!System.Version.TryParse(number, out var v)) return default;
+            return (new System.Version(v.Major, v.Minor, Math.Max(0, v.Build), Math.Max(0, v.Revision)),
+                parts.Length == 2 ? parts[1] : null);
         }
+        var next = Parse(remote);
+        var current = Parse(installed);
+        if (next.Number == null || current.Number == null) return false;
+        if (next.Number != current.Number) return next.Number > current.Number;
+        if (current.Preview == null) return false;
+        if (next.Preview == null) return true;
+        var a = next.Preview.Split('.');
+        var b = current.Preview.Split('.');
+        for (var i = 0; i < Math.Min(a.Length, b.Length); i++)
+        {
+            if (a[i] == b[i]) continue;
+            var numericA = int.TryParse(a[i], out var x);
+            var numericB = int.TryParse(b[i], out var y);
+            if (numericA != numericB) return numericB;
+            return numericA ? x > y : string.CompareOrdinal(a[i], b[i]) > 0;
+        }
+        return a.Length > b.Length;
     }
 
-    /// <summary>远端是否有更高版本可用（用于下载列表显示"有更新可用"）</summary>
-    public bool DownloadListHasUpdate
-    {
-        get
-        {
-            if (!IsLocallyInstalled || RemoteInfo is null) return false;
-            if (string.IsNullOrEmpty(LocalInstalledVersion)) return false;
+    public bool HasUpdate => IsNewer(RemoteInfo?.Version, Version)
+        && (string.IsNullOrEmpty(StagedVersion) || IsNewer(RemoteInfo?.Version, StagedVersion));
 
-            var localStr = LocalInstalledVersion.TrimStart('v', 'V');
-            var remoteStr = RemoteInfo.Version.TrimStart('v', 'V');
-
-            if (System.Version.TryParse(localStr, out var localVer) &&
-                System.Version.TryParse(remoteStr, out var remoteVer))
-            {
-                return remoteVer > localVer;
-            }
-
-            return !string.Equals(localStr, remoteStr, StringComparison.OrdinalIgnoreCase);
-        }
-    }
+    public bool DownloadListHasUpdate => IsLocallyInstalled && IsNewer(RemoteInfo?.Version, LocalInstalledVersion);
 
     /// <summary>本地已安装且版本相同或更高（用于下载列表显示"最新版本"）</summary>
     public bool DownloadListIsUpToDate => IsLocallyInstalled && !DownloadListHasUpdate;
@@ -269,7 +262,7 @@ public partial class LocalMod : ObservableObject
         : RemoteInfo?.FileName ?? "";
 
     /// <summary>可以执行更新操作 = 有更新 AND 本地文件存在（排除下载Tab中的远端条目）</summary>
-    public bool CanUpdate => HasUpdate && !string.IsNullOrEmpty(FilePath);
+    public bool CanUpdate => !IsPendingDelete && !IsStaged && !string.IsNullOrEmpty(FilePath) && HasUpdate;
 
     /// <summary>远端版本号文本（用于状态栏显示"有更新可用: x.x.x"）</summary>
     public string RemoteVersionText => RemoteInfo?.Version ?? "";

@@ -257,7 +257,7 @@
                             </MultiBinding>
                         </TextBlock.IsVisible>
                     </TextBlock>
-                    <ScrollViewer controls:ListPosition.ResetOn="{Binding SearchText}" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsListEmpty}" Margin="-6,-6,0,0">
+                    <ScrollViewer controls:ListPosition.ResetOn="{Binding SearchText}" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsListEmpty}">
                         <ItemsControl ItemsSource="{Binding Mods}" Margin="0,0,6,0">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -427,8 +427,10 @@
                                                             </Button>
                                                             <Button Classes="ModAction ModInstall" IsVisible="{Binding CanUpdate}"
                                                                     Command="{Binding $parent[UserControl].((vm:ModManagerViewModel)DataContext).UpdateModCommand}"
-                                                                    CommandParameter="{Binding}" ToolTip.Tip="{Binding UpdateAvailableText}">
+                                                                    CommandParameter="{Binding}" ToolTip.Tip="{Binding UpdateAvailableText}"
+                                                                    AutomationProperties.Name="{Binding UpdateAvailableText}">
                                                                 <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                    <PathIcon Width="14" Height="14" VerticalAlignment="Center" Data="{StaticResource RefreshGlyph}"/>
                                                                     <TextBlock Text="{Binding [Mod_Update], Source={x:Static i18n:I18nService.Instance}}"/>
                                                                     <TextBlock Text="{Binding RemoteVersionText}" MaxWidth="88" TextTrimming="CharacterEllipsis"/>
                                                                 </StackPanel>

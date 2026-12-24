@@ -59,6 +59,39 @@ public partial class ModManagerViewModel : ObservableObject
 
     private List<LocalMod> _allLocalMods = new();
     private List<LocalMod> _allRemoteMods = new();
+    [ObservableProperty] private bool _hasModUpdates;
+    private int _badgeRevision;
+
+    internal void SetUpdateBadge(IEnumerable<LocalMod> mods)
+    {
+        ++_badgeRevision;
+        HasModUpdates = mods.Any(m => m.CanUpdate && !_pendingDeletePaths.Contains(m.FilePath));
+    }
+
+    // 首页只读检查，不初始化模组页面，也不启动暂存监视器。
+    internal async Task RefreshUpdateBadgeAsync()
+    {
+        var revision = ++_badgeRevision;
+        var gamePath = _configService.Config.GamePath;
+        if (string.IsNullOrWhiteSpace(gamePath) || !Directory.Exists(Path.Combine(gamePath, "Mods")))
+        {
+            HasModUpdates = false;
+            return;
+        }
+        try
+        {
+            var catalog = await _catalogService.GetModsAsync();
+            if (catalog.Count == 0 || revision != _badgeRevision) return;
+            var staging = _stagingService.GetStagingPath(gamePath);
+            var mods = await Task.Run(() => _localModService.GetLocalMods(catalog, staging));
+            if (revision == _badgeRevision && gamePath == _configService.Config.GamePath)
+                SetUpdateBadge(mods);
+        }
+        catch (Exception ex)
+        {
+            RuntimeLog.Write("ModUpdates", ex.GetType().Name);
+        }
+    }
     // 当前游戏版本（用于兼容性判断），空串表示未读取到
     private string _gameVersion = string.Empty;
 
@@ -280,15 +313,8 @@ public partial class ModManagerViewModel : ObservableObject
             var installed = _allLocalMods.Where(m => !m.IsPendingDelete)
                 .GroupBy(m => m.FileName, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-            // 本地列表会隐藏与运行中版本同名的暂存更新，下载页优先显示暂存版本。
-            if (stagingFolder != null && Directory.Exists(stagingFolder))
-                foreach (var path in Directory.EnumerateFiles(stagingFolder, "*.dll"))
-                    if (installed.TryGetValue(Path.GetFileName(path), out var active) && !active.IsStaged &&
-                        LocalModService.ParseModFile(path) is { } staged)
-                    {
-                        staged.IsStaged = true;
-                        installed[staged.FileName] = staged;
-                    }
+            if (remoteMods.Count > 0 || _allLocalMods.Count == 0)
+                SetUpdateBadge(_allLocalMods);
 
             // 构建远端列表，并标记安装状态、版本和兼容性
             _allRemoteMods = remoteMods.Select(r =>
@@ -306,8 +332,8 @@ public partial class ModManagerViewModel : ObservableObject
                     IsDisabled = false,
                     RemoteInfo = r,
                     IsLocallyInstalled = isInstalled,
-                    LocalInstalledVersion = isInstalled ? localMod!.Version.Replace(" (暂存)", "") : null,
-                    IsStaged = isInstalled && localMod!.IsStaged,
+                    LocalInstalledVersion = isInstalled ? localMod!.StagedVersion ?? localMod.Version.Replace(" (暂存)", "") : null,
+                    IsStaged = isInstalled && (localMod!.IsStaged || localMod.StagedVersion != null),
                     IsIncompatible = isIncompatible,
                     IsDeprecated = r.Deprecated ?? BetterMdConflictService.IsBetterMdIncompatible(
                         r.Name,
@@ -401,7 +427,7 @@ public partial class ModManagerViewModel : ObservableObject
     {
         IEnumerable<LocalMod> sourceList = IsDownloadPage
             ? RankDownloads(_allRemoteMods)
-            : _allLocalMods;
+            : _allLocalMods.OrderByDescending(m => m.CanUpdate);
         OnPropertyChanged(nameof(IsLocalListEmpty));
 
         if (!string.IsNullOrWhiteSpace(SearchText))
@@ -695,6 +721,7 @@ public partial class ModManagerViewModel : ObservableObject
             bool stageMod = gameRunning && !(isUpdate && localMod?.IsDisabled == true);
             await DownloadModFileAsync(remoteInfo, fileName, gamePath, stageMod, client, isUpdate, localMod);
             ShowDownloadSuccess(isUpdate, stageMod, modDependencyCount, libDependencyCount);
+            if (fromProfile || IsDownloadPage) _ = RefreshUpdateBadgeAsync();
         }
         catch (Exception ex)
         {
@@ -799,7 +826,8 @@ public partial class ModManagerViewModel : ObservableObject
         var downloadUrl = BuildDownloadUrl(remoteInfo, fileName, "Mods");
         long? count = null;
         var targetPath = gameRunning
-            ? System.IO.Path.Combine(_stagingService.GetStagingPath(gamePath), fileName)
+            ? System.IO.Path.Combine(_stagingService.GetStagingPath(gamePath),
+                isUpdate && localMod != null ? localMod.FileName : fileName)
             : System.IO.Path.Combine(gamePath, "Mods", fileName);
 
         if (isUpdate && localMod != null && !string.IsNullOrEmpty(localMod.FilePath) && !gameRunning)

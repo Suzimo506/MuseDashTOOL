@@ -12,6 +12,7 @@ namespace MdModManager.ViewModels;
 public partial class MainWindowViewModel : ObservableObject
 {
     public SocialViewModel Social { get; } = new();
+    public ModManagerViewModel? ModManager { get; }
     private readonly IConfigService? _configService;
     private readonly IGamePathService? _gamePathService;
     private readonly INotificationService? _notificationService;
@@ -156,6 +157,7 @@ public partial class MainWindowViewModel : ObservableObject
         _navigationService = navigationService;
         _announcementService = announcementService;
         _modUpdateService = modUpdateService;
+        ModManager = Ioc.Default.GetRequiredService<ModManagerViewModel>();
         _betterMdConflictService = betterMdConflictService;
 
         UpdateFontFamily();
@@ -226,7 +228,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         CleanupCurrentPage();
         var token = _currentPageCts!.Token;
-        var vm = Ioc.Default.GetRequiredService<ModManagerViewModel>();
+        var vm = ModManager!;
         var switchingMode = ReferenceEquals(CurrentPage, vm) && vm.IsDownloadPage != download;
         vm.IsDownloadPage = download;
         CurrentPage = vm;
@@ -349,6 +351,8 @@ public partial class MainWindowViewModel : ObservableObject
 
         // 初始化红点提示（当前版本新内容标记）
         InitializeBadges();
+        if (CurrentPage is not ModManagerViewModel && ModManager != null)
+            _ = ModManager.RefreshUpdateBadgeAsync();
 
         UpdateBackgroundBlurRadius();
         UpdateThemeColors();
@@ -833,6 +837,7 @@ public partial class MainWindowViewModel : ObservableObject
         try
         {
             updates = await _modUpdateService.GetLaunchUpdateCandidatesAsync(forceRefresh: true);
+            ModManager?.SetUpdateBadge(updates.Select(update => update.Mod));
         }
         catch (Exception ex)
         {
@@ -878,6 +883,10 @@ public partial class MainWindowViewModel : ObservableObject
         }
         finally
         {
+            if (CurrentPage is ModManagerViewModel mods)
+                await mods.InitializeAsync();
+            else if (ModManager != null)
+                _ = ModManager.RefreshUpdateBadgeAsync();
             if (notification != null)
             {
                 _notificationService.RemoveNotification(notification);
