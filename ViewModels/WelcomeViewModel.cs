@@ -15,6 +15,7 @@ public sealed record HomeStory(string Title, string Content, int Scene, string? 
     public Uri? Link { get; } = WebUri(Url);
     public string? RemoteImage { get; } = WebUri(ImageUrl)?.AbsoluteUri;
     public bool HasLink => Link != null;
+    public bool IsLaunch => Scene == 0;
 }
 
 public partial class WelcomeViewModel : ViewModelBase
@@ -171,7 +172,7 @@ public partial class WelcomeViewModel : ViewModelBase
         GreetingText = $"{timeGreeting}{separator}{Services.I18nService.Instance["Str_383"]}";
     }
 
-    private const string LaunchImageHash = "4877983ecc493a6a4433cf9d54c035e671501e6c95f12d58609644e75ac8a346";
+    private const string LaunchImageHash = "2c647e1df20daab16f3bd0a9d25c102ef62797af6ec4a1a3a211f3dd8d1f4079";
 
     // 异步加载新闻
     private async Task LoadNewsAsync()
@@ -186,8 +187,9 @@ public partial class WelcomeViewModel : ViewModelBase
                 NewsTitle = news.DisplayTitle;
                 NewsContent = news.DisplayContent;
                 NewsUrl = news.Url;
-                _newsImageUrl = news.ImageUrl;
                 _newsScene = news.Revision < 0 || news.ImageSha == LaunchImageHash ? 0 : 7;
+                // The bundled launch art is the full-size CDN image. Avoid replacing it with a thumbnail.
+                _newsImageUrl = _newsScene == 0 ? null : news.ImageUrl;
                 if (HasNews) RefreshStories(first: true);
                 else HasNews = true;
             }

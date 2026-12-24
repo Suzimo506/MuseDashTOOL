@@ -33,9 +33,9 @@
             <controls:ListSearchBox SubmitCommand="{Binding SearchCommand}" IsReadOnly="{Binding Busy}" MaxLength="100" Text="{Binding SearchText, Mode=TwoWay}" Watermark="{Binding [Replay_Search], Source={x:Static i18n:I18nService.Instance}}"/>
             <ComboBox Grid.Column="1" Margin="12,0,0,0" Classes="chartSort" IsEnabled="{Binding !Busy}" ItemsSource="{Binding Options}" SelectedIndex="{Binding SortIndex}"
                       AutomationProperties.Name="{Binding [Chart_Sort], Source={x:Static i18n:I18nService.Instance}}"/>
-            <ComboBox Grid.Column="2" Margin="12,0,0,0" Classes="replayFilter" Classes.filtered="{Binding BadgeFilter.Active}"
-                      IsEnabled="{Binding !Busy}" ItemsSource="{x:Static models:ReplayBadgeFilter.Choices}"
-                      SelectedItem="{Binding BadgeFilter, Mode=TwoWay}"/>
+            <Button Grid.Column="2" Margin="12,0,0,0" IsEnabled="{Binding !Busy}" Classes="resourceChoice filter replayFilter"
+                    Classes.chosen="{Binding Filter.Active}" Click="OpenFilters"
+                    Content="{Binding Filter.Label}" AutomationProperties.Name="{Binding Filter.Label}"/>
         </Grid>
         <Grid Grid.Row="2">
             <StackPanel IsVisible="{Binding IsEmpty}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="13" Margin="10,0,10,26">

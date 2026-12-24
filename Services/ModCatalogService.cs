@@ -42,8 +42,7 @@ public class ModCatalogService : IModCatalogService
             {
                 var response = await ModDelivery.CatalogAsync(cancellationToken);
                 if (!string.IsNullOrWhiteSpace(response) &&
-                    TryParseCatalog(response, out var remoteList) &&
-                    remoteList.Count > 0)
+                    TryParseCatalog(response, out var remoteList))
                 {
                     list = remoteList;
                 }

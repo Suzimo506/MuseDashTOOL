@@ -5,12 +5,27 @@ using MdModManager.Services;
 
 namespace MdModManager.Models;
 
-public sealed record ReplayBadgeFilter(string Badge)
+public sealed record ReplayFilter(int[] Levels, string Badge)
 {
-    public static IReadOnlyList<ReplayBadgeFilter> Choices { get; } = [new(""), new("AP"), new("FC"), new("TP")];
-    public bool Active => Badge.Length != 0;
-    public string Label => Active ? Badge : I18nService.Instance["Str_341"];
-    public string ButtonLabel => Active ? Badge : I18nService.Instance["Zone_Filter"];
+    public static readonly ReplayFilter Empty = new([], "");
+    public bool Active => Levels.Length != 0 || Badge.Length != 0;
+    public string Label => I18nService.Instance[Active ? "Zone_Filtered" : "Zone_Filter"];
+
+    internal bool Matches(ReplayInfo replay)
+    {
+        if (Badge.Length != 0 && replay.ResultBadge != Badge) return false;
+        if (Levels.Length == 0) return true;
+        var label = replay.Level.Trim();
+        if (label is "" or "0" or "-" or "—") return false;
+        // Match the leading integer used by the server, including 11+, 10.5 and 12+.
+        var level = 0;
+        foreach (var c in label.AsSpan(label[0] == '+' ? 1 : 0))
+        {
+            if (!char.IsAsciiDigit(c) || level >= 12) break;
+            level = level * 10 + c - '0';
+        }
+        return Levels.Contains(Math.Min(level, 12));
+    }
 }
 
 internal sealed record ReplayCardInfo(int FormatVersion, string InputEncoding, DateTimeOffset RecordedAtUtc,

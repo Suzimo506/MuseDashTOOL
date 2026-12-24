@@ -1305,8 +1305,7 @@ public partial class MainWindowViewModel : ObservableObject
     //  4. 在对应的 Navigate 方法中调用 DismissBadgeAsync("标记名")
     // ──────────────────────────────────────────────────────────
 
-    /// <summary>当前程序版本号（与 UpdateService.CurrentVersion 保持一致）</summary>
-    private const string CurrentAppVersion = "1.6.0";
+    private static string CurrentAppVersion => UpdateService.CurrentVersion.TrimStart('v');
 
     /// <summary>初始化所有红点提示状态</summary>
     private void InitializeBadges()

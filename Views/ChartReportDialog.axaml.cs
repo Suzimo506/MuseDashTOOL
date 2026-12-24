@@ -26,7 +26,7 @@ public partial class ChartReportDialog : Window
     {
         var dialog = new ChartReportDialog
         {
-            Title = I18nService.Instance["Report_CommentTitle"],
+            Title = $"{comment.ReportTitle} {comment.Reference}",
             _id = chart, _slot = sheet.Slot, _hash = sheet.ChartHash, _commentId = comment.Id
         };
         dialog.ChartName.Text = $"{comment.Author} · {comment.Text}";

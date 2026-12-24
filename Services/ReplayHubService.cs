@@ -146,9 +146,9 @@ internal static class ReplayHubService
 
     private sealed record Row(string Id, long Size, ReplayCardInfo Card, bool Mine, string Uploader, string? Profile, string? UploaderPortrait, long DownloadCount = 0);
 
-    internal static async Task<ReplayIndex> ListAsync(int page, string q, int sort, string badge, string? author, bool mine, CancellationToken ct)
+    internal static async Task<ReplayIndex> ListAsync(int page, string q, int sort, ReplayFilter filter, string? author, bool mine, CancellationToken ct)
     {
-        var json = await TimingZoneService.ReplayPageAsync(page, q, sort, badge, author, mine, ct);
+        var json = await TimingZoneService.ReplayPageAsync(page, q, sort, filter, author, mine, ct);
         var rows = json.GetProperty("replays").Deserialize<Row[]>(JsonSerializerOptions.Web) ?? throw new InvalidDataException();
         var entries = rows.Select(row => new ReplayInfo
         {

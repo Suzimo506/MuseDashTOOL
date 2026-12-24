@@ -370,10 +370,6 @@
                     <ComboBox Grid.Column="2" Margin="12,0,0,0" Classes="chartSort" IsVisible="{Binding ReplaysSelected}" IsEnabled="{Binding !SharedReplays.Busy}"
                               ItemsSource="{Binding SharedReplays.Options}" SelectedIndex="{Binding SharedReplays.SortIndex, Mode=TwoWay}"
                               AutomationProperties.Name="{Binding [Chart_Sort], Source={x:Static i18n:I18nService.Instance}}"/>
-                    <StackPanel Grid.Column="2" Margin="12,0,0,0" Orientation="Horizontal" Spacing="8" IsVisible="{Binding ModsSelected}">
-                        <Button Classes="UploadAction" Content="{Binding [Mod_AssetUpload], Source={x:Static i18n:I18nService.Instance}}"
-                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).UploadFromSidebarCommand}" CommandParameter="Mod"/>
-                    </StackPanel>
                     <Button Grid.Column="2" Margin="12,0,0,0" Classes="UploadAction tab" Command="{Binding SortCommand}" ToolTip.Tip="{Binding [Assets_Sort], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding ChartsSelected}">
                         <StackPanel Orientation="Horizontal" Spacing="7"><PathIcon Data="M2 5H22V7H2ZM2 11H16V13H2ZM2 17H10V19H2Z" Width="15" Height="12"/><TextBlock Text="{Binding SortLabel}"/></StackPanel>
                     </Button>
@@ -471,7 +467,7 @@
                                             </Border>
                                             <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
                                                 <Grid ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="12">
-                                                    <TextBlock Classes="Heading" Text="{Binding Title}" ToolTip.Tip="{Binding Name}" MaxWidth="320"/>
+                                                    <TextBlock Classes="Heading" Text="{Binding Title}" ToolTip.Tip="{Binding Name}" MaxWidth="260" TextTrimming="CharacterEllipsis"/>
                                                     <TextBlock Grid.Column="1" Foreground="{DynamicResource CardTextSubBrush}" FontFamily="Segoe UI" FontWeight="SemiBold" Text="{Binding DisplayVersion}"/>
                                                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
                                                         <Ellipse Width="7" Height="7" IsVisible="{Binding Published}" Fill="{DynamicResource SoftSuccessBrush}"/>
@@ -493,10 +489,13 @@
                                                     <TextBlock Text="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                 </StackPanel>
                                             </Button>
-                                            <Panel Grid.Column="2" VerticalAlignment="Center" IsVisible="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).Managing}">
-                                                <Button Classes="UploadAction" Padding="17,9" IsVisible="{Binding CanUpdate}" Content="{Binding [Assets_Update], Source={x:Static i18n:I18nService.Instance}}"
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).Managing}">
+                                                <Button Classes="UploadAction" Padding="14,9" IsVisible="{Binding CanUpdate}" Content="{Binding [Assets_Update], Source={x:Static i18n:I18nService.Instance}}"
                                                         Command="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).EditModCommand}" CommandParameter="{Binding}"/>
-                                            </Panel>
+                                                <Button Classes="UploadAction tab" Classes.danger="{Binding Published}" Padding="14,9"
+                                                        IsVisible="{Binding CanManage}" Content="{Binding VisibilityLabel}"
+                                                        Command="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).ToggleModVisibilityCommand}" CommandParameter="{Binding}"/>
+                                            </StackPanel>
                                         </Grid>
                                     </Border>
                                 </DataTemplate>

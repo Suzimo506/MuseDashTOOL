@@ -88,11 +88,14 @@ public sealed partial record ManagementRow(string Id, string Title, string Detai
     byte[]? PackCover = null, string? PackSubmitter = null, string? PackDescription = null,
     long PackId = 0, bool SeriesCover = false, LoginStatus? Login = null, string[]? Roles = null,
     string? Source = null, uint CommentId = 0, int Slot = 0, string? Body = null,
-    string? BanVersion = null, long BanUntil = 0, long BanNow = 0, string[]? BanKinds = null)
+    string? BanVersion = null, long BanUntil = 0, long BanNow = 0, string[]? BanKinds = null, uint? ParentId = null)
 {
     public bool IsComment => Source == "comment" && CommentId > 0;
     public bool HasReportChart => !IsComment || Id.Length == 64;
-    public string ReportSource => ManagementViewModel.L(IsComment ? "reportComment" : "reportChart");
+    public string ReportSource => ManagementViewModel.L(!IsComment ? "reportChart" : ParentId switch
+    {
+        0 => "reportRoot", > 0 => "reportReply", _ => "reportComment"
+    });
     public Avalonia.Media.Imaging.Bitmap? Cover { get; } = PackCover is { Length: > 0 and <= 300000 }
         ? new Avalonia.Media.Imaging.Bitmap(new MemoryStream(PackCover)) : null;
     public string Submission => PackSubmitter == null ? "" : string.Join("  ·  ",
@@ -223,6 +226,7 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
         "users" => Super ? ["permissions","ban"] : ["ban"],
         "charts" => Super ? [row.State == "visible" ? "hide" : "restore","transfer","delete"] :
             [row.State == "visible" ? "hide" : "restore","delete"],
+        "mods" when row.State == "hidden" => ["transfer"],
         "mods" => [row.State == "deprecated" ? "unDeprecate" : "deprecate", "transfer"],
         "packs" when Super => ["packHide","transfer","packDelete"],
         "hiddenPacks" when Super => ["packRestore","packDelete"],
@@ -492,7 +496,9 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
         var warn = action.Key switch { "approve" => L("verify"), "delete" => L("permanent"),
             "packHide" => L("packHideWarning"), "packDelete" => L("packDeleteWarning"),
             "grantSuper" => L("superWarning"), _ => "" };
-        var target = row.IsComment ? $"{row.Title} · #{row.CommentId}\n{row.Body}" :
+        if (action.Key == "hideComment")
+            warn = L(row.ParentId > 0 ? "removeReplyWarning" : "removeCommentWarning");
+        var target = row.IsComment ? $"{row.Title} · {row.ReportSource} #{row.CommentId}\n{row.Body}" :
             Users ? $"{row.Title} · UID {row.Id}" : row.Title;
         if (action.Key is not ("deprecate" or "unDeprecate") &&
             !await window.ShowConfirmMessageBoxAsync($"{action.Label} · {target}？\n{warn}")) return;

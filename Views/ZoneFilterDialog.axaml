@@ -9,61 +9,7 @@
     <Window.Styles>
         <StyleInclude Source="/Views/Controls/PromptStyles.axaml"/>
         <StyleInclude Source="/Views/Controls/ChartTagStyles.axaml"/>
-        <Style Selector="TextBlock.section">
-            <Setter Property="FontSize" Value="15"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-        <Style Selector="Button.level">
-            <Setter Property="HorizontalAlignment" Value="Stretch"/>
-            <Setter Property="VerticalAlignment" Value="Stretch"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="CornerRadius" Value="6"/>
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
-                        <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
-                                   FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-        </Style>
-        <Style Selector="Button.level:pointerover, Button.level.inside">
-            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
-        </Style>
-        <Style Selector="Button.level.endpoint">
-            <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
-        </Style>
-        <Style Selector="ToggleButton.option">
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
-            <Setter Property="HorizontalAlignment" Value="Stretch"/>
-            <Setter Property="VerticalAlignment" Value="Stretch"/>
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Background="{TemplateBinding Background}" CornerRadius="9" ClipToBounds="True">
-                        <Panel>
-                            <ContentPresenter Content="{TemplateBinding Content}" HorizontalContentAlignment="Stretch"
-                                              VerticalContentAlignment="Stretch" Foreground="{TemplateBinding Foreground}"/>
-                            <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1.5" CornerRadius="9"/>
-                        </Panel>
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-        </Style>
-        <Style Selector="ToggleButton.option:pointerover, ToggleButton.option:focus-visible, ToggleButton.option:checked">
-            <Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/>
-        </Style>
-        <Style Selector="ToggleButton.option:checked">
-            <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
-        </Style>
+        <StyleInclude Source="/Views/Controls/FilterOptionStyles.axaml"/>
         <Style Selector="ToggleButton.option:checked Border.sceneTint">
             <Setter Property="Background" Value="#65000000"/>
         </Style>
@@ -74,24 +20,7 @@
             <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                 <StackPanel Spacing="16" Margin="0,0,6,0">
                     <Grid ColumnDefinitions="*,222" ColumnSpacing="24" RowDefinitions="32,36" RowSpacing="6">
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                            <TextBlock Classes="section" Text="{Binding [Zone_Level], Source={x:Static i18n:I18nService.Instance}}"/>
-                            <TextBlock Grid.Column="1" x:Name="RangeText" FontSize="14" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource SvgIconBrush}" VerticalAlignment="Center"/>
-                            <CheckBox Grid.Column="2" x:Name="SpecialOnly" Classes="remember"
-                                      Content="{Binding [Zone_FilterSpecial], Source={x:Static i18n:I18nService.Instance}}"/>
-                        </Grid>
-                        <Grid Grid.Row="1" x:Name="RangeBar" Background="Transparent" Cursor="Hand"
-                              IsEnabled="{Binding !#SpecialOnly.IsChecked}" ToolTip.Tip="{Binding [Zone_RangeHint], Source={x:Static i18n:I18nService.Instance}}"
-                              PointerMoved="MoveRange" PointerReleased="EndRange" PointerCaptureLost="StopRange" KeyDown="AdjustRange">
-                            <Grid.Styles>
-                                <Style Selector="Grid#RangeBar:disabled"><Setter Property="Opacity" Value="0.4"/></Style>
-                            </Grid.Styles>
-                            <Border Background="{DynamicResource ControlBgBrush}" BorderBrush="{DynamicResource ShellOutlineBrush}"
-                                    BorderThickness="1" CornerRadius="9" Padding="2">
-                                <UniformGrid Rows="1" x:Name="LevelLabels"/>
-                            </Border>
-                        </Grid>
+                        <controls:LevelRangePicker x:Name="LevelPicker" Grid.RowSpan="2"/>
                         <TextBlock Grid.Column="1" Classes="section" Text="{Binding [UploadPane_Features], Source={x:Static i18n:I18nService.Instance}}"/>
                         <Grid Grid.Column="1" Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="6">
                             <ToggleButton Grid.Column="0" x:Name="VideoOption" Classes="option" AutomationProperties.Name="{Binding [Zone_FilterVideo], Source={x:Static i18n:I18nService.Instance}}">

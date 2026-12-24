@@ -691,7 +691,7 @@
                             </Grid>
                         </Button>
                         <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,6">
-                            <TextBlock Text="v1.6.0" FontSize="11" Margin="14,0" VerticalAlignment="Center"
+                            <TextBlock Text="{x:Static svc:UpdateService.CurrentVersion}" FontSize="11" Margin="14,0" VerticalAlignment="Center"
                                        Foreground="{DynamicResource NavButtonSubBrush}" IsVisible="{Binding IsSidebarExpanded}"/>
                             <Button Grid.ColumnSpan="2" Classes="ShellAction" Command="{Binding ToggleSidebarCommand}" IsVisible="{Binding IsSidebarExpanded}" HorizontalAlignment="Right" VerticalAlignment="Center" Width="36" Height="32"
                                     Foreground="{DynamicResource NavButtonSubBrush}"

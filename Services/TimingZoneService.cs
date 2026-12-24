@@ -382,8 +382,10 @@ internal static partial class TimingZoneService
 
     public static async Task VerifyAsync() => await AuthenticateAsync(CancellationToken.None);
 
-    internal sealed record CommunityComment(string Author, string Text, long Created, bool Reply, string? Avatar, uint Id = 0, string? Profile = null)
+    internal sealed record CommunityComment(string Author, string Text, long Created, bool Reply, string? Avatar, uint Id = 0, string? Profile = null, uint ParentId = 0)
     {
+        public string ReportTitle => I18nService.Instance[Reply ? "Report_ReplyTitle" : "Report_CommentTitle"];
+        public string Reference => ParentId > 0 ? $"#{Id} → #{ParentId}" : $"#{Id}";
         public bool Linked => Profile is { Length: 32 } && Profile.All(char.IsAsciiHexDigit);
         public bool CanReply => Id > 0 && Origin != null;
         [System.Text.Json.Serialization.JsonIgnore] public MdmcSheet? Origin { get; private set; }

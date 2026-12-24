@@ -1,9 +1,12 @@
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
 using System.IO;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using CommunityToolkit.Mvvm.Input;
 using MdModManager.Services;
+using MdModManager.Views;
 
 namespace MdModManager.ViewModels;
 
@@ -17,7 +20,10 @@ public sealed record ModAsset(string? Id, string Name, string Version, string St
     public bool Published => Status == "approved";
     public bool Pending => Status == "pending" || Updating;
     public bool Updating => Revision?.State == "pending";
-    public bool CanUpdate => Published && !Updating && Id is { Length: 64 } && Id.All(char.IsAsciiHexDigit);
+    public bool Withdrawn => Status == "withdrawn";
+    public bool CanManage => (Published || Withdrawn) && Id is { Length: 64 } && Id.All(char.IsAsciiHexDigit);
+    public bool CanUpdate => CanManage && !Updating;
+    public string VisibilityLabel => I18nService.Instance[Withdrawn ? "Mod_Restore" : "Assets_Remove"];
     public string RevisionLabel => Revision == null ? "" :
         string.Format(I18nService.Instance[Updating ? "Mod_UpdatePending" : "Mod_UpdateRejected"], Revision.Version);
 }
@@ -51,8 +57,34 @@ public sealed partial class CreatorViewModel
         var data = await TimingZoneService.ModWorksAsync(_profile ?? _anchor?.Id, _life.Token);
         if (!ModsSelected || _disposed || !Public && session != TimingUploadPage.SessionVersion) return;
         _modSession = session;
-        SharedMods = data.GetProperty("works").Deserialize<ModAsset[]>(JsonSerializerOptions.Web) ?? [];
+        var mods = data.GetProperty("works").Deserialize<ModAsset[]>(JsonSerializerOptions.Web) ?? [];
+        SharedMods = Managing ? mods : mods.Where(m => !m.Withdrawn).ToArray();
     }
+
+    private bool OwnsMod(ModAsset item) => !_disposed && Managing && !Public && Login.Ready && ModsSelected &&
+        ModEditor == null && _modSession == TimingUploadPage.SessionVersion && item.CanManage && SharedMods.Contains(item);
+
+    [RelayCommand]
+    private Task ToggleModVisibilityAsync(ModAsset item) => RunAsync(async () =>
+    {
+        if (!OwnsMod(item) || (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow
+                is not MainWindow window) return;
+        var prompt = I18nService.Instance[item.Withdrawn ? "Mod_ConfirmRestore" : "Mod_ConfirmWithdraw"];
+        if (!await window.ShowConfirmMessageBoxAsync(string.Format(prompt, item.Title, item.DisplayVersion)) ||
+            !OwnsMod(item)) return;
+        var result = await TimingZoneService.CommunityAsync(new
+        {
+            replay = item.Withdrawn ? "restoreMod" : "withdrawMod", id = item.Id
+        }, _life.Token);
+        if (!result.TryGetProperty("hidden", out var hidden) || hidden.GetBoolean() != item.Published)
+            throw new InvalidDataException(I18nService.Instance["HubX_Error"]);
+        Ioc.Default.GetService<IModCatalogService>()?.Invalidate();
+        if (!OwnsMod(item)) return;
+        SharedMods = SharedMods.Select(m => m == item
+            ? m with { Status = item.Withdrawn ? "approved" : "withdrawn" } : m).ToArray();
+        Ioc.Default.GetRequiredService<INotificationService>().ShowSuccess(
+            string.Format(I18nService.Instance[item.Withdrawn ? "Mod_Restored" : "Mod_WithdrawnNotice"], item.Title));
+    });
 
     [RelayCommand]
     private Task DownloadProfileModAsync(ModAsset item) => RunAsync(async () =>
@@ -66,8 +98,7 @@ public sealed partial class CreatorViewModel
     [RelayCommand]
     private void EditMod(ModAsset item)
     {
-        if (_disposed || Busy || !Managing || Public || !Login.Ready || !ModsSelected || ModEditor != null ||
-            _modSession != TimingUploadPage.SessionVersion || !item.CanUpdate || !SharedMods.Contains(item)) return;
+        if (Busy || !OwnsMod(item) || !item.CanUpdate) return;
         Status = "";
         ModEditor = new UploadPaneViewModel
         {

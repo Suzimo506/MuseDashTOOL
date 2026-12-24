@@ -28,13 +28,13 @@ public sealed partial class ReplayHubViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private int _sortIndex;
-    [ObservableProperty] private ReplayBadgeFilter _badgeFilter = ReplayBadgeFilter.Choices[0];
+    [ObservableProperty] private ReplayFilter _filter = ReplayFilter.Empty;
     [ObservableProperty] private bool _busy;
     [ObservableProperty] private string _status = "";
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RemoveCommand))] private IReadOnlyList<ReplayInfo> _entries = [];
     [ObservableProperty] private string _summary = "";
     [ObservableProperty] private bool _isEmpty;
-    public string EmptyLabel => L(_appliedSearch.Length == 0 && !BadgeFilter.Active ? "Empty" : "NoResults");
+    public string EmptyLabel => L(_appliedSearch.Length == 0 && !Filter.Active ? "Empty" : "NoResults");
     public string[] Options { get; } = [L("Recent"), L("Accuracy"), L("Score")];
     private static string L(string key) => I18nService.Instance["HubX_" + key];
 
@@ -43,7 +43,7 @@ public sealed partial class ReplayHubViewModel : ViewModelBase, IDisposable
         if (value >= 0 && !Busy) _ = RefreshAsync();
     }
 
-    partial void OnBadgeFilterChanged(ReplayBadgeFilter? oldValue, ReplayBadgeFilter newValue)
+    partial void OnFilterChanged(ReplayFilter? oldValue, ReplayFilter newValue)
     {
         if (Busy || _disposed) return;
         _ = RunAsync(async ct =>
@@ -51,7 +51,7 @@ public sealed partial class ReplayHubViewModel : ViewModelBase, IDisposable
             try { await LoadAsync(1, ct, SearchText.Trim()); }
             catch
             {
-                BadgeFilter = oldValue ?? ReplayBadgeFilter.Choices[0];
+                Filter = oldValue ?? ReplayFilter.Empty;
                 throw;
             }
         });
@@ -63,7 +63,7 @@ public sealed partial class ReplayHubViewModel : ViewModelBase, IDisposable
     private async Task LoadAsync(int page, CancellationToken ct, string? query = null)
     {
         query ??= _appliedSearch;
-        var result = await ReplayHubService.ListAsync(page, query, SortIndex, BadgeFilter.Badge, Author, Mine, ct);
+        var result = await ReplayHubService.ListAsync(page, query, SortIndex, Filter, Author, Mine, ct);
         _appliedSearch = query;
         Entries = result.Entries;
         _page = result.Page;

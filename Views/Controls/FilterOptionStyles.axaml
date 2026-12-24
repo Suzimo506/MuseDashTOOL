@@ -1,0 +1,33 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style Selector="TextBlock.section">
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="ToggleButton.option">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" CornerRadius="9" ClipToBounds="True">
+                    <Panel>
+                        <ContentPresenter Content="{TemplateBinding Content}" HorizontalContentAlignment="Stretch"
+                                          VerticalContentAlignment="Stretch" Foreground="{TemplateBinding Foreground}"/>
+                        <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1.5" CornerRadius="9"/>
+                    </Panel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ToggleButton.option:pointerover, ToggleButton.option:focus-visible, ToggleButton.option:checked">
+        <Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/>
+    </Style>
+    <Style Selector="ToggleButton.option:checked">
+        <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+    </Style>
+</Styles>

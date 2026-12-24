@@ -12,6 +12,13 @@ public partial class ReplayManagerView : UserControl
 {
     private ReplayManagerViewModel? _viewModel;
 
+    private async void OpenFilters(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ReplayManagerViewModel vm || TopLevel.GetTopLevel(this) is not Window owner) return;
+        var filter = await new ReplayFilterDialog(vm.Filter).ShowDialog<ReplayFilter?>(owner);
+        if (filter != null && IsLoaded && DataContext == vm) vm.Filter = filter;
+    }
+
     public ReplayManagerView()
     {
         InitializeComponent();

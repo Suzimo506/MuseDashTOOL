@@ -1,48 +1,18 @@
-<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:models="using:MdModManager.Models" xmlns:i18n="using:MdModManager.Services">
-    <Style Selector="ComboBox.replayFilter">
-        <Setter Property="AutomationProperties.Name" Value="{Binding [Zone_Filter], Source={x:Static i18n:I18nService.Instance}}"/>
-        <Setter Property="Width" Value="110"/>
-        <Setter Property="MinHeight" Value="42"/>
-        <Setter Property="Padding" Value="12,0,0,0"/>
-        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
-        <Setter Property="FontSize" Value="13"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
-        <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
-        <Setter Property="ItemTemplate">
-            <DataTemplate x:DataType="models:ReplayBadgeFilter">
-                <TextBlock Text="{Binding Label}"/>
-            </DataTemplate>
-        </Setter>
-        <Setter Property="SelectionBoxItemTemplate">
-            <DataTemplate x:DataType="models:ReplayBadgeFilter">
-                <Grid ColumnDefinitions="15,*" ColumnSpacing="10" VerticalAlignment="Center">
-                    <PathIcon Width="15" Height="15" VerticalAlignment="Center"
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StyleInclude Source="/Views/Controls/ListToolbar.axaml"/>
+    <Style Selector="Button.replayFilter">
+        <Setter Property="Height" Value="42"/>
+        <Setter Property="MinWidth" Value="110"/>
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="ContentTemplate">
+            <DataTemplate x:DataType="x:String">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <PathIcon Width="16" Height="16" VerticalAlignment="Center"
+                              Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                               Data="M1 4H6V2H9V4H21V6H9V8H6V6H1ZM1 11H14V9H17V11H21V13H17V15H14V13H1ZM1 18H7V16H10V18H21V20H10V22H7V20H1Z"/>
-                    <TextBlock Grid.Column="1" Text="{Binding ButtonLabel}" HorizontalAlignment="Center"
-                               VerticalAlignment="Center" Margin="0,1,0,-1"/>
-                </Grid>
+                    <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
+                </StackPanel>
             </DataTemplate>
         </Setter>
-    </Style>
-    <Style Selector="ComboBox.replayFilter.filtered /template/ Border#Background">
-        <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/>
-    </Style>
-    <Style Selector="ComboBox.replayFilter.filtered:pointerover /template/ Border#Background">
-        <Setter Property="Background" Value="{DynamicResource SvgIconHoverBrush}"/>
-    </Style>
-    <Style Selector="ComboBox.replayFilter /template/ ContentControl#ContentPresenter PathIcon">
-        <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
-    </Style>
-    <Style Selector="ComboBox.replayFilter.filtered /template/ ContentControl#ContentPresenter TextBlock">
-        <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
-    </Style>
-    <Style Selector="ComboBox.replayFilter.filtered /template/ PathIcon#DropDownGlyph,
-                     ComboBox.replayFilter.filtered /template/ ContentControl#ContentPresenter PathIcon">
-        <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
     </Style>
 </Styles>

@@ -1,3 +1,5 @@
+using Avalonia.Interactivity;
+using MdModManager.Models;
 using Avalonia.Controls;
 using MdModManager.ViewModels;
 
@@ -10,6 +12,13 @@ public partial class ReplayHubView : UserControl
     private void PageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(ReplayHubViewModel.Entries)) Results.ScrollToHome();
+    }
+
+    private async void OpenFilters(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ReplayHubViewModel vm || TopLevel.GetTopLevel(this) is not Window owner) return;
+        var filter = await new ReplayFilterDialog(vm.Filter).ShowDialog<ReplayFilter?>(owner);
+        if (filter != null && IsLoaded && DataContext == vm) vm.Filter = filter;
     }
 
     public ReplayHubView()

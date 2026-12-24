@@ -50,11 +50,14 @@ internal static partial class TimingZoneService
         return CommunityHttp.GetFromJsonAsync<JsonElement>(url + Uri.EscapeDataString(author), ct);
     }
 
-    internal static Task<JsonElement> ReplayPageAsync(int page, string q, int sort, string badge, string? author, bool mine, CancellationToken ct)
+    internal static Task<JsonElement> ReplayPageAsync(int page, string q, int sort, ReplayFilter filter, string? author, bool mine, CancellationToken ct)
     {
+        var badge = filter.Badge;
+        var levels = string.Join(",", filter.Levels);
         if (author == null && (mine || TimingUploadPage.Username != null))
-            return CommunityAsync(new { replay = "list", page, q, sort, badge, mine }, ct);
+            return CommunityAsync(new { replay = "list", page, q, sort, badge, levels, mine }, ct);
         var url = Api + $"charts?replays=1&page={page}&sort={sort}&q={Uri.EscapeDataString(q)}";
+        if (levels.Length != 0) url += "&levels=" + Uri.EscapeDataString(levels);
         if (badge.Length != 0) url += "&badge=" + Uri.EscapeDataString(badge);
         if (author != null) url += (author.Length == 32 ? "&profile=" : "&author=") + Uri.EscapeDataString(author);
         return CommunityHttp.GetFromJsonAsync<JsonElement>(url, ct);

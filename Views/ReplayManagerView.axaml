@@ -9,20 +9,17 @@
              DragDrop.AllowDrop="True">
     <UserControl.Styles>
         <StyleInclude Source="/Views/Controls/ReplayFilterStyles.axaml"/>
-        <Style Selector="Button.Delete">
-            <Setter Property="Height" Value="38"/>
-            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource CardTextMainBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}"/>
+        <Style Selector="Button.replayAction">
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="34"/>
             <Setter Property="Padding" Value="0"/>
-            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="CornerRadius" Value="9"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="Button.Delete">
-            <Setter Property="Width" Value="32"/>
-            <Setter Property="Height" Value="32"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
         </Style>
@@ -58,8 +55,9 @@
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
             <controls:ListSearchBox FilterCommand="{Binding FirstCommand}" Text="{Binding SearchText, Mode=TwoWay}" Watermark="{Binding [Replay_Search], Source={x:Static i18n:I18nService.Instance}}"/>
             <StackPanel Grid.Column="1" Classes="listActions">
-                <ComboBox Classes="replayFilter" Classes.filtered="{Binding BadgeFilter.Active}"
-                          ItemsSource="{x:Static models:ReplayBadgeFilter.Choices}" SelectedItem="{Binding BadgeFilter, Mode=TwoWay}"/>
+                <Button Classes="resourceChoice filter replayFilter"
+                    Classes.chosen="{Binding Filter.Active}" Click="OpenFilters"
+                    Content="{Binding Filter.Label}" AutomationProperties.Name="{Binding Filter.Label}"/>
                 <Button Classes="ToolbarActionBtn" Click="OnImportClick" IsEnabled="{Binding CanEdit}"
                     AutomationProperties.Name="{Binding [Replay_Import], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Replay_Import], Source={x:Static i18n:I18nService.Instance}}">
                     <Path Classes="ActionGlyph" Data="{StaticResource ActionImport}"/>
@@ -78,18 +76,18 @@
                             <Border Classes="ReplayCard" BorderThickness="1" CornerRadius="15" Padding="14,12" Margin="0,0,0,10">
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                                     <controls:ReplayCard/>
-                                    <StackPanel Grid.Column="1" Spacing="7" VerticalAlignment="Center">
-                                        <Button Classes="Folder" Width="36" Height="34" CornerRadius="9" IsVisible="{Binding CanUpload}"
+                                    <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+                                        <Button Classes="replayAction" IsVisible="{Binding CanUpload}"
                                                 Click="OnShareClick" ToolTip.Tip="{Binding [Hub_Upload], Source={x:Static i18n:I18nService.Instance}}"
                                                 AutomationProperties.Name="{Binding [Hub_Upload], Source={x:Static i18n:I18nService.Instance}}">
-                                            <Path Classes="ActionGlyph" Data="{StaticResource ActionImport}" Width="17" Height="17" RenderTransform="rotate(180deg)" Stroke="{DynamicResource SvgIconBrush}"/>
+                                            <Path Classes="ActionGlyph" Data="{StaticResource ActionImport}" Width="18" Height="18" RenderTransform="rotate(180deg)" Stroke="{DynamicResource SvgIconBrush}"/>
                                         </Button>
-                                    <Button Classes="Delete" Tag="{Binding}" Click="OnDeleteClick" VerticalAlignment="Center"
-                                            AutomationProperties.Name="{Binding [Replay_Delete], Source={x:Static i18n:I18nService.Instance}}"
-                                            ToolTip.Tip="{Binding [Replay_Delete], Source={x:Static i18n:I18nService.Instance}}">
-                                        <PathIcon Width="15" Height="17"
-                                                  Data="M9 2H15L16 4H21V6H3V4H8ZM5 8H7L8 20H16L17 8H19L18 20Q18 22 16 22H8Q6 22 6 20ZM9 8H11V18H9ZM13 8H15V18H13Z"/>
-                                    </Button>
+                                        <Button Classes="replayAction Delete" Tag="{Binding}" Click="OnDeleteClick"
+                                                AutomationProperties.Name="{Binding [Replay_Delete], Source={x:Static i18n:I18nService.Instance}}"
+                                                ToolTip.Tip="{Binding [Replay_Delete], Source={x:Static i18n:I18nService.Instance}}">
+                                            <PathIcon Width="16" Height="18"
+                                                      Data="M9 2H15L16 4H21V6H3V4H8ZM5 8H7L8 20H16L17 8H19L18 20Q18 22 16 22H8Q6 22 6 20ZM9 8H11V18H9ZM13 8H15V18H13Z"/>
+                                        </Button>
                                     </StackPanel>
                                 </Grid>
                             </Border>

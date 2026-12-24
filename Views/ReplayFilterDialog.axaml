@@ -1,0 +1,41 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:i18n="using:MdModManager.Services" xmlns:controls="using:MdModManager.Views.Controls"
+        xmlns:views="using:MdModManager.Views"
+        x:Class="MdModManager.Views.ReplayFilterDialog" x:DataType="views:ReplayFilterDialog"
+        Title="{Binding [Replay_FilterTitle], Source={x:Static i18n:I18nService.Instance}}"
+        Width="680" Height="224" CanResize="False" WindowStartupLocation="CenterOwner"
+        SystemDecorations="None" Background="Transparent" TransparencyLevelHint="Transparent"
+        Foreground="{DynamicResource ThemeTextMainBrush}" ShowInTaskbar="False">
+    <Window.Styles>
+        <StyleInclude Source="/Views/Controls/PromptStyles.axaml"/>
+        <StyleInclude Source="/Views/Controls/FilterOptionStyles.axaml"/>
+    </Window.Styles>
+    <Border Classes="prompt" BorderBrush="{DynamicResource ControlBorderBrush}">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+            <controls:PromptHeader/>
+            <Grid Grid.Row="1" ColumnDefinitions="*,222" ColumnSpacing="24" RowDefinitions="32,36" RowSpacing="6" VerticalAlignment="Center">
+                <controls:LevelRangePicker x:Name="LevelPicker" Grid.RowSpan="2"/>
+                <TextBlock Grid.Column="1" Classes="section" Text="{Binding [Replay_Result], Source={x:Static i18n:I18nService.Instance}}"/>
+                <Grid Grid.Column="1" Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="6" x:Name="Badges">
+                    <ToggleButton Grid.Column="0" Classes="option" Tag="AP" Click="SelectBadge" AutomationProperties.Name="AP">
+                        <TextBlock Text="AP" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"/>
+                    </ToggleButton>
+                    <ToggleButton Grid.Column="1" Classes="option" Tag="FC" Click="SelectBadge" AutomationProperties.Name="FC">
+                        <TextBlock Text="FC" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"/>
+                    </ToggleButton>
+                    <ToggleButton Grid.Column="2" Classes="option" Tag="TP" Click="SelectBadge" AutomationProperties.Name="TP">
+                        <TextBlock Text="TP" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"/>
+                    </ToggleButton>
+                </Grid>
+            </Grid>
+            <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+                <Button Classes="action" Click="Reset" Content="{Binding [Zone_Reset], Source={x:Static i18n:I18nService.Instance}}"/>
+                <Button Grid.Column="2" Classes="action" Click="Cancel" Content="{Binding [Draft_Cancel], Source={x:Static i18n:I18nService.Instance}}"/>
+                <Button Grid.Column="3" Classes="action primary" Click="Apply" Content="{Binding [Zone_FilterApply], Source={x:Static i18n:I18nService.Instance}}"/>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

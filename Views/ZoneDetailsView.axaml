@@ -292,6 +292,7 @@
                                                 <TextBlock Text="{Binding Author}" VerticalAlignment="Center" Foreground="{DynamicResource SvgIconBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                                 <TextBlock Grid.Column="1" Classes="sub" Text="{Binding Time}" FontSize="11"/>
                                                 <Button Grid.Column="2" Classes="link" Padding="3,3" FontSize="12" Click="ReportComment" IsVisible="{Binding CanReply}"
+                                                        ToolTip.Tip="{Binding ReportTitle}"
                                                         Content="{Binding [Report_Button], Source={x:Static i18n:I18nService.Instance}}"/>
                                                 <Button Grid.Column="3" Classes="link" Padding="3,3" FontSize="12" Click="Reply" IsVisible="{Binding CanReply}"
                                                         Content="{Binding [Detail_Reply], Source={x:Static i18n:I18nService.Instance}}"/>

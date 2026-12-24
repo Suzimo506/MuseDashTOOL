@@ -28,7 +28,7 @@ public partial class ReplayManagerViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(CanEdit))]
     private bool _isBusy;
     [ObservableProperty] private string _searchText = "";
-    [ObservableProperty] private ReplayBadgeFilter _badgeFilter = ReplayBadgeFilter.Choices[0];
+    [ObservableProperty] private ReplayFilter _filter = ReplayFilter.Empty;
     [ObservableProperty] private string _status = "";
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanPrevious))]
@@ -55,6 +55,7 @@ public partial class ReplayManagerViewModel : ObservableObject, IDisposable
 
     private void OnLanguageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        OnPropertyChanged(nameof(Filter));
         foreach (var replay in Replays) replay.RefreshLocalizedText();
         if (!IsBusy && _loadedGamePath.Length > 0)
             Status = string.Format(L("Replay_Count"), _all.Count, _all.Count(r => !r.IsValid));
@@ -140,7 +141,7 @@ public partial class ReplayManagerViewModel : ObservableObject, IDisposable
     partial void OnIsBusyChanged(bool value) => IsEmpty = !value && Replays.Count == 0;
 
     partial void OnSearchTextChanged(string value) => ResetResults();
-    partial void OnBadgeFilterChanged(ReplayBadgeFilter value) => ResetResults();
+    partial void OnFilterChanged(ReplayFilter value) => ResetResults();
 
     private void ResetResults()
     {
@@ -151,8 +152,8 @@ public partial class ReplayManagerViewModel : ObservableObject, IDisposable
     private void ApplyFilter(bool resetScroll = true)
     {
         var search = SearchText.Trim();
-        _filtered = search.Length == 0 && !BadgeFilter.Active ? _all
-            : _all.Where(r => (!BadgeFilter.Active || r.ResultBadge == BadgeFilter.Badge) &&
+        _filtered = search.Length == 0 && !Filter.Active ? _all
+            : _all.Where(r => Filter.Matches(r) &&
                 (search.Length == 0 || Helpers.SearchHelper.IsMatch(r.SearchText, search, true))).ToList();
         TotalPages = Math.Max(1, (_filtered.Count + PageSize - 1) / PageSize);
         CurrentPage = Math.Clamp(CurrentPage, 1, TotalPages);

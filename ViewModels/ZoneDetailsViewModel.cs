@@ -189,12 +189,16 @@ internal sealed partial class ZoneDetailsViewModel : ObservableObject, IAsyncDis
             foreach (var sheet in sheets)
             {
                 if (!_pages.TryGetValue(sheet.ChartHash!, out var page)) continue;
+                var byId = new Dictionary<uint,List<TimingZoneService.CommunityComment>>();
                 List<TimingZoneService.CommunityComment>? thread = null;
                 foreach (var comment in page.Comments)
                 {
                     if (comment.Id != 0 && !seen.Add(comment.Id)) continue;
-                    if (!comment.Reply || thread == null) threads.Add(thread = []);
+                    if (!comment.Reply) threads.Add(thread = []);
+                    else if (comment.ParentId > 0 && !byId.TryGetValue(comment.ParentId, out thread)) continue;
+                    if (thread == null) continue;
                     thread.Add(comment);
+                    if (comment.Id > 0) byId[comment.Id] = thread;
                 }
             }
             var merged = threads.OrderByDescending(t => t[0].Created).SelectMany(t => t).ToArray();

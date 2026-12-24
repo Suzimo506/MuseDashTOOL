@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="using:MdModManager.Services" x:Class="MdModManager.Views.Controls.LevelRangePicker">
+    <UserControl.Styles>
+        <Style Selector="Button.level">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                        <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                                   FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.level:pointerover, Button.level.inside">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+        <Style Selector="Button.level.endpoint">
+            <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+        </Style>
+    </UserControl.Styles>
+    <Grid RowDefinitions="32,36" RowSpacing="6">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+            <TextBlock Classes="section" Text="{Binding [Zone_Level], Source={x:Static i18n:I18nService.Instance}}"/>
+            <TextBlock Grid.Column="1" x:Name="RangeText" FontSize="14" FontWeight="SemiBold"
+                       Foreground="{DynamicResource SvgIconBrush}" VerticalAlignment="Center"/>
+            <CheckBox Grid.Column="2" x:Name="SpecialOnly" Classes="remember"
+                      Content="{Binding [Zone_FilterSpecial], Source={x:Static i18n:I18nService.Instance}}"/>
+        </Grid>
+        <Grid Grid.Row="1" x:Name="RangeBar" Background="Transparent" Cursor="Hand"
+              IsEnabled="{Binding !#SpecialOnly.IsChecked}" ToolTip.Tip="{Binding [Zone_RangeHint], Source={x:Static i18n:I18nService.Instance}}"
+              PointerMoved="MoveRange" PointerReleased="EndRange" PointerCaptureLost="StopRange" KeyDown="AdjustRange">
+            <Grid.Styles>
+                <Style Selector="Grid#RangeBar:disabled"><Setter Property="Opacity" Value="0.4"/></Style>
+            </Grid.Styles>
+            <Border Background="{DynamicResource ControlBgBrush}" BorderBrush="{DynamicResource ShellOutlineBrush}"
+                    BorderThickness="1" CornerRadius="9" Padding="2">
+                <UniformGrid Rows="1" UseLayoutRounding="False" x:Name="LevelLabels"/>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

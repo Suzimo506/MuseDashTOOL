@@ -20,7 +20,8 @@
             <ControlTemplate>
                 <ContentPresenter Background="{TemplateBinding Background}" Foreground="{TemplateBinding Foreground}"
                                   CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}"
-                                  Content="{TemplateBinding Content}" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+                                  Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
             </ControlTemplate>
         </Setter>
     </Style>

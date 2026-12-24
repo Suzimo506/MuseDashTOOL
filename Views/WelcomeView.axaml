@@ -83,7 +83,6 @@
                                 VerticalAlignment="Center" ClipToBounds="True" CornerRadius="59">
                             <Image Source="/Assets/MuseDashTOOL.ico" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                         </Border>
-                        <Image Source="/Assets/Lobby/083.png" Width="96" Height="96" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,22,12" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                         <PathIcon Margin="138,46,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Width="18" Height="18"
                                   Foreground="#FFE8F4" Data="M0 10Q9 9 10 0Q11 9 20 10Q11 11 10 20Q9 11 0 10"/>
                         <PathIcon Margin="0,0,75,36" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="14" Height="14"
@@ -124,13 +123,27 @@
                                                RenderOptions.BitmapInterpolationMode="HighQuality"/>
                                         <controls:ZoneImage Margin="-2" Url="{Binding RemoteImage}" Stretch="UniformToFill"
                                                               IsHitTestVisible="False" RenderOptions.BitmapInterpolationMode="HighQuality"/>
-                                        <Border>
+                                        <Border IsVisible="{Binding !IsLaunch}">
                                             <Border.Background>
                                                 <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
                                                     <GradientStop Offset="0" Color="#DB09071B"/>
                                                     <GradientStop Offset="0.51" Color="#CC0B071F"/>
                                                     <GradientStop Offset="0.75" Color="#300A061C"/>
                                                     <GradientStop Offset="1" Color="#2609061C"/>
+                                                </LinearGradientBrush>
+                                            </Border.Background>
+                                        </Border>
+                                        <Border IsVisible="{Binding IsLaunch}">
+                                            <Border.Background>
+                                                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                                                    <GradientStop Offset="0" Color="#A32B285F"/>
+                                                    <GradientStop Offset="0.51" Color="#AB242B60"/>
+                                                    <GradientStop Offset="0.58" Color="#A9232A5D"/>
+                                                    <GradientStop Offset="0.615" Color="#9D212A58"/>
+                                                    <GradientStop Offset="0.64" Color="#7F212A58"/>
+                                                    <GradientStop Offset="0.675" Color="#3C212A58"/>
+                                                    <GradientStop Offset="0.71" Color="#0E212A58"/>
+                                                    <GradientStop Offset="0.74" Color="#00212A58"/>
                                                 </LinearGradientBrush>
                                             </Border.Background>
                                         </Border>
