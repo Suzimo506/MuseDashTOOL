@@ -15,7 +15,7 @@ internal static class ModDelivery
     private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromSeconds(30), MaxResponseContentBufferSize = 2 * 1024 * 1024 };
     private sealed record Item(string Sha256, int Size);
-    private sealed record Grant(string Sha256, int Size, string Url);
+    private sealed record Grant(string Sha256, int Size, string Url, long? DownloadCount = null);
     private static volatile Dictionary<string, Item> _files = new(StringComparer.OrdinalIgnoreCase);
     private static string Api => TimingZoneService.Website + "api/";
     private static InvalidDataException Invalid() => new(I18nService.Instance["Mods_InvalidDownload"]);
@@ -52,7 +52,8 @@ internal static class ModDelivery
         return Prefix + item.Sha256;
     }
 
-    internal static async Task<byte[]> GetAsync(HttpClient external, string reference, CancellationToken ct = default)
+    internal static async Task<byte[]> GetAsync(HttpClient external, string reference, CancellationToken ct = default,
+        Action<long>? onVerifiedCount = null)
     {
         if (!reference.StartsWith(Prefix, StringComparison.Ordinal))
             return await external.GetByteArrayAsync(reference, ct);
@@ -84,6 +85,7 @@ internal static class ModDelivery
             await using var stream = await file.Content.ReadAsStreamAsync(timeout.Token);
             await stream.ReadExactlyAsync(bytes, timeout.Token);
             if (Convert.ToHexStringLower(SHA256.HashData(bytes)) != sha) throw Invalid();
+            if (grant.DownloadCount is >= 0) onVerifiedCount?.Invoke(grant.DownloadCount.Value);
             return bytes;
         }
         catch (HttpRequestException) { throw new IOException(I18nService.Instance["Mods_GrantFailed"]); }

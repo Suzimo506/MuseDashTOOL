@@ -74,6 +74,7 @@ public class ModCatalogService : IModCatalogService
                         ? e.FileNameSnake
                         : (e.Name ?? "") + ".dll",
                 SHA256 = e.Sha256 ?? "",
+                DownloadCount = e.DownloadCount,
                 Deprecated = e.Deprecated,
                 DeprecationReason = e.Deprecated == true ? e.DeprecationReason : null,
                 HomePage = ResolveHomePage(e),
@@ -144,6 +145,7 @@ public class ModCatalogService : IModCatalogService
         [JsonPropertyName("fileName")] public string? FileName { get; set; }
         [JsonPropertyName("file_name")] public string? FileNameSnake { get; set; }
         [JsonPropertyName("sha256")] public string? Sha256 { get; set; }
+        [JsonPropertyName("downloadCount")] public long? DownloadCount { get; set; }
         [JsonPropertyName("deprecated")] public bool? Deprecated { get; set; }
         [JsonPropertyName("deprecationReason")] public string? DeprecationReason { get; set; }
         [JsonPropertyName("modDependencies")] public string[]? ModDependencies { get; set; }

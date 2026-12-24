@@ -72,10 +72,8 @@
         <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="12">
             <Button Theme="{StaticResource ZoneBackButton}" Command="{Binding BackCommand}" Content="{Binding BackLabel}"/>
             <TextBlock Grid.Column="1" FontSize="24" FontWeight="Bold" Text="{Binding [Interest_Title], Source={x:Static i18n:I18nService.Instance}}"/>
-            <Panel Grid.Column="2" VerticalAlignment="Center">
-                <TextBlock Classes="Sub" Text="{Binding [Interest_Local], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding !Status.Length}"/>
-                <TextBlock Classes="Sub" Text="{Binding Status}" Foreground="{DynamicResource SvgIconBrush}" TextWrapping="Wrap"/>
-            </Panel>
+            <TextBlock Grid.Column="2" VerticalAlignment="Center" Classes="Sub" Text="{Binding Status}"
+                       Foreground="{DynamicResource SvgIconBrush}" TextWrapping="Wrap"/>
             <Button Grid.Column="3" Classes="UploadAction tab" Command="{Binding ResetCommand}" Content="{Binding [Interest_Reset], Source={x:Static i18n:I18nService.Instance}}"/>
             <Button Grid.Column="4" Classes="UploadAction Primary" MinWidth="86" Command="{Binding SaveCommand}" IsEnabled="{Binding Dirty}">
                 <TextBlock Foreground="{DynamicResource SvgIconContrastBrush}" Text="{Binding [Draft_Save], Source={x:Static i18n:I18nService.Instance}}"/>
@@ -102,14 +100,8 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </Panel>
-                        <Border Grid.Row="3" Padding="0,12,0,0" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ShellOutlineBrush}">
-                            <StackPanel>
-                                <TextBlock Classes="Sub" Text="{Binding HistoryDetail}" TextWrapping="Wrap"/>
-                                <CheckBox Margin="0,14,0,0" IsChecked="{Binding UseReplays, Mode=TwoWay}" Foreground="{DynamicResource CardTextMainBrush}"
-                                          Content="{Binding [Interest_Replays], Source={x:Static i18n:I18nService.Instance}}"/>
-                                <TextBlock Classes="Sub" TextWrapping="Wrap" Text="{Binding [Interest_ReplayHint], Source={x:Static i18n:I18nService.Instance}}"/>
-                            </StackPanel>
-                        </Border>
+                        <TextBlock Grid.Row="3" Classes="Sub" Text="{Binding HistoryDetail}" TextWrapping="Wrap"
+                                   IsVisible="{Binding !!HistoryDetail.Length}"/>
                     </Grid>
                 </Border>
                 <Border Grid.Column="1" Classes="UploadPanel">

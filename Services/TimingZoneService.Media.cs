@@ -26,11 +26,11 @@ internal static partial class TimingZoneService
         return await body.ReadAsByteArrayAsync(timeout.Token);
     }
 
-    internal static Uri MediaUri(MediaGrant grant, bool audio)
+    internal static Uri MediaUri(MediaGrant grant, bool audio, bool motion = false)
     {
         var hash = grant.Sha256;
-        var folder = audio ? "previews" : "covers";
-        var suffix = audio ? "mp3" : "jpg";
+        var folder = audio ? "previews" : motion ? "covers/animated" : "covers";
+        var suffix = audio ? "mp3" : motion ? "gif" : "jpg";
         if (hash is not { Length: 64 } || !hash.All(char.IsAsciiHexDigit) ||
             grant.Size < (audio ? 256 : 1) || grant.Size > (audio ? 256000 : 1048576) ||
             !Uri.TryCreate(grant.Url, UriKind.Absolute, out var uri) ||
@@ -40,16 +40,17 @@ internal static partial class TimingZoneService
         return uri;
     }
 
-    private static async Task<byte[]> FetchCdnMediaAsync(HttpContent payload, bool audio, CancellationToken ct)
+    private static async Task<byte[]> FetchCdnMediaAsync(HttpContent payload, bool audio, CancellationToken ct, string? motionSha = null)
     {
         await payload.LoadIntoBufferAsync(4096, ct);
         var grant = await payload.ReadFromJsonAsync<MediaGrant>(cancellationToken: ct) ?? throw new InvalidDataException();
+        if (motionSha != null && grant.Sha256 != motionSha) throw new InvalidDataException();
         // Use a fresh request. Device signatures and account credentials stay on the API host.
-        using var request = new HttpRequestMessage(HttpMethod.Get, MediaUri(grant, audio));
+        using var request = new HttpRequestMessage(HttpMethod.Get, MediaUri(grant, audio, motionSha != null));
         using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         var body = response.Content;
         if (response.StatusCode != HttpStatusCode.OK ||
-            body.Headers.ContentType?.MediaType != (audio ? "audio/mpeg" : "image/jpeg") ||
+            body.Headers.ContentType?.MediaType != (audio ? "audio/mpeg" : motionSha != null ? "image/gif" : "image/jpeg") ||
             (body.Headers.ContentLength is long size && size != grant.Size))
             throw new InvalidDataException(I18nService.Instance["Zone_CosAuth"]);
         await body.LoadIntoBufferAsync(grant.Size, ct);

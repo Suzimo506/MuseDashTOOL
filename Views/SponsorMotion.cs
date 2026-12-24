@@ -20,35 +20,22 @@ internal static class SponsorMotion
 
     public static void Highlight(Button button)
     {
-        Style? accent = null;
-        void ApplyPalette()
+        if (!MotionEnabled) return;
+        string[] colors = ["#FF76AF", "#FFBE78", "#62E6D0", "#C5A1FF"];
+        var cycle = new Animation
         {
-            if (accent != null)
-                button.Styles.Remove(accent);
-
-            string[] colors = ["#FF76AF", "#FFBE78", "#62E6D0", "#C5A1FF"];
-            button.Foreground = SolidColorBrush.Parse(colors[0]);
-            if (!MotionEnabled) return;
-
-            var cycle = new Animation
+            Duration = TimeSpan.FromSeconds(7),
+            IterationCount = IterationCount.Infinite
+        };
+        for (var i = 0; i <= colors.Length; i++)
+        {
+            cycle.Children.Add(new KeyFrame
             {
-                Duration = TimeSpan.FromSeconds(7),
-                IterationCount = IterationCount.Infinite
-            };
-            for (var i = 0; i <= colors.Length; i++)
-            {
-                cycle.Children.Add(new KeyFrame
-                {
-                    Cue = new Cue((double)i / colors.Length),
-                    Setters = { new Setter(Button.ForegroundProperty, SolidColorBrush.Parse(colors[i % colors.Length])) }
-                });
-            }
-            accent = new Style(selector => selector.OfType<Button>()) { Animations = { cycle } };
-            button.Styles.Add(accent);
+                Cue = new Cue((double)i / colors.Length),
+                Setters = { new Setter(Button.ForegroundProperty, SolidColorBrush.Parse(colors[i % colors.Length])) }
+            });
         }
-
-        button.ActualThemeVariantChanged += (_, _) => ApplyPalette();
-        ApplyPalette();
+        button.Styles.Add(new Style(selector => selector.OfType<Button>()) { Animations = { cycle } });
     }
 
     public static void DropBanner(Button button, int delayMs, string middleColor, string endColor)

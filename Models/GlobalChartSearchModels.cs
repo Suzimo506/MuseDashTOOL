@@ -8,9 +8,9 @@ namespace MdModManager.Models;
 
 public enum GlobalChartSource
 {
-    Mdmc,
-    QQGroup,
-    Lobby
+    Mdmc = 0,
+    Zone = 1,
+    Lobby = 2
 }
 
 public enum GlobalChartSourceStatus
@@ -54,26 +54,24 @@ public sealed partial class GlobalChartSearchResult : ObservableObject
 {
     public required GlobalChartSource Source { get; init; }
     public required string SourceName { get; init; }
-    public string SourceDetail { get; init; } = string.Empty;
     public MdmcChart? MdmcChart { get; init; }
 
     public string Title => MdmcChart?.Title ?? string.Empty;
-    public ChartFeatures Features => MdmcChart?.Features ?? default;
+    public ChartFeatures Features => MdmcChart?.DisplayFeatures ?? default;
     public string Artist => MdmcChart?.Artist ?? string.Empty;
     public string Charter => MdmcChart?.Charter ?? string.Empty;
     public string TitleRomanized => MdmcChart?.TitleRomanized ?? string.Empty;
     public string Bpm => MdmcChart?.Bpm ?? string.Empty;
     public int LikesCount => MdmcChart?.LikesCount ?? 0;
     public bool Ranked => MdmcChart?.Ranked ?? false;
-    public bool HasLikesCount => LikesCount > 0;
-    public bool ShowLikesBadge => Source != GlobalChartSource.QQGroup && HasLikesCount;
+    public TimingZoneChart? ZoneChart => MdmcChart as TimingZoneChart;
+    public bool CanOpenDetails => ZoneChart != null;
+    public bool ShowZoneStats => ZoneChart?.ShowZoneStats == true;
     public bool IsMdmcLikeResult => MdmcChart != null;
     public bool CanDownload => MdmcChart is not TimingZoneChart { TransfersEnabled: false };
     public bool CanPreview => MdmcChart is TimingZoneChart zone
         ? zone.HasPreview && zone.TransfersEnabled : Source != GlobalChartSource.Mdmc;
     public bool IsPlaying => MdmcChart?.IsPlaying ?? false;
-    public string RepositoryName => Source == GlobalChartSource.QQGroup ? SourceDetail : string.Empty;
-    public bool HasRepositoryBadge => !string.IsNullOrWhiteSpace(RepositoryName);
     public bool HasMdenCandidateLabel => !string.IsNullOrWhiteSpace(MdenCandidateLabel);
 
     [ObservableProperty]

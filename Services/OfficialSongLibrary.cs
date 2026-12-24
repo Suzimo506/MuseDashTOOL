@@ -76,6 +76,19 @@ internal sealed class OfficialSongLibrary
         return variant > 0 ? _songs.GetValueOrDefault(uid[..variant]) : null;
     }
 
+    internal HashSet<(string Uid, int Difficulty)> OfficialDifficulties()
+    {
+        var result = new HashSet<(string, int)>();
+        foreach (var (uid, song) in _songs)
+        {
+            if (!ChartSelectionRules.IsRecommendableOfficialUid(uid)) continue;
+            // 隐藏谱和特殊谱的难度可能是符号或字母
+            for (var i = 0; i < song.Levels.Length; ++i)
+                if (song.Levels[i].Trim() is not ("" or "0")) result.Add((uid, i + 1));
+        }
+        return result;
+    }
+
     private void ReadAlbum(string path)
     {
         var bundle = _assets.LoadBundleFile(path);

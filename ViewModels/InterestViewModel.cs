@@ -63,42 +63,54 @@ public sealed partial class InterestViewModel : ObservableObject
         "~舞曲" or "~原声" or "~重音テト" or "~说唱" or "~另类" or "~Techno" or "~节日音乐" or "~氛围音乐" or "~R&B";
     private static int Group(string key) => IsMusic(key) ? 0 : key is "Timing" or "Story" or "Video" or "Visual" or "Talk" ? 2 : 1;
 
-    [ObservableProperty] private PerformanceAxis[] _axes = Calculate([]);
+    [ObservableProperty] private PerformanceAxis[] _axes = Calculate(null, [], 0);
     [ObservableProperty] private string _history = L("Loading");
     [ObservableProperty] private string _historyDetail = "";
     private int _historyRevision;
     [ObservableProperty] private bool _editing;
-    [ObservableProperty] private bool _useReplays;
     public InterestValue[] Music => Active(0);
     public InterestValue[] Play => Active(1);
     public InterestValue[] Effects => Active(2);
     public InterestValue[] Options => _all.OrderBy(x => Group(x.Key)).ToArray();
     private InterestValue[] Active(int group) => _all.Where(x => x.Included && Group(x.Key) == group).ToArray();
     [RelayCommand] private void Customize() => Editing = !Editing;
-    partial void OnUseReplaysChanged(bool value) => Refresh();
 
-    private static PerformanceAxis[] Calculate(RatedSong[] all)
+    private static PerformanceAxis[] Calculate(double? level, RatedSong[] played, int total)
     {
-        var played = all.Where(HasResult).ToArray();
-        double? level = played.OrderByDescending(x => x.Constant).Take(10).Average(x => (double?)x.Constant);
         var accuracy = played.Average(x => x.Accuracy);
         var combo = played.Max(x => x.Combo);
-        var graded = played.Where(x => x.Evaluate.HasValue).ToArray();
-        static double? Fraction(int count, int total) => total > 0 ? (double)count / total : null;
-        static PerformanceAxis Percent(string key, double? value) =>
-            new(L(key), value, value.HasValue ? $"{value * 100:0.##}%" : "—", L(key + "Tip"));
+        static PerformanceAxis Percent(string key, double? value, string hint) =>
+            new(L(key), value, value.HasValue ? $"{value * 100:0.##}%" : "—", hint);
+        PerformanceAxis Progress(string key, int count) => Percent(key, total > 0 ? (double)count / total : null,
+            total > 0 ? string.Format(L(key + "Tip"), count, total) : L("Empty"));
 
         return [
-            new(L("Level"), level / 12, level?.ToString("0.00") ?? "—", L("LevelTip")),
-            Percent("Accuracy", accuracy),
-            Percent("FullCombo", Fraction(played.Count(x => x.FC), played.Length)),
+            new(L("Level"), level / 12, level is double b50
+                ? Math.Round(b50, 3, MidpointRounding.AwayFromZero).ToString("F3") : "—", L("LevelTip")),
+            Percent("Accuracy", accuracy, L("AccuracyTip")),
+            Progress("FullCombo", played.Count(x => x.FC)),
             new(L("Combo"), combo / 1000d, combo?.ToString("N0") ?? "—", L("ComboTip")),
-            Percent("Gold", Fraction(graded.Count(x => x.Gold), graded.Length)),
-            Percent("Coverage", Fraction(played.Length, all.Length))
+            Progress("Gold", played.Count(x => x.Gold)),
+            Progress("Coverage", played.Length)
         ];
     }
 
-    private static bool HasResult(RatedSong song) => song.Score > 0 || song.Accuracy > 0 || song.Combo > 0;
+    internal static (RatedSong[] Played, int Total) OfficialResults(LocalB50 data, OfficialSongLibrary library)
+    {
+        if (data.All.Length == 0 && data.Unrated is not { Length: > 0 }) return ([], 0);
+        var catalog = library.OfficialDifficulties();
+        // 以当前官谱曲库为准，重复游玩同一难度只计一次
+        var played = data.All.Concat(data.Unrated ?? [])
+            .Where(x => catalog.Contains((x.Uid, x.Difficulty)) &&
+                (x.Score > 0 || x.Accuracy > 0 || x.Combo > 0 || x.FC || x.Gold))
+            .GroupBy(x => (x.Uid, x.Difficulty))
+            .Select(g => g.Count() == 1 ? g.First() : g.First() with
+            {
+                Accuracy = g.Max(x => x.Accuracy), Combo = g.Max(x => x.Combo),
+                Evaluate = g.Max(x => x.Evaluate), FC = g.Any(x => x.FC)
+            }).ToArray();
+        return (played, catalog.Count);
+    }
 
     internal async Task LoadHistoryAsync(string? folder, string? uid)
     {
@@ -106,9 +118,13 @@ public sealed partial class InterestViewModel : ObservableObject
         History = L("Loading");
         HistoryDetail = "";
         LocalB50 data;
+        RatedSong[] played = [];
+        int total = 0;
         try
         {
             data = await Task.Run(() => LocalB50.ReadAsync(folder, uid ?? ""));
+            if (data.All.Length > 0 || data.Unrated is { Length: > 0 })
+                (played, total) = OfficialResults(data, await OfficialSongLibrary.OpenAsync(folder));
         }
         catch (Exception e)
         {
@@ -117,10 +133,10 @@ public sealed partial class InterestViewModel : ObservableObject
         }
 
         if (revision != _historyRevision) return;
-        Axes = Calculate(data.All);
-        int count = data.All.Count(HasResult);
-        History = count > 0 ? string.Format(L("History"), count) : L(data.Summary.ReadFailed ? "Failed" : "Empty");
-        HistoryDetail = count > 0 ? L("Details") : L("RefreshHint");
+        Axes = Calculate(data.Summary.Total, played, total);
+        History = total > 0 ? string.Format(L("History"), played.Length, total)
+            : L(data.Summary.ReadFailed || data.All.Length > 0 ? "Failed" : "Empty");
+        HistoryDetail = total == 0 ? L("RefreshHint") : data.Unrated == null ? L("LegacyHint") : "";
     }
 
     private readonly List<InterestValue> _all = [];
@@ -145,7 +161,6 @@ public sealed partial class InterestViewModel : ObservableObject
         {
             Status = L("ReadFailed");
         }
-        _useReplays = _saved.GetValueOrDefault("$replays") == 1;
         var keys = Defaults.Concat(ChartTags.Presets).Append("Talk").Concat(_saved.Keys.Where(k => k.StartsWith('~')));
         foreach (var key in keys.Distinct()) AddOption(key);
         _saved = Snapshot();
@@ -188,7 +203,6 @@ public sealed partial class InterestViewModel : ObservableObject
     {
         var values = _all.Where(x => x.Included).ToDictionary(x => x.Key, x => x.Value);
         values["$layout"] = 1;
-        values["$replays"] = UseReplays ? 1 : 0;
         return values;
     }
 

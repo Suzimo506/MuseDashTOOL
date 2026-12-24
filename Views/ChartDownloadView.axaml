@@ -14,35 +14,6 @@
 
     <UserControl.Resources>
         <!-- 图标按钮专属主题 (无背景、无边框) -->
-        <ControlTheme x:Key="RobustIconBtn" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="6"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="IsTabStop" Value="False"/>
-            <Setter Property="HorizontalAlignment" Value="Center"/>
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Name="RootBorder" Background="Transparent" BorderBrush="Transparent" BorderThickness="0" CornerRadius="10" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-            <Style Selector="^:pointerover /template/ Border#RootBorder">
-                <Setter Property="Background" Value="Transparent"/>
-                <Setter Property="Opacity" Value="0.8"/>
-            </Style>
-            <Style Selector="^:pressed">
-                <Setter Property="RenderTransform" Value="scale(0.92)"/>
-            </Style>
-            <Style Selector="^:pressed /template/ Border#RootBorder">
-                <Setter Property="Background" Value="Transparent"/>
-                <Setter Property="Opacity" Value="0.6"/>
-            </Style>
-        </ControlTheme>
-
-        <!-- 纯图标按钮主题 (无边距、无背景) -->
         <ControlTheme x:Key="RobustPlainIconBtn" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -68,25 +39,6 @@
 
     <UserControl.Styles>
         <StyleInclude Source="/Views/Controls/ChartCardStyles.axaml"/>
-        <Style Selector="Button.SortBtn">
-            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="10"/>
-            <Setter Property="Padding" Value="10,8"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <ContentPresenter Name="MySortPresenter" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}" Content="{TemplateBinding Content}" Padding="{TemplateBinding Padding}" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
-                </ControlTemplate>
-            </Setter>
-        </Style>
-        <Style Selector="Button.SortBtn:pointerover /template/ ContentPresenter#MySortPresenter"><Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/></Style>
-        <Style Selector="Button.SortBtn:pressed /template/ ContentPresenter#MySortPresenter"><Setter Property="Background" Value="{DynamicResource ControlPressedBgBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/></Style>
-        <Style Selector="Button.SortBtn.Active"><Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/><Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/><Setter Property="FontWeight" Value="Bold"/></Style>
         <Style Selector="ToggleButton.FilterBtn">
             <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
@@ -96,7 +48,7 @@
             <Setter Property="Padding" Value="10,8"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="MinHeight" Value="42"/>
             <Setter Property="Template">
                 <ControlTemplate>
                     <ContentPresenter Name="MyFilterPresenter" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}" Content="{TemplateBinding Content}" Padding="{TemplateBinding Padding}" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
@@ -109,18 +61,13 @@
     </UserControl.Styles>
 
     <Panel>
-        <Grid RowDefinitions="Auto,Auto,*" PointerPressed="OnBackgroundPointerPressed" Background="Transparent">
-            <!-- 顶部标题行 (Row 0) -->
-            <Grid Grid.Row="0" ColumnDefinitions="Auto,*" Margin="0,0,0,20">
-                <StackPanel Grid.Column="0" Spacing="4">
-                    <StackPanel Orientation="Horizontal" Spacing="11">
-                        <PathIcon Classes="PageMark"/>
-                        <TextBlock Text="{Binding [Str_048], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-                    <TextBlock Text="{Binding StatusMessage}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource ThemeTextSubBrush}"/>
+        <Grid RowDefinitions="Auto,Auto,*,Auto" PointerPressed="OnBackgroundPointerPressed" Background="Transparent">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="0,0,0,16">
+                <StackPanel Orientation="Horizontal" Spacing="11" VerticalAlignment="Center">
+                    <PathIcon Classes="PageMark"/>
+                    <TextBlock Text="{Binding [Str_048], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}"/>
                 </StackPanel>
-
-                <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" Spacing="4">
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                     <Button Command="{Binding OpenMdmcWebsiteCommand}" Theme="{StaticResource RobustPlainIconBtn}"
                             HorizontalAlignment="Right" ToolTip.Tip="{Binding [Str_051], Source={x:Static i18n:I18nService.Instance}}">
                         <StackPanel Orientation="Horizontal" Spacing="4">
@@ -133,44 +80,23 @@
                 </StackPanel>
             </Grid>
 
-            <!-- 工具栏：搜索 + 顶部分页栏 + 排序方式 (Row 1) -->
-            <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,14">
-                <!-- 搜索框 -->
-                <TextBox Grid.Column="0" Name="SearchTextBox" Text="{Binding SearchDraftText}" Watermark="{Binding [Str_052], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center" Padding="10,8" MinHeight="42" FontSize="14" IsHitTestVisible="{Binding !IsLoading}" IsReadOnly="{Binding IsLoading}" LostFocus="OnSearchBoxLostFocus" KeyDown="OnSearchBoxKeyDown">
-                    <TextBox.InnerLeftContent><PathIcon Data="M909.6 854.5L649.9 594.8C690.2 542.7 712 479 712 412c0-80.2-31.3-155.4-87.9-212.1C567.2 143.9 492.3 112 413 112s-154.2 31.9-211.1 88.9C145.5 257.5 114 332.7 114 412c0 79.3 31.3 154.5 88 211.4C259.3 680.3 334.4 712 413 712c67 0 130.6-21.8 182.7-62l259.7 259.6a8.2 8.2 0 0 0 11.6 0l42.6-42.6a8.2 8.2 0 0 0 0-11.5zM570.4 570.4C528 612.7 471.8 636 412 636s-116-23.3-158.4-65.6C211.3 528 188 471.8 188 412s23.3-116.1 65.6-158.4C296 211.3 352.2 188 412 188s116.1 23.2 158.4 65.6S636 352.2 636 412s-23.3 116.1-65.6 158.4z" Foreground="{DynamicResource ThemeTextTertiaryBrush}" Width="17" Height="17" Margin="12,0,0,0"/></TextBox.InnerLeftContent>
-                    <TextBox.InnerRightContent><Button Command="{Binding ClearSearchCommand}" IsVisible="{Binding SearchDraftText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Theme="{StaticResource RobustPlainIconBtn}" Margin="0,0,10,0"><TextBlock Text="{Binding [Str_021], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource SvgIconBrush}"/></Button></TextBox.InnerRightContent>
-                </TextBox>
-
-                <!-- 顶部分页栏 (紧凑型，Row1 Col1) -->
-                <Border Grid.Column="1" Background="{DynamicResource CardBgBrush}" Margin="10,0,0,0" Padding="7,4" CornerRadius="12" BorderBrush="{DynamicResource ShellOutlineBrush}" BorderThickness="1" MinHeight="42" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="5">
-                        <Button Command="{Binding LoadFirstPageCommand}" IsEnabled="{Binding CanLoadPrev}" Theme="{StaticResource RobustIconBtn}" ToolTip.Tip="{Binding [Str_022], Source={x:Static i18n:I18nService.Instance}}">
-                            <PathIcon Data="M321.53 929m-41.47 0l0 0q-41.47 0-41.47-41.47l0-747.06q0-41.47 41.47-41.47l0 0q41.47 0 41.47 41.47l0 747.06q0 41.47-41.47 41.47Z M787.26 170L411.44 514.25l375.82 344.21a39.32 39.32 0 0 1 13.11 29c0 36.51-48.2 54.79-76.38 29L348.17 572.2c-34.95-32-34.95-83.9 0-115.9L724 112.08c28.18-25.81 76.38-7.53 76.38 29A39.33 39.33 0 0 1 787.26 170z" Foreground="{DynamicResource SvgIconBrush}" Width="14" Height="14"/>
-                        </Button>
-                        <Button Command="{Binding LoadPrevPageCommand}" IsEnabled="{Binding CanLoadPrev}" Theme="{StaticResource RobustIconBtn}" ToolTip.Tip="{Binding [Str_023], Source={x:Static i18n:I18nService.Instance}}">
-                            <PathIcon Data="M704 944c-10.88 0-22.4-3.84-31.36-11.52l-448-384c-10.88-8.96-16.64-22.4-16.64-36.48s6.4-27.52 16.64-36.48l448-384c19.84-17.28 50.56-14.72 67.84 5.12s14.72 50.56-5.12 67.84L329.6 512l405.76 347.52c19.84 17.28 22.4 47.36 5.12 67.84-9.6 10.88-23.04 16.64-36.48 16.64z" Foreground="{DynamicResource SvgIconBrush}" Width="16" Height="16"/>
-                        </Button>
-                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding [Str_024], Source={x:Static i18n:I18nService.Instance}}" Foreground="{DynamicResource ThemeTextSubBrush}" VerticalAlignment="Center" FontSize="13"/>
-                            <Panel VerticalAlignment="Center">
-                                <TextBlock Text="{Binding CurrentPage}" Foreground="{DynamicResource SvgIconBrush}" FontWeight="Bold" FontSize="14" Cursor="Hand" PointerPressed="OnPageNumberClick" IsVisible="{Binding !IsEditingPageNumber}"/>
-                                <TextBox Text="{Binding JumpPageText}" Foreground="{DynamicResource SvgIconBrush}" FontWeight="Bold" FontSize="12" Width="42" Height="22" Padding="2,0" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" BorderThickness="1" LostFocus="OnPageJumpLostFocus" IsVisible="{Binding IsEditingPageNumber}" Background="{DynamicResource ControlBgBrush}">
-                                    <TextBox.KeyBindings><KeyBinding Command="{Binding JumpPageCommand}" Gesture="Enter"/><KeyBinding Command="{Binding CancelEditPageCommand}" Gesture="Escape"/></TextBox.KeyBindings>
-                                </TextBox>
-                            </Panel>
-                            <TextBlock Text="/" Foreground="{DynamicResource ThemeTextSubBrush}" VerticalAlignment="Center" FontSize="13"/><TextBlock Text="{Binding TotalPages}" Foreground="{DynamicResource ThemeTextSubBrush}" VerticalAlignment="Center" FontSize="13"/><TextBlock Text="{Binding [Str_025], Source={x:Static i18n:I18nService.Instance}}" Foreground="{DynamicResource ThemeTextSubBrush}" VerticalAlignment="Center" FontSize="13"/>
-                        </StackPanel>
-                        <Button Command="{Binding LoadNextPageCommand}" IsEnabled="{Binding CanLoadNext}" Theme="{StaticResource RobustIconBtn}" ToolTip.Tip="{Binding [Str_026], Source={x:Static i18n:I18nService.Instance}}">
-                            <PathIcon Data="M288 944c10.88 0 22.4-3.84 31.36-11.52l448-384c10.88-8.96 16.64-22.4 16.64-36.48s-6.4-27.52-16.64-36.48l-448-384c-19.84-17.28-50.56-14.72-67.84 5.12s-14.72 50.56 5.12 67.84L662.4 512l-405.76 347.52c-19.84 17.28-22.4 47.36-5.12 67.84 9.6 10.88 23.04 16.64 36.48 16.64z" Foreground="{DynamicResource SvgIconBrush}" Width="16" Height="16"/>
-                        </Button>
-                        <Button Command="{Binding LoadLastPageCommand}" IsEnabled="{Binding CanLoadNext}" Theme="{StaticResource RobustIconBtn}" ToolTip.Tip="{Binding [Str_027], Source={x:Static i18n:I18nService.Instance}}">
-                            <PathIcon Data="M706.19 106m41.47 0l0 0q41.47 0 41.47 41.47l0 747.06q0 41.47-41.47 41.47l0 0q-41.47 0-41.47-41.47l0-747.06q0-41.47 41.47-41.47Z M240.46 865l375.81-344.25-375.81-344.21a39.32 39.32 0 0 1-13.11-29c0-36.51 48.2-54.79 76.38-29L679.55 462.8c35 32 35 83.9 0 115.9L303.73 922.92c-28.18 25.81-76.38 7.53-76.38-29A39.33 39.33 0 0 1 240.46 865z" Foreground="{DynamicResource SvgIconBrush}" Width="14" Height="14"/>
-                        </Button>
-                    </StackPanel>
-                </Border>
-
-                <!-- 排序与工具 (Row 1 Col 2) -->
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="10,0,0,0" VerticalAlignment="Center">
+            <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+                <controls:ListSearchBox IsReadOnly="{Binding IsLoading}" Text="{Binding SearchDraftText, Mode=TwoWay}" Watermark="{Binding [Str_052], Source={x:Static i18n:I18nService.Instance}}"
+                    SubmitCommand="{Binding ApplySearchCommand}" ResetCommand="{Binding ClearSearchCommand}"/>
+                <StackPanel Grid.Column="1" Classes="listActions">
+                    <Button Classes="ToolbarActionBtn" Command="{Binding OpenMdmcWebsiteCommand}"
+                            AutomationProperties.Name="{Binding [Str_051], Source={x:Static i18n:I18nService.Instance}}">
+                        <ToolTip.Tip>
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="{Binding [Str_051], Source={x:Static i18n:I18nService.Instance}}"/>
+                                <TextBlock Text="{Binding [Mdmc_DownloadNotice], Source={x:Static i18n:I18nService.Instance}}" Foreground="#FF8088"/>
+                            </StackPanel>
+                        </ToolTip.Tip>
+                        <Path Classes="ActionGlyph" Data="M13 3H21V11 M21 3L11 13 M10 5H5Q3 5 3 7V19Q3 21 5 21H17Q19 21 19 19V14"/>
+                    </Button>
+                    <ComboBox Classes="chartSort" ItemsSource="{Binding SortLabels}" SelectedIndex="{Binding SelectedSortIndex, Mode=TwoWay}"
+                              IsEnabled="{Binding !IsLoading}" AutomationProperties.Name="{Binding [Chart_Sort], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <Button Theme="{StaticResource PagingIconBtn}" MinHeight="42" MinWidth="42" Command="{Binding ToggleSortOrderCommand}" ToolTip.Tip="{Binding [Str_058], Source={x:Static i18n:I18nService.Instance}}" IsEnabled="{Binding !IsLoading}"><Panel><PathIcon IsVisible="{Binding !IsAscending}" Data="M843.84 690.368V256.32a31.488 31.488 0 0 0-9.152-22.848 32.192 32.192 0 0 0-22.912-9.472 32.512 32.512 0 0 0-32 32.32v434.048l-128.192-126.72a31.552 31.552 0 0 0-45.44 0 31.488 31.488 0 0 0 0 44.928l181.312 179.328a31.552 31.552 0 0 0 22.4 9.536 32.896 32.896 0 0 0 23.04-8.32l181.376-179.2a30.912 30.912 0 0 0 0-45.056 32.192 32.192 0 0 0-45.504 0l-124.928 125.44zM32 730.88h512.512c17.728 0 32.064 14.208 32.064 31.68a31.872 31.872 0 0 1-32 31.68H32a31.872 31.872 0 0 1-32-31.68c0-17.472 14.336-31.68 32-31.68z m0-253.44h320.32c17.728 0 32 14.208 32 31.68a31.872 31.872 0 0 1-32 31.68H32.064A31.872 31.872 0 0 1 0 509.12c0-17.472 14.336-31.68 32-31.68zM544.576 224H32.064c-17.728 0-32 14.208-32 31.68s14.272 31.68 32 31.68h512.512c17.728 0 32-14.208 32-31.68a31.872 31.872 0 0 0-32-31.68z" Foreground="{DynamicResource SvgIconBrush}" Width="20" Height="20"/><PathIcon IsVisible="{Binding IsAscending}" Data="M771.104 331.584v435.968a30.944 30.944 0 0 1-9.6 22.912c-6.304 6.08-14.944 9.536-24 9.536-18.624-0.32-33.568-14.784-33.568-32.448V331.584L569.632 458.88a33.792 33.792 0 0 1-23.84 9.664c-9.024 0-17.632-3.488-23.872-9.664a31.008 31.008 0 0 1-9.92-22.592c0-8.512 3.584-16.64 9.92-22.592L712 233.568c6.176-6.08 14.656-9.504 23.52-9.536 8.896-0.32 17.568 2.624 24.192 8.256l190.08 180.128A30.4 30.4 0 0 1 960 435.008a30.4 30.4 0 0 1-10.24 22.592 34.56 34.56 0 0 1-23.84 9.408 34.56 34.56 0 0 1-23.84-9.408L771.104 331.584z" Foreground="{DynamicResource SvgIconBrush}" Width="20" Height="20"/></Panel></Button>
                     <ToggleButton Classes="FilterBtn"
                                   IsChecked="{Binding RankedOnly}"
                                   IsEnabled="{Binding !IsLoading}"
@@ -198,10 +124,6 @@
                             <TextBlock Text="{Binding [Str_054], Source={x:Static i18n:I18nService.Instance}}"/>
                         </StackPanel>
                     </ToggleButton>
-                    <Button Classes="SortBtn" Classes.Active="{Binding IsSortByLikes}" Content="{Binding [Str_055], Source={x:Static i18n:I18nService.Instance}}" Click="OnSortClick" Tag="0" Name="SortBtn0"/>
-                    <Button Classes="SortBtn" Classes.Active="{Binding IsSortByLatest}" Content="{Binding [Str_056], Source={x:Static i18n:I18nService.Instance}}" Click="OnSortClick" Tag="1"/>
-                    <Button Classes="SortBtn" Classes.Active="{Binding IsSortByDifficulty}" Content="{Binding [Str_057], Source={x:Static i18n:I18nService.Instance}}" Click="OnSortClick" Tag="2"/>
-                    <Button Theme="{StaticResource RobustPlainIconBtn}" Command="{Binding ToggleSortOrderCommand}" ToolTip.Tip="{Binding [Str_058], Source={x:Static i18n:I18nService.Instance}}" IsHitTestVisible="{Binding !IsLoading}"><Panel><PathIcon IsVisible="{Binding !IsAscending}" Data="M843.84 690.368V256.32a31.488 31.488 0 0 0-9.152-22.848 32.192 32.192 0 0 0-22.912-9.472 32.512 32.512 0 0 0-32 32.32v434.048l-128.192-126.72a31.552 31.552 0 0 0-45.44 0 31.488 31.488 0 0 0 0 44.928l181.312 179.328a31.552 31.552 0 0 0 22.4 9.536 32.896 32.896 0 0 0 23.04-8.32l181.376-179.2a30.912 30.912 0 0 0 0-45.056 32.192 32.192 0 0 0-45.504 0l-124.928 125.44zM32 730.88h512.512c17.728 0 32.064 14.208 32.064 31.68a31.872 31.872 0 0 1-32 31.68H32a31.872 31.872 0 0 1-32-31.68c0-17.472 14.336-31.68 32-31.68z m0-253.44h320.32c17.728 0 32 14.208 32 31.68a31.872 31.872 0 0 1-32 31.68H32.064A31.872 31.872 0 0 1 0 509.12c0-17.472 14.336-31.68 32-31.68zM544.576 224H32.064c-17.728 0-32 14.208-32 31.68s14.272 31.68 32 31.68h512.512c17.728 0 32-14.208 32-31.68a31.872 31.872 0 0 0-32-31.68z" Foreground="{DynamicResource SvgIconBrush}" Width="20" Height="20"/><PathIcon IsVisible="{Binding IsAscending}" Data="M771.104 331.584v435.968a30.944 30.944 0 0 1-9.6 22.912c-6.304 6.08-14.944 9.536-24 9.536-18.624-0.32-33.568-14.784-33.568-32.448V331.584L569.632 458.88a33.792 33.792 0 0 1-23.84 9.664c-9.024 0-17.632-3.488-23.872-9.664a31.008 31.008 0 0 1-9.92-22.592c0-8.512 3.584-16.64 9.92-22.592L712 233.568c6.176-6.08 14.656-9.504 23.52-9.536 8.896-0.32 17.568 2.624 24.192 8.256l190.08 180.128A30.4 30.4 0 0 1 960 435.008a30.4 30.4 0 0 1-10.24 22.592 34.56 34.56 0 0 1-23.84 9.408 34.56 34.56 0 0 1-23.84-9.408L771.104 331.584z" Foreground="{DynamicResource SvgIconBrush}" Width="20" Height="20"/></Panel></Button>
                 </StackPanel>
             </Grid>
 
@@ -220,19 +142,15 @@
                     </StackPanel.IsVisible>
                     
                     <controls:ChartEmptyArt/>
-                    <StackPanel Spacing="8">
+                    <StackPanel Spacing="8" IsVisible="{Binding !LoadFailed}">
                         <TextBlock Text="{Binding [Str_060], Source={x:Static i18n:I18nService.Instance}}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextMainBrush}" HorizontalAlignment="Center"/>
-                        <TextBlock Text="{Binding [Str_061], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" Foreground="{DynamicResource ThemeTextSubBrush}" HorizontalAlignment="Center"/>
                     </StackPanel>
-
-                    <!-- 刷新按钮 -->
                     <Button Theme="{StaticResource ReloadButton}" Command="{Binding ReloadCurrentPageCommand}"
-                            Content="{Binding [Str_062], Source={x:Static i18n:I18nService.Instance}}"/>
+                            IsVisible="{Binding LoadFailed}" Content="{Binding [Nav_Retry], Source={x:Static i18n:I18nService.Instance}}"/>
                 </StackPanel>
 
                 <!-- 谱面列表滚动区域 -->
                 <ScrollViewer x:Name="ChartScrollViewer" IsVisible="{Binding !IsEmpty}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                    <Grid RowDefinitions="*,Auto">
                         <ItemsControl VerticalAlignment="Top" ItemsSource="{Binding Charts}" Grid.Row="0" Margin="0,6,0,0">
                             <ItemsControl.ItemsPanel><StaticResource ResourceKey="ChartPanel"/></ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
@@ -250,18 +168,16 @@
                                                 <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto" VerticalAlignment="Center" RowSpacing="5">
                                                     <StackPanel Orientation="Horizontal" Spacing="9" HorizontalAlignment="Center">
                                                         <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="6">
-                                                            <PathIcon Data="M12 21L3 12C-4 4 6-2 12 5C18-2 28 4 21 12Z" Width="12" Height="12" Foreground="#FF94B9"/>
+                                                            <PathIcon Data="M12 21L3 12C-4 4 6-2 12 5C18-2 28 4 21 12Z" Width="12" Height="12" Foreground="{DynamicResource ThemeAccentBrush}"/>
                                                             <TextBlock VerticalAlignment="Center" Text="{Binding LikesCount}" Foreground="{DynamicResource CardTextSubBrush}" FontSize="12"/>
                                                         </StackPanel>
                                                     </StackPanel>
                                                     <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right">
-                                                        <Button Classes="ChartAction download" AutomationProperties.Name="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}"
+                                                        <Button Classes="ChartAction download" IsEnabled="{Binding !DownloadFeedback.Busy}" Classes.busy="{Binding DownloadFeedback.Busy}"
+                                                            Classes.spinning="{Binding DownloadFeedback.Spinning}" AutomationProperties.Name="{Binding DownloadFeedback.Label}"
                                                             Command="{Binding $parent[UserControl].((vm:ChartDownloadViewModel)DataContext).DownloadChartCommand}" CommandParameter="{Binding}"
                                                             ToolTip.Tip="{Binding [Str_033], Source={x:Static i18n:I18nService.Instance}}">
-                                                            <StackPanel Orientation="Horizontal" Spacing="7">
-                                                                <PathIcon Data="M8 1H10V11L14 7L15.5 8.5L9 15L2.5 8.5L4 7L8 11ZM1 16H17V18H1Z" Width="15" Height="15"/>
-                                                                <TextBlock Text="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                                            </StackPanel>
+                                                            <ContentControl Content="{Binding DownloadFeedback}" ContentTemplate="{StaticResource DownloadAction}"/>
                                                         </Button>
                                                     </StackPanel>
                                                 </Grid>
@@ -271,37 +187,13 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-
-                        <!-- 底部分页控制栏 -->
-                        <Border Grid.Row="1" Background="Transparent" Margin="10,20,10,30" Padding="15,8" CornerRadius="16">
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="20">
-                                <Button Command="{Binding LoadFirstPageCommand}" IsEnabled="{Binding CanLoadPrev}" Theme="{StaticResource RobustIconBtn}" ToolTip.Tip="{Binding [Str_022], Source={x:Static i18n:I18nService.Instance}}"><PathIcon Data="M321.53 929m-41.47 0l0 0q-41.47 0-41.47-41.47l0-747.06q0-41.47 41.47-41.47l0 0q41.47 0 41.47 41.47l0 747.06q0 41.47-41.47 41.47Z M787.26 170L411.44 514.25l375.82 344.21a39.32 39.32 0 0 1 13.11 29c0 36.51-48.2 54.79-76.38 29L348.17 572.2c-34.95-32-34.95-83.9 0-115.9L724 112.08c28.18-25.81 76.38-7.53 76.38 29A39.33 39.33 0 0 1 787.26 170z" Foreground="{DynamicResource SvgIconBrush}" Width="16" Height="16"/></Button>
-                                <Button Command="{Binding LoadPrevPageCommand}" IsEnabled="{Binding CanLoadPrev}" Theme="{StaticResource RobustIconBtn}" ToolTip.Tip="{Binding [Str_023], Source={x:Static i18n:I18nService.Instance}}"><PathIcon Data="M704 944c-10.88 0-22.4-3.84-31.36-11.52l-448-384c-10.88-8.96-16.64-22.4-16.64-36.48s6.4-27.52 16.64-36.48l448-384c19.84-17.28 50.56-14.72 67.84 5.12s14.72 50.56-5.12 67.84L329.6 512l405.76 347.52c19.84 17.28 22.4 47.36 5.12 67.84-9.6 10.88-23.04 16.64-36.48 16.64z" Foreground="{DynamicResource SvgIconBrush}" Width="18" Height="18"/></Button>
-                                
-                                <!-- 页码显示与快速跳转 (恢复完整功能与颜色) -->
-                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding [Str_024], Source={x:Static i18n:I18nService.Instance}}" Foreground="{DynamicResource ThemeTextSubBrush}" VerticalAlignment="Center" FontSize="13"/>
-                                    <Panel VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding CurrentPage}" Foreground="{DynamicResource SvgIconBrush}" FontWeight="Bold" FontSize="14" Cursor="Hand" PointerPressed="OnPageNumberClick" IsVisible="{Binding !IsEditingPageNumber}"/>
-                                        <TextBox Name="PageJumpTextBox_Bottom" Text="{Binding JumpPageText}" Foreground="{DynamicResource SvgIconBrush}" FontWeight="Bold" FontSize="14" Width="50" Height="28" Padding="4,0" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" BorderThickness="1" LostFocus="OnPageJumpLostFocus" IsVisible="{Binding IsEditingPageNumber}" Background="{DynamicResource ControlBgBrush}">
-                                            <TextBox.KeyBindings>
-                                                <KeyBinding Command="{Binding JumpPageCommand}" Gesture="Enter"/>
-                                                <KeyBinding Command="{Binding CancelEditPageCommand}" Gesture="Escape"/>
-                                            </TextBox.KeyBindings>
-                                        </TextBox>
-                                    </Panel>
-                                    <TextBlock Text="/" Foreground="{DynamicResource ThemeTextSubBrush}" VerticalAlignment="Center" FontSize="13"/>
-                                    <TextBlock Text="{Binding TotalPages}" Foreground="{DynamicResource ThemeTextSubBrush}" VerticalAlignment="Center" FontSize="13"/>
-                                    <TextBlock Text="{Binding [Str_025], Source={x:Static i18n:I18nService.Instance}}" Foreground="{DynamicResource ThemeTextSubBrush}" VerticalAlignment="Center" FontSize="13"/>
-                                </StackPanel>
-
-                                <Button Command="{Binding LoadNextPageCommand}" IsEnabled="{Binding CanLoadNext}" Theme="{StaticResource RobustIconBtn}" ToolTip.Tip="{Binding [Str_026], Source={x:Static i18n:I18nService.Instance}}"><PathIcon Data="M288 944c10.88 0 22.4-3.84 31.36-11.52l448-384c10.88-8.96 16.64-22.4 16.64-36.48s-6.4-27.52-16.64-36.48l-448-384c-19.84-17.28-50.56-14.72-67.84 5.12s-14.72 50.56 5.12 67.84L662.4 512l-405.76 347.52c-19.84 17.28-22.4 47.36-5.12 67.84 9.6 10.88 23.04 16.64 36.48 16.64z" Foreground="{DynamicResource SvgIconBrush}" Width="18" Height="18"/></Button>
-                                <Button Command="{Binding LoadLastPageCommand}" IsEnabled="{Binding CanLoadNext}" Theme="{StaticResource RobustIconBtn}" ToolTip.Tip="{Binding [Str_027], Source={x:Static i18n:I18nService.Instance}}"><PathIcon Data="M706.19 106m41.47 0l0 0q41.47 0 41.47 41.47l0 747.06q0 41.47-41.47 41.47l0 0q-41.47 0-41.47-41.47l0-747.06q0-41.47 41.47-41.47Z M240.46 865l375.81-344.25-375.81-344.21a39.32 39.32 0 0 1-13.11-29c0-36.51 48.2-54.79 76.38-29L679.55 462.8c35 32 35 83.9 0 115.9L303.73 922.92c-28.18 25.81-76.38 7.53-76.38-29A39.33 39.33 0 0 1 240.46 865z" Foreground="{DynamicResource SvgIconBrush}" Width="16" Height="16"/></Button>
-                            </StackPanel>
-                        </Border>
-                    </Grid>
                 </ScrollViewer>
             </Grid>
+            <controls:PageNavigator Grid.Row="3" Margin="0,10,0,0" IsVisible="{Binding ShowPageBar}" IsEnabled="{Binding !IsLoading}"
+                Page="{Binding CurrentPage}" TotalPages="{Binding TotalPages}" JumpCommand="{Binding JumpPageCommand}"
+                CanPrevious="{Binding CanLoadPrev}" CanNext="{Binding CanLoadNext}"
+                FirstCommand="{Binding LoadFirstPageCommand}" PreviousCommand="{Binding LoadPrevPageCommand}"
+                NextCommand="{Binding LoadNextPageCommand}" LastCommand="{Binding LoadLastPageCommand}"/>
         </Grid>
 
     </Panel>

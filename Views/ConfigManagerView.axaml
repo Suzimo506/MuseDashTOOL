@@ -1,411 +1,310 @@
-<UserControl xmlns:i18n="using:MdModManager.Services" xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             xmlns:vm="using:MdModManager.ViewModels"
-             xmlns:models="using:MdModManager.Models"
-             xmlns:helpers="using:MdModManager.Helpers"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
-             x:Class="MdModManager.Views.ConfigManagerView"
-             x:DataType="vm:ConfigManagerViewModel"
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MdModManager.ViewModels" xmlns:models="using:MdModManager.Models" xmlns:views="using:MdModManager.Views"
+             xmlns:helpers="using:MdModManager.Helpers" xmlns:controls="using:MdModManager.Views.Controls"
+             xmlns:i18n="using:MdModManager.Services"
+             x:Class="MdModManager.Views.ConfigManagerView" x:DataType="vm:ConfigManagerViewModel"
              DragDrop.AllowDrop="True">
-
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveAllCommand}"/>
+    </UserControl.KeyBindings>
     <UserControl.Resources>
-        <helpers:BoolToAngleConverter x:Key="BoolToAngleConverter"/>
-        <helpers:BoolToColorConverter x:Key="BoolToColorConverter"/>
-
-        <!-- 纯图标按钮主题 (无边距、无背景，强隔离) -->
-        <ControlTheme x:Key="RobustPlainIconBtn" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="Width" Value="32"/>
-            <Setter Property="Height" Value="32"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="IsTabStop" Value="False"/>
-            <Setter Property="HorizontalAlignment" Value="Center"/>
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Name="RootBorder" Background="Transparent">
-                        <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-            <Style Selector="^:pointerover /template/ Border#RootBorder">
-                <Setter Property="Opacity" Value="0.8"/>
-            </Style>
-            <Style Selector="^:pressed /template/ Border#RootBorder">
-                <Setter Property="Opacity" Value="0.6"/>
-            </Style>
-            <Style Selector="^:pressed">
-                <Setter Property="RenderTransform" Value="scale(0.92)"/>
-            </Style>
-        </ControlTheme>
-
-        <!-- 保存按钮图标 (磁盘) -->
-        <GeometryGroup x:Key="SaveIconData">
-            <PathGeometry Figures="M1013.3 223.2l-148.7-148.5c-6.8-6.8-16-10.8-26.2-10.8-7.4 0-32.9 0-70.3 0L256 63.9c-83.7 0-145 0-154.3 0l-1 0c-20.4 0-36.7 16.3-36.7 36.7l0 885.6 0 0.8c0 20.4 16.3 36.9 36.7 36.9l117.9 0 0.8 0 648.3 0 1 0 0.8 0L986 1023.9l1.1 0c20.7 0 36.9-16.5 36.9-36.9l0-736.6 0-0.5C1024 240.2 1020.9 231 1013.3 223.2zM704 128l0 256L320 384l0-256L704 128zM320 960l0-320 448 0 0 320L320 960zM960 960l-90.6 0-0.8 0-1 0L832 960 832 623.2c0-26.8-21.1-47.3-47.2-47.3L303.2 575.9c-25.9 0-47.2 20.4-47.2 47.3l0 336.7-36.7 0-0.8 0L128 959.9l0-832 128 0L256 400.7c0 26.8 21.4 47.3 47.2 47.3l417.5 0c26.2 0 47.2-20.4 47.2-47.3l0-272.7 59.3 0L960 260.4 960 960z"/>
-            <PathGeometry Figures="M672 704 416 704c-17.7 0-32 14.3-32 32s14.3 32 32 32l256 0c17.7 0 32-14.3 32-32S689.7 704 672 704z"/>
-            <PathGeometry Figures="M672 832 416 832c-17.7 0-32 14.3-32 32s14.3 32 32 32l256 0c17.7 0 32-14.3 32-32S689.7 832 672 832z"/>
-        </GeometryGroup>
-
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="/Views/Controls/ShellIcons.axaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <helpers:BoolToAngleConverter x:Key="FolderAngle"/>
+            <DataTemplate x:Key="TextValue" x:DataType="models:CfgEntry">
+                <TextBox Text="{Binding Value, Mode=TwoWay}" MinHeight="36" VerticalContentAlignment="Center"
+                         CornerRadius="9" Padding="10,6" AutomationProperties.Name="{Binding Key}"
+                         PointerWheelChanged="OnTextBoxWheelChanged"/>
+            </DataTemplate>
+            <DataTemplate x:Key="ChoiceValue" x:DataType="models:CfgEntry">
+                <ComboBox ItemsSource="{Binding AvailableOptions}" SelectedItem="{Binding Value, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch" MinHeight="36" AutomationProperties.Name="{Binding Key}"/>
+            </DataTemplate>
+            <DataTemplate x:Key="BooleanValue" x:DataType="models:CfgEntry">
+                <CheckBox Classes="Switch" HorizontalAlignment="Right" IsChecked="{Binding SwitchValue, Mode=TwoWay}"
+                          AutomationProperties.Name="{Binding Key}" ToolTip.Tip="{Binding Value}"/>
+            </DataTemplate>
+            <DataTemplate x:Key="SectionTitle" x:DataType="models:CfgEntry">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="0,12,0,0" MinHeight="34">
+                    <Border Width="3" Height="15" CornerRadius="2" Background="{DynamicResource SvgIconBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="1" Text="{Binding SectionName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SectionName}"
+                               FontSize="16" FontWeight="Bold" Foreground="{DynamicResource SvgIconBrush}" VerticalAlignment="Center"/>
+                    <Button Grid.Column="2" Classes="remove" Click="OnDeleteSectionClick" Tag="{Binding}"
+                            IsVisible="{Binding !$parent[UserControl].((vm:ConfigManagerViewModel)DataContext).FilteringEntries}"
+                            ToolTip.Tip="{Binding [Str_112], Source={x:Static i18n:I18nService.Instance}}"
+                            AutomationProperties.Name="{Binding [Str_112], Source={x:Static i18n:I18nService.Instance}}">
+                        <Path Classes="ActionGlyph" Data="{StaticResource ActionDelete}" Width="15" Height="15"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    </Button>
+                </Grid>
+            </DataTemplate>
+            <DataTemplate x:Key="Setting" x:DataType="models:CfgEntry">
+                <Border Padding="0,13" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource ShellDividerBrush}">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                        <StackPanel Spacing="4" VerticalAlignment="Center">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <Ellipse Classes="changed" IsVisible="{Binding IsModified}" Margin="0,0,7,0"/>
+                                <TextBlock Grid.Column="1" Text="{Binding Key}" FontSize="15" FontWeight="SemiBold"
+                                           TextWrapping="Wrap" Foreground="{DynamicResource CardTextMainBrush}"/>
+                            </Grid>
+                            <TextBlock Text="{Binding DisplayComment}" IsVisible="{Binding DisplayComment, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                       FontSize="13" LineHeight="19" TextWrapping="Wrap" Foreground="{DynamicResource CardTextSubBrush}"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="manage restore" Command="{Binding RestoreCommand}"
+                                IsVisible="{Binding IsModified}" ToolTip.Tip="{Binding RestoreHint}"
+                                AutomationProperties.Name="{Binding [Config_Restore], Source={x:Static i18n:I18nService.Instance}}">
+                            <Path Classes="ActionGlyph" Data="M9 4L3 10L9 16 M3 10H14C19 10 21 13 21 18V20" Width="15" Height="15"/>
+                        </Button>
+                        <ContentControl Grid.Column="2" Classes="value" Classes.toggle="{Binding IsSwitch}"
+                                        Content="{Binding}" HorizontalContentAlignment="Stretch" VerticalAlignment="Center">
+                            <ContentControl.ContentTemplate>
+                                <views:ConfigTemplate Default="{StaticResource TextValue}" Choice="{StaticResource ChoiceValue}" Toggle="{StaticResource BooleanValue}"/>
+                            </ContentControl.ContentTemplate>
+                        </ContentControl>
+                    </Grid>
+                </Border>
+            </DataTemplate>
+        </ResourceDictionary>
     </UserControl.Resources>
 
     <UserControl.Styles>
-        <!-- 文件列表项按钮 -->
-        <Style Selector="Button.FileItem">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
-            <Setter Property="HorizontalAlignment" Value="Stretch"/>
-            <Setter Property="HorizontalContentAlignment" Value="Left"/>
-            <Setter Property="Padding" Value="12,8"/>
-            <Setter Property="CornerRadius" Value="12"/>
-            <Setter Property="BorderThickness" Value="0"/>
+        <StyleInclude Source="/Views/Controls/SettingsSwitch.axaml"/>
+        <StyleInclude Source="/Views/Controls/ManagementActions.axaml"/>
+        <Style Selector="Border.pane">
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="ClipToBounds" Value="True"/>
+        </Style>
+        <Style Selector="TextBlock.note">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
             <Setter Property="FontSize" Value="13"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
-        <Style Selector="Button.FileItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+        <Style Selector="Ellipse.changed">
+            <Setter Property="Width" Value="6"/>
+            <Setter Property="Height" Value="6"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Fill" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="ToolTip.Tip" Value="{Binding [Config_Changed], Source={x:Static i18n:I18nService.Instance}}"/>
         </Style>
-        <Style Selector="Button.FileItem:focus /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
-        </Style>
-        <Style Selector="Button.FileItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource ControlPressedBgBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
-        </Style>
-
-        <!-- 文件夹内子文件项按钮 -->
-        <Style Selector="Button.FileItemSub">
+        <Style Selector="Button.node, Button.remove">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Content="{TemplateBinding Content}" Padding="{TemplateBinding Padding}"
+                                      Foreground="{TemplateBinding Foreground}" Background="{TemplateBinding Background}"
+                                      CornerRadius="{TemplateBinding CornerRadius}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"/>
+                </ControlTemplate>
+            </Setter>
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
-            <Setter Property="HorizontalAlignment" Value="Stretch"/>
-            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        </Style>
+        <Style Selector="Button.node">
             <Setter Property="Padding" Value="10,6"/>
-            <Setter Property="CornerRadius" Value="10"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="MinHeight" Value="38"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
+            <Setter Property="Margin" Value="0,0,0,2"/>
         </Style>
-        <Style Selector="Button.FileItemSub:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Style Selector="Button.node:pointerover, Button.node:focus-visible">
+            <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}"/>
+        </Style>
+        <Style Selector="Button.node.current">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
         </Style>
-        <Style Selector="Button.FileItemSub:focus /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
+        <Style Selector="Button.node:pressed">
+            <Setter Property="Background" Value="{DynamicResource NavPressedBrush}"/>
         </Style>
-        <Style Selector="Button.FileItemSub:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource ControlPressedBgBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
+        <Style Selector="Button.remove">
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="0"/>
         </Style>
-
-        <!-- 操作按钮（保存等）-->
-        <Style Selector="Button.ActionBtn">
-            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource CardTextMainBrush}"/>
-            <Setter Property="Padding" Value="10,5"/>
-            <Setter Property="CornerRadius" Value="10"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="BorderThickness" Value="0"/>
+        <Style Selector="Button.remove:pointerover, Button.remove:focus-visible">
+            <Setter Property="Foreground" Value="{DynamicResource SoftDangerBrush}"/>
+            <Setter Property="Background" Value="#24FF5065"/>
         </Style>
-        <Style Selector="Button.ActionBtn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Style Selector="Button.remove:pressed">
+            <Setter Property="Background" Value="#40FF5065"/>
+        </Style>
+        <Style Selector="Button.manage.restore">
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="Width" Value="30"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <Style Selector="TextBlock.note.confirmed">
             <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
-
-        <!-- 主操作按钮 -->
-        <Style Selector="Button.PrimaryBtn">
-            <Setter Property="Background" Value="{DynamicResource ThemeAccentBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
-            <Setter Property="Padding" Value="12,6"/>
-            <Setter Property="CornerRadius" Value="10"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="BorderThickness" Value="0"/>
+        <Style Selector="ContentControl.value">
+            <Setter Property="Width" Value="175"/>
         </Style>
-        <Style Selector="Button.PrimaryBtn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource ThemeAccentBrushPointerOver}"/>
-        </Style>
-
-        <!-- 单个配置项行 -->
-        <Style Selector="Border.EntryCard">
-            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
-            <Setter Property="CornerRadius" Value="12"/>
-            <Setter Property="Padding" Value="12,10"/>
-            <Setter Property="Margin" Value="0,0,0,8"/>
+        <Style Selector="ContentControl.value.toggle">
+            <Setter Property="Width" Value="42"/>
         </Style>
     </UserControl.Styles>
 
-    <Grid RowDefinitions="Auto,*" ColumnDefinitions="260,*" RowSpacing="16" ColumnSpacing="16">
-        <Grid Grid.ColumnSpan="2" ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <StackPanel Spacing="4" VerticalAlignment="Center">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="11">
-                    <PathIcon Classes="PageMark"/>
-                    <TextBlock Grid.Column="1" Text="{Binding [Str_105], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold"
-                               Foreground="{DynamicResource ThemeTextMainBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                </Grid>
-                <TextBlock Text="{Binding StatusMessage}"
-                           FontSize="13" Foreground="{DynamicResource ThemeTextSubBrush}"
-                           TextWrapping="Wrap"
-                           IsVisible="{Binding !IsUserDataMissing}"/>
+    <Grid RowDefinitions="Auto,*" RowSpacing="16">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+            <StackPanel Orientation="Horizontal" Spacing="11" VerticalAlignment="Center">
+                <PathIcon Classes="PageMark"/>
+                <TextBlock FontSize="24" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}"
+                           Text="{Binding [Str_105], Source={x:Static i18n:I18nService.Instance}}"/>
             </StackPanel>
-            <Border Grid.Column="1"
-                    Background="{DynamicResource ControlBgBrush}"
-                    BorderBrush="{DynamicResource ShellOutlineBrush}"
-                    BorderThickness="1"
-                    CornerRadius="12"
-                    Padding="6,4"
-                    VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal" Spacing="4">
-                    <Button Theme="{StaticResource RobustPlainIconBtn}"
-                            ToolTip.Tip="{Binding [Str_106], Source={x:Static i18n:I18nService.Instance}}"
-                            Click="OnImportClick"
-                            IsEnabled="{Binding !IsLoading}">
-                        <PathIcon Data="M563.2 42.666667v640c0 23.466667-19.2 42.666667-42.666667 42.666666s-42.666667-19.2-42.666666-42.666666V42.666667c0-23.466667 19.2-42.666667 42.666666-42.666667s42.666667 19.2 42.666667 42.666667 M806.1952 457.275733L550.5792 712.900267a42.7776 42.7776 0 0 1-60.330667 0c-16.597333-16.605867-16.597333-43.776 0-60.330667l255.616-255.624533a42.7776 42.7776 0 0 1 60.330667 0 42.7776 42.7776 0 0 1 0 60.330666 M490.350933 712.8832L234.734933 457.275733a42.7776 42.7776 0 0 1 0-60.330666c16.597333-16.605867 43.776-16.605867 60.330667 0l255.616 255.616a42.7776 42.7776 0 0 1 0 60.330666 42.7776 42.7776 0 0 1-60.330667 0 M904.533333 1024H136.533333c-70.570667 0-128-57.429333-128-128V640c0-23.594667 19.072-42.666667 42.666667-42.666667s42.666667 19.072 42.666667 42.666667v256c0 23.552 19.114667 42.666667 42.666666 42.666667h768c23.552 0 42.666667-19.114667 42.666667-42.666667V640c0-23.594667 19.072-42.666667 42.666667-42.666667s42.666667 19.072 42.666666 42.666667v256c0 70.570667-57.429333 128-128 128"
-                                  Foreground="{DynamicResource SvgIconBrush}" Width="18" Height="18"
-                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Button>
-                    <Button Theme="{StaticResource RobustPlainIconBtn}"
-                            ToolTip.Tip="{Binding [Str_107], Source={x:Static i18n:I18nService.Instance}}"
-                            Command="{Binding OpenFolderCommand}"
-                            IsEnabled="{Binding !IsUserDataMissing}">
-                        <PathIcon Data="M928 352v-48c0-35.3-28.7-64-64-64H485.2c-21 0-40.7-10.3-52.6-27.6l-61.5-88.9c-12-17.3-31.6-27.6-52.6-27.6H64c-35.3 0-64 28.7-64 64v656c0 70.7 57.3 128 128 128h638c57.8 0 108.5-38.8 123.6-94.6L928 707.2l74.2-274.5c11-40.7-19.6-80.7-61.8-80.7H928zM80 160h230.1c5.3 0 10.2 2.6 13.2 6.9l50.6 73.1H80c-8.8 0-16-7.2-16-16v-48c0-8.8 7.2-16 16-16z m0 144h768c8.8 0 16 7.2 16 16v32H209c-28.9 0-54.2 19.4-61.8 47.3L79.7 649c-2.4 9-15.7 7.3-15.7-2.1V320c0-8.8 7.2-16 16-16z m784 394.7l-36.2 134c-7.5 27.9-32.9 47.3-61.8 47.3H125.4c-21.1 0-36.4-20-30.9-40.3l111.3-411.8c1.9-7 8.2-11.8 15.4-11.8h698.3c10.5 0 18.2 10 15.4 20.2l-7 25.7L864 698.7z"
-                                  Foreground="{DynamicResource SvgIconBrush}" Width="18" Height="18"
-                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Button>
-                    <Button Theme="{StaticResource RefreshButton}" Height="32" MinWidth="32" Padding="6,0" Background="Transparent" BorderThickness="0" IsEnabled="{Binding !IsLoading}" Command="{Binding RefreshCommand}"
-                            ToolTip.Tip="{Binding [Str_108], Source={x:Static i18n:I18nService.Instance}}" AutomationProperties.Name="{Binding [Str_108], Source={x:Static i18n:I18nService.Instance}}"/>
+            <TextBlock Grid.Column="1" Classes="note" Margin="6,0,0,0" Text="{Binding StatusMessage}" ToolTip.Tip="{Binding StatusMessage}"/>
+            <Button Grid.Column="2" Classes="manage" Click="OnImportClick" IsEnabled="{Binding !IsLoading}"
+                    ToolTip.Tip="{Binding [Str_106], Source={x:Static i18n:I18nService.Instance}}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Path Classes="ActionGlyph" Width="16" Height="16" Data="{StaticResource ActionImport}"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    <TextBlock VerticalAlignment="Center" Text="{Binding [Config_Import], Source={x:Static i18n:I18nService.Instance}}"/>
                 </StackPanel>
-            </Border>
+            </Button>
+            <Button Grid.Column="3" Classes="manage" Command="{Binding OpenFolderCommand}" IsEnabled="{Binding !IsUserDataMissing}"
+                    ToolTip.Tip="{Binding [Str_107], Source={x:Static i18n:I18nService.Instance}}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Path Classes="ActionGlyph" Width="17" Height="16" Data="{StaticResource ActionFolder}"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    <TextBlock VerticalAlignment="Center" Text="{Binding [Config_Folder], Source={x:Static i18n:I18nService.Instance}}"/>
+                </StackPanel>
+            </Button>
         </Grid>
-
-        <Border Grid.Row="1" Background="{DynamicResource CardBgBrush}" Padding="10"
-                BorderBrush="{DynamicResource ShellOutlineBrush}" BorderThickness="1" CornerRadius="14">
-            <Grid>
-                <!-- 缺少 UserData (Melon Loader 未安装) 提示 (左侧) -->
-                <TextBlock Text="{Binding [Str_109], Source={x:Static i18n:I18nService.Instance}}" TextWrapping="Wrap" TextAlignment="Center" FontSize="15" Foreground="{DynamicResource CardTextMainBrush}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                           IsVisible="{Binding IsUserDataMissing}"/>
-
-                <!-- 文件列表 -->
-                <ScrollViewer VerticalScrollBarVisibility="Auto" IsVisible="{Binding !IsUserDataMissing}">
-                    <ItemsControl ItemsSource="{Binding CfgNodes}">
-                        <ItemsControl.ItemTemplate>
-                            <!-- 递归模板 -->
-                            <DataTemplate x:DataType="models:CfgFolderNode">
-                                <StackPanel>
-                                    <!-- 文件节点 -->
-                                        <Button x:Name="FileBtn" Classes="FileItem" IsVisible="{Binding IsFileNode}" Margin="0,0,0,4"
-                                            Command="{Binding $parent[UserControl].((vm:ConfigManagerViewModel)DataContext).SelectFileCommand}"
-                                            CommandParameter="{Binding FileItem}"
-                                            PointerPressed="OnFileNodePointerPressed">
-                                        <TextBlock Text="{Binding FileItem.FileName, FallbackValue=''}"
-                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FileItem.FileName}" FontWeight="Medium" Foreground="{DynamicResource CardTextMainBrush}"
-                                                   FontSize="13"/>
-                                    </Button>
-
-                                    <!-- 文件夹节点 -->
-                                    <StackPanel IsVisible="{Binding !IsFileNode}" Margin="0,0,0,6">
-                                        <!-- 文件夹标题区 -->
-                                        <Button Classes="FileItem" Command="{Binding ToggleExpandCommand}" HorizontalContentAlignment="Stretch" PointerPressed="OnFolderNodePointerPressed">
-                                            <Grid ColumnDefinitions="*, Auto">
-                                                <StackPanel Grid.Column="0" Spacing="2">
-                                                    <TextBlock Text="{Binding FolderName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FolderName}"
-                                                               FontWeight="Bold" Foreground="{DynamicResource CardTextMainBrush}"
-                                                               FontSize="14" VerticalAlignment="Center"/>
-                                                    <StackPanel Orientation="Horizontal" Spacing="2">
-                                                        <TextBlock Text="{Binding [Str_354], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource CardTextSubBrush}"/>
-                                                        <TextBlock Text="{Binding Children.Count}" FontSize="12" Foreground="{DynamicResource CardTextSubBrush}"/>
-                                                        <TextBlock Text="{Binding [Str_355], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource CardTextSubBrush}"/>
-                                                    </StackPanel>
+        <Grid Grid.Row="1" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1*" MinWidth="240" MaxWidth="300"/>
+                <ColumnDefinition Width="2.95*"/>
+            </Grid.ColumnDefinitions>
+            <Border Classes="pane">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <controls:ListSearchBox FilterCommand="{Binding FilterFilesCommand}" Margin="12,12,12,8" Text="{Binding SearchText, Mode=TwoWay}"
+                        Watermark="{Binding [Config_Search], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <TextBlock Grid.Row="1" Classes="note" HorizontalAlignment="Center" IsVisible="{Binding NoSearchMatches}"
+                               Text="{Binding [Config_NoMatch], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <ScrollViewer Grid.Row="1" Margin="0,0,0,8" controls:ListPosition.ResetOn="{Binding SearchText}"
+                                  HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding VisibleNodes}" Margin="9,2,10,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:CfgFolderNode">
+                                    <StackPanel>
+                                        <Button Classes="node" Classes.current="{Binding FileItem.IsSelected, FallbackValue=False}"
+                                                IsVisible="{Binding IsFileNode}" PointerPressed="OnFileNodePointerPressed"
+                                                Command="{Binding $parent[UserControl].((vm:ConfigManagerViewModel)DataContext).SelectFileCommand}"
+                                                CommandParameter="{Binding FileItem}" ToolTip.Tip="{Binding FileItem.UsageHint}"
+                                                AutomationProperties.Name="{Binding FileItem.FileName}" Loaded="OnFileLoaded">
+                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="7">
+                                                <PathIcon Data="{StaticResource NavConfig}" Width="16" Height="16" Opacity="0.8"
+                                                          Foreground="{Binding $parent[Button].Foreground}"/>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                                    <TextBlock Text="{Binding FileItem.FileName}" TextTrimming="CharacterEllipsis"
+                                                               FontSize="13" Foreground="{Binding $parent[Button].Foreground}"/>
+                                                    <TextBlock Classes="note" FontSize="11" Text="{Binding FileItem.ParentFolder}">
+                                                        <TextBlock.IsVisible>
+                                                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                                <Binding Path="$parent[UserControl].((vm:ConfigManagerViewModel)DataContext).SearchingFiles"/>
+                                                                <Binding Path="FileItem.ParentFolder" Converter="{x:Static StringConverters.IsNotNullOrEmpty}"/>
+                                                            </MultiBinding>
+                                                        </TextBlock.IsVisible>
+                                                    </TextBlock>
                                                 </StackPanel>
-                                                <PathIcon Grid.Column="1" VerticalAlignment="Center" Margin="0,0,5,0"
-                                                          Data="M1015.68 282.24l-77.44-81.28a28.16 28.16 0 0 0-40.32 0L508.16 596.48 128 200.96a27.52 27.52 0 0 0-40.32 0L8.96 283.52a30.72 30.72 0 0 0 0 42.88l478.72 497.28a28.16 28.16 0 0 0 40.32 0l64-64 426.24-432a31.36 31.36 0 0 0-2.56-45.44z"
-                                                          Foreground="{Binding IsExpanded, Converter={StaticResource BoolToColorConverter}}" 
-                                                          Width="14" Height="14">
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="5">
+                                                    <Ellipse Classes="changed" IsVisible="{Binding FileItem.HasChanges, FallbackValue=False}"/>
+                                                    <TextBlock Classes="note" Classes.confirmed="{Binding FileItem.ReadConfirmed, FallbackValue=False}"
+                                                               Text="{Binding FileItem.UsageLabel}" FontSize="12"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Button>
+                                        <Button Classes="node" Command="{Binding ToggleExpandCommand}" IsVisible="{Binding !IsFileNode}"
+                                                PointerPressed="OnFolderNodePointerPressed" ToolTip.Tip="{Binding FolderName}"
+                                                AutomationProperties.Name="{Binding FolderName}">
+                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="9">
+                                                <Path Classes="ActionGlyph" Data="{StaticResource ActionFolder}" Width="16" Height="15"
+                                                      Stroke="{DynamicResource SvgIconBrush}"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding FolderName}" TextTrimming="CharacterEllipsis"
+                                                           VerticalAlignment="Center" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                                                <TextBlock Grid.Column="2" Classes="note" Text="{Binding Children.Count}" FontSize="12"/>
+                                                <PathIcon Grid.Column="3" Data="{StaticResource NavChevron}" Width="11" Height="7"
+                                                          Foreground="{DynamicResource CardTextSubBrush}">
                                                     <PathIcon.RenderTransform>
-                                                        <RotateTransform Angle="{Binding IsExpanded, Converter={StaticResource BoolToAngleConverter}}"/>
+                                                        <RotateTransform Angle="{Binding IsExpanded, Converter={StaticResource FolderAngle}}"/>
                                                     </PathIcon.RenderTransform>
                                                 </PathIcon>
                                             </Grid>
                                         </Button>
-
-                                        <!-- 递归渲染子项 (文件夹或文件) -->
-                                        <ItemsControl ItemsSource="{Binding Children}" IsVisible="{Binding IsExpanded}" 
-                                                      Margin="12,4,0,0"
-                                                      ItemTemplate="{Binding $parent[ItemsControl].ItemTemplate}">
-                                        </ItemsControl>
+                                        <Border IsVisible="{Binding IsExpanded}" Margin="17,0,0,4" Padding="6,0,0,0"
+                                                BorderThickness="1,0,0,0" BorderBrush="{DynamicResource ControlBorderBrush}">
+                                            <ItemsControl ItemsSource="{Binding Children}" ItemTemplate="{Binding $parent[ItemsControl].ItemTemplate}"/>
+                                        </Border>
                                     </StackPanel>
-                                </StackPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
-            </Grid>
-        </Border>
-
-        <!-- ===== 右侧：配置项编辑器 ===== -->
-        <Grid Grid.Row="1" Grid.Column="1">
-
-            <StackPanel IsVisible="{Binding !HasSelectedFile}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="18">
-                <Panel Width="124" Height="96" IsHitTestVisible="False">
-                    <Border Width="88" Height="74" Background="{DynamicResource AccentSoftBrush}" CornerRadius="14"
-                            RenderTransform="rotate(-12deg) translate(-12px, 0px)"/>
-                    <Border Width="86" Height="74" Background="{DynamicResource CardBgBrush}" CornerRadius="14"
-                            BorderBrush="{DynamicResource SvgIconBrush}" BorderThickness="1" RenderTransform="rotate(7deg) translate(9px, 1px)">
-                        <Canvas Width="50" Height="44">
-                            <Path Data="M2 6H48 M2 22H48 M2 38H48" Stroke="{DynamicResource ThemeTextSubBrush}" StrokeThickness="3" StrokeLineCap="Round"/>
-                            <Ellipse Canvas.Left="7" Canvas.Top="0" Width="12" Height="12" Fill="{DynamicResource SvgIconBrush}"/>
-                            <Ellipse Canvas.Left="30" Canvas.Top="16" Width="12" Height="12" Fill="{DynamicResource SvgIconBrush}"/>
-                            <Ellipse Canvas.Left="13" Canvas.Top="32" Width="12" Height="12" Fill="{DynamicResource SvgIconBrush}"/>
-                        </Canvas>
-                    </Border>
-                </Panel>
-                <TextBlock Text="{Binding [Str_110], Source={x:Static i18n:I18nService.Instance}}" FontSize="15"
-                           Foreground="{DynamicResource ThemeTextSubBrush}" IsVisible="{Binding !IsUserDataMissing}"/>
-                <TextBlock Text="{Binding [Str_109], Source={x:Static i18n:I18nService.Instance}}" FontSize="16"
-                           Foreground="{DynamicResource ThemeTextMainBrush}" IsVisible="{Binding IsUserDataMissing}"/>
-            </StackPanel>
-
-            <!-- 选择了文件后显示的内容 -->
-            <Grid RowDefinitions="Auto,Auto,*,Auto" IsVisible="{Binding HasSelectedFile}">
-
-                <!-- 文件标题 + 全部保存按钮 -->
-                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,6">
-                    <StackPanel Grid.Column="0" Spacing="2">
-                        <TextBlock Text="{Binding SelectedFile.FileName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SelectedFile.FileName}"
-                                   FontSize="18" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                        <TextBlock Text="{Binding SelectedFile.TruncatedFilePath}"
-                                   FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource ThemeTextSubBrush}"
-                                   ToolTip.Tip="{Binding SelectedFile.FilePath}"
-                                   ToolTip.ShowDelay="1500">
-                            <TextBlock.Styles>
-                                <Style Selector="ToolTip">
-                                    <Setter Property="Background" Value="{DynamicResource DialogBgBrush}"/>
-                                    <Setter Property="Foreground" Value="{DynamicResource CardTextMainBrush}"/>
-                                    <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
-                                    <Setter Property="BorderThickness" Value="1"/>
-                                    <Setter Property="CornerRadius" Value="8"/>
-                                    <Setter Property="Padding" Value="8,4"/>
-                                </Style>
-                            </TextBlock.Styles>
-                        </TextBlock>
-                    </StackPanel>
-                    <Border Grid.Column="1"
-                            Background="{DynamicResource ControlBgBrush}"
-                            BorderBrush="{DynamicResource ShellOutlineBrush}"
-                            BorderThickness="1"
-                            CornerRadius="12"
-                            Padding="8,6"
-                            VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                            <Button Theme="{StaticResource RobustPlainIconBtn}"
-                                    ToolTip.Tip="{Binding [Str_111], Source={x:Static i18n:I18nService.Instance}}"
-                                    Command="{Binding SaveAllCommand}">
-                                <PathIcon Data="{StaticResource SaveIconData}" Width="20" Height="20" Foreground="{DynamicResource SvgIconBrush}"/>
-                            </Button>
-                        </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ShellDividerBrush}" Padding="8,5">
+                        <Button Classes="node" Margin="0" Command="{Binding RefreshCommand}" IsEnabled="{Binding !IsLoading}"
+                                ToolTip.Tip="{Binding LogHint}" AutomationProperties.Name="{Binding [Config_Refresh], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <TextBlock Classes="note" Text="{Binding LogSummary}"/>
+                                <Path Grid.Column="1" Classes="ActionGlyph" Width="15" Height="15"
+                                      Data="M21 10A9 9 0 1 0 20 16 M21 4V10H15"/>
+                            </Grid>
+                        </Button>
                     </Border>
                 </Grid>
-
-                <Border Grid.Row="1" Height="1" Background="{DynamicResource ShellOutlineBrush}" Margin="0,0,0,10"/>
-
-                <!-- 配置项列表 -->
-                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-                    <ItemsControl ItemsSource="{Binding SelectedFile.Entries}" Margin="0,0,8,0">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="models:CfgEntry">
-                                <Panel>
-                                    <!-- 当该项为段落标题时，显示这个块，隐藏原本的输入框 -->
-                                    <Border IsVisible="{Binding IsSectionHeader}"
-                                            Background="{DynamicResource ControlBgBrush}"
-                                            CornerRadius="12"
-                                            Padding="12,8"
-                                            Margin="0,8,0,8"
-                                            BorderThickness="1"
-                                            BorderBrush="{DynamicResource ShellOutlineBrush}">
-                                        <Grid ColumnDefinitions="*,Auto">
-                                            <TextBlock Grid.Column="0" Text="{Binding SectionName, StringFormat='[{0}]'}"
-                                                       FontSize="16" FontWeight="Bold"
-                                                       Foreground="{DynamicResource SvgIconBrush}"
-                                                       VerticalAlignment="Center"/>
-                                            <Button Grid.Column="1" 
-                                                    Theme="{StaticResource RobustPlainIconBtn}"
-                                                    ToolTip.Tip="{Binding [Str_112], Source={x:Static i18n:I18nService.Instance}}"
-                                                    Click="OnDeleteSectionClick"
-                                                    Tag="{Binding}">
-                                                <PathIcon Data="M107.632 107.632c15.52-15.52 40.64-15.52 56.16 0L512 455.824 860.208 107.632a39.712 39.712 0 0 1 56.16 56.16L568.176 512l348.192 348.208c14.832 14.832 15.472 38.48 1.936 54.08l-1.936 2.08c-15.52 15.52-40.64 15.52-56.16 0L512 568.176 163.792 916.368a39.712 39.712 0 1 1-56.16-56.16L455.824 512 107.632 163.792a39.712 39.712 0 0 1-1.936-54.08z"
-                                                          Foreground="{DynamicResource SvgIconBrush}" Width="16" Height="16"/>
-                                            </Button>
-                                        </Grid>
-                                    </Border>
-
-                                    <!-- 当该项不是段落标题时，显示原本的具体配置 -->
-                                    <Border Classes="EntryCard" IsVisible="{Binding !IsSectionHeader}">
-                                        <Grid RowDefinitions="Auto,Auto">
-
-                                            <!-- 注释（如有） -->
-                                            <Border Grid.Row="0"
-                                                    Background="{DynamicResource ControlBgBrush}"
-                                                    CornerRadius="8"
-                                                    Padding="8,4"
-                                                    Margin="0,0,0,8"
-                                                    IsVisible="{Binding DisplayComment, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                                <TextBlock Text="{Binding DisplayComment}"
-                                                           FontSize="13" Foreground="{DynamicResource CardTextSubBrush}"
-                                                           LineHeight="19" TextWrapping="Wrap"/>
-                                            </Border>
-
-                                            <!-- 键 + 值控件 -->
-                                            <Grid Grid.Row="1" ColumnDefinitions="*, 120">
-
-                                                <!-- Key 标签 -->
-                                                <TextBlock Grid.Column="0"
-                                                           Text="{Binding Key}" TextWrapping="Wrap"
-                                                           FontSize="14" FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource ThemeTextMainBrush}"
-                                                           VerticalAlignment="Center"
-                                                           Margin="0,0,10,0"/>
-
-                                                <!-- 值输入区域 (靠右对齐且宽度统一为 120) -->
-                                                <Panel Grid.Column="1">
-                                                    <!-- 有预定义选项 → ComboBox -->
-                                                    <ComboBox IsVisible="{Binding HasOptions}"
-                                                              ItemsSource="{Binding AvailableOptions}"
-                                                              SelectedItem="{Binding Value}"
-                                                              HorizontalAlignment="Stretch"
-                                                              Background="{DynamicResource ControlBgBrush}"
-                                                              Foreground="{DynamicResource ThemeTextMainBrush}"
-                                                              BorderThickness="1"
-                                                              BorderBrush="{DynamicResource ControlBorderBrush}"/>
-
-                                                    <!-- 无选项 → TextBox 自由输入 -->
-                                                    <TextBox IsVisible="{Binding !HasOptions}"
-                                                             Text="{Binding Value}"
-                                                             Background="{DynamicResource ControlBgBrush}"
-                                                             Foreground="{DynamicResource ThemeTextMainBrush}"
-                                                             BorderThickness="1"
-                                                             BorderBrush="{DynamicResource ControlBorderBrush}"
-                                                             Padding="8,4"
-                                                             PointerWheelChanged="OnTextBoxWheelChanged"/>
-                                                </Panel>
-                                            </Grid>
-                                        </Grid>
-                                    </Border>
-                                </Panel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
-
-                <!-- 空文件提示 -->
-                <TextBlock Grid.Row="2"
-                           Text="{Binding [Str_113], Source={x:Static i18n:I18nService.Instance}}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                           Foreground="{DynamicResource ThemeTextSubBrush}" FontSize="14"
-                           IsVisible="False"/>
-            </Grid>
+            </Border>
+            <Border Grid.Column="1" Classes="pane">
+                <Panel>
+                    <StackPanel Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasSelectedFile}">
+                        <PathIcon Data="{StaticResource NavConfig}" Width="38" Height="38" Foreground="{DynamicResource SvgIconBrush}"/>
+                        <TextBlock Classes="note" FontSize="15" IsVisible="{Binding !IsUserDataMissing}"
+                                   Text="{Binding [Config_Choose], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <TextBlock Classes="note" FontSize="15" IsVisible="{Binding IsUserDataMissing}" Text="{Binding StatusMessage}"/>
+                    </StackPanel>
+                    <Grid RowDefinitions="Auto,*" IsVisible="{Binding HasSelectedFile}">
+                        <Border Padding="18,13" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource ShellOutlineBrush}">
+                            <Grid ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.2*"/>
+                                    <ColumnDefinition Width="*" MinWidth="145" MaxWidth="268"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Spacing="3" VerticalAlignment="Center" ToolTip.Tip="{Binding SelectedFile.FilePath}">
+                                    <Grid ColumnDefinitions="Auto,*">
+                                        <Ellipse Classes="changed" IsVisible="{Binding SelectedFile.HasChanges, FallbackValue=False}" Margin="0,0,8,0"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding SelectedFile.FileName}" TextTrimming="CharacterEllipsis"
+                                                   FontSize="18" FontWeight="Bold" Foreground="{DynamicResource CardTextMainBrush}"/>
+                                    </Grid>
+                                    <TextBlock Classes="note" Text="{Binding SelectedFile.Location}" FontSize="12"/>
+                                </StackPanel>
+                                <controls:ListSearchBox FilterCommand="{Binding FilterEntriesCommand}" Grid.Column="1" Text="{Binding EntrySearch, Mode=TwoWay}"
+                                    Watermark="{Binding [Config_EntrySearch], Source={x:Static i18n:I18nService.Instance}}"/>
+                                <Button Grid.Column="2" Classes="manage" Classes.primary="{Binding SelectedFile.HasChanges, FallbackValue=False}" MinHeight="40" Command="{Binding SaveAllCommand}"
+                                        IsEnabled="{Binding SelectedFile.HasChanges, FallbackValue=False}" ToolTip.Tip="Ctrl+S"
+                                        Content="{Binding SaveLabel}"/>
+                                <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Classes="note" Classes.confirmed="{Binding SelectedFile.ReadConfirmed, FallbackValue=False}"
+                                           Text="{Binding SelectedFile.UsageDetail}" ToolTip.Tip="{Binding SelectedFile.UsageHint}"/>
+                            </Grid>
+                        </Border>
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                      controls:ListPosition.ResetOn="{Binding VisibleEntries}" Margin="0,0,0,6">
+                            <ItemsControl Margin="18,0,18,0" ItemsSource="{Binding VisibleEntries}">
+                                <ItemsControl.ItemTemplate>
+                                    <views:ConfigTemplate Default="{StaticResource Setting}" Header="{StaticResource SectionTitle}"/>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <TextBlock Grid.Row="1" Classes="note" HorizontalAlignment="Center" Text="{Binding EmptyEditor}"
+                                   IsHitTestVisible="False" TextWrapping="Wrap" Margin="12,0"/>
+                    </Grid>
+                </Panel>
+            </Border>
         </Grid>
     </Grid>
 </UserControl>

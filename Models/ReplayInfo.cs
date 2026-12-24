@@ -5,6 +5,14 @@ using MdModManager.Services;
 
 namespace MdModManager.Models;
 
+public sealed record ReplayBadgeFilter(string Badge)
+{
+    public static IReadOnlyList<ReplayBadgeFilter> Choices { get; } = [new(""), new("AP"), new("FC"), new("TP")];
+    public bool Active => Badge.Length != 0;
+    public string Label => Active ? Badge : I18nService.Instance["Str_341"];
+    public string ButtonLabel => Active ? Badge : I18nService.Instance["Zone_Filter"];
+}
+
 internal sealed record ReplayCardInfo(int FormatVersion, string InputEncoding, DateTimeOffset RecordedAtUtc,
     string ChartUid, int Difficulty, int CharacterIndex, int ElfinIndex, ReplayResult Result,
     string PlayerName, ReplayChartInfo? Chart)
@@ -25,6 +33,17 @@ public sealed class ReplayInfo : ObservableObject
 {
     public string FilePath { get; init; } = "";
     public long FileSize { get; init; }
+    private long _downloadCount;
+    public long DownloadCount
+    {
+        get => _downloadCount;
+        internal set
+        {
+            if (SetProperty(ref _downloadCount, Math.Max(0, value)))
+                OnPropertyChanged(nameof(DownloadCountText));
+        }
+    }
+    public string DownloadCountText => DownloadCount.ToString("N0");
     internal ReplayCardInfo? Card { get; init; }
     public bool CanWithdraw { get; init; }
     public string Uploader { get; init; } = "";

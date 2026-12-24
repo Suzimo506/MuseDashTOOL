@@ -30,7 +30,8 @@ public sealed record CompletionGroup(int Level, int Gold, int Count)
 
 internal sealed record LocalB50(GameB50History Summary, RatedSong[] All)
 {
-    private sealed record Snapshot(int Version, DateTime At, double Total, int? GoldS, RatedSong[] Charts);
+    internal RatedSong[]? Unrated { get; init; }
+    private sealed record Snapshot(int Version, DateTime At, double Total, int? GoldS, RatedSong[] Charts, RatedSong[]? Unrated);
 
     internal static async Task<LocalB50> ReadAsync(string? gamePath, string uid)
     {
@@ -57,7 +58,11 @@ internal sealed record LocalB50(GameB50History Summary, RatedSong[] All)
                     var name = string.IsNullOrWhiteSpace(item.Song) ? info?.Name ?? item.Uid : item.Song;
                     songs.Add(item with { Song = name });
                 }
-                return new(new(data.Total, data.At, GoldS: data.GoldS), songs.ToArray());
+                return new(new(data.Total, data.At, GoldS: data.GoldS), songs.ToArray())
+                {
+                    Unrated = data.Unrated?.Where(x => x != null && !string.IsNullOrWhiteSpace(x.Uid) &&
+                        x.Accuracy is >= 0 and <= 1 && library.Find(x.Uid) != null).ToArray()
+                };
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)

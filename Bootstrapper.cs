@@ -63,7 +63,16 @@ internal static class Bootstrapper
 
                     if (!string.IsNullOrEmpty(uri))
                     {
-                        Dispatcher.UIThread.Post(() => Ioc.Default.GetRequiredService<DeepLinkService>().HandleUri(uri));
+                        // 本机通知仅刷新状态，避免激活窗口或重复点赞
+                        const string prefix = "ChartLikeChanged/";
+                        if (uri == "ChartClearAccepted")
+                            Dispatcher.UIThread.Post(() => ExploreRanking.NotifyChanged());
+                        else if (uri.StartsWith(prefix, StringComparison.Ordinal))
+                        {
+                            if (long.TryParse(uri.AsSpan(prefix.Length), out var number) && number > 0)
+                                Dispatcher.UIThread.Post(() => Views.Controls.ZoneLikeButton.GameLikeChanged(number));
+                        }
+                        else Dispatcher.UIThread.Post(() => Ioc.Default.GetRequiredService<DeepLinkService>().HandleUri(uri));
                     }
                 }
             }

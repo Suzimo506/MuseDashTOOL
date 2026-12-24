@@ -47,7 +47,7 @@
         <Style Selector="Button.UploadAction:not(.Primary):not(.danger):pointerover /template/ ContentPresenter TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource SvgIconHoverBrush}"/>
         </Style>
-        <Style Selector="Button.UploadAction:not(.Primary):pointerover">
+        <Style Selector="Button.UploadAction:not(.Primary):not(.danger):pointerover">
             <Setter Property="Foreground" Value="{DynamicResource SvgIconHoverBrush}"/>
         </Style>
         <Style Selector="Button.UploadAction:pressed">

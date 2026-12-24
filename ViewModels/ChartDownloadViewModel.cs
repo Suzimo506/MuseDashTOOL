@@ -49,6 +49,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _statusMessage = I18nService.Instance["Charts_Init"];
     [ObservableProperty] private string _previewStatusText = string.Empty;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowLoading))] private bool _isEmpty = true;
+    [ObservableProperty] private bool _loadFailed;
     [ObservableProperty] private int _todayUpdatesCount = 0;
 
     // ── 搜索 ──────────────────────────────────────────────────────────────────
@@ -79,28 +80,21 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
         (I18nService.Instance["Charts_Recent"], "latest"),
         (I18nService.Instance["Charts_Difficulty"], "difficulty"),
     };
-
+    public string[] SortLabels => SortOptions.Select(option => option.Label).ToArray();
     private int _selectedSortIndex = 0;
     public int SelectedSortIndex
     {
         get => _selectedSortIndex;
         set
         {
-            if (SetProperty(ref _selectedSortIndex, value))
+            if (value >= 0 && value < SortOptions.Length && SetProperty(ref _selectedSortIndex, value))
             {
-                OnPropertyChanged(nameof(IsSortByLikes));
-                OnPropertyChanged(nameof(IsSortByLatest));
-                OnPropertyChanged(nameof(IsSortByDifficulty));
                 IsAscending = false; // 切换分类时强制重置为“从高到低”
                 CurrentPage = 1;
                 _ = ReloadAsync();
             }
         }
     }
-
-    public bool IsSortByLikes => SelectedSortIndex == 0;
-    public bool IsSortByLatest => SelectedSortIndex == 1;
-    public bool IsSortByDifficulty => SelectedSortIndex == 2;
 
     [ObservableProperty] private bool _isAscending = false;   // 默认从高到低 (desc)
     [ObservableProperty]
@@ -131,16 +125,10 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
     [ObservableProperty] 
     [NotifyPropertyChangedFor(nameof(CanLoadNext))]
     [NotifyPropertyChangedFor(nameof(CanLoadPrev))]
+    [NotifyPropertyChangedFor(nameof(ShowPageBar))]
     private int _totalPages = 1;
+    public bool ShowPageBar => TotalPages > 1;
 
-    [ObservableProperty] private string _jumpPageText = string.Empty; // 跳转页码文本
-    [ObservableProperty] private bool _isEditingPageNumber = false; // 是否处于页码编辑状态
-
-    partial void OnCurrentPageChanged(int value)
-    {
-        JumpPageText = value.ToString();
-    }
-    
     // 信号量：用于通知 View 需要滚动到哪个 Y 坐标
     [ObservableProperty] private double? _requestedScrollY;
     
@@ -177,6 +165,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
     // 页面缓存: Key 为 "sort|order|query|page"
     // 存储超过 5 页就释放最旧的一页
     private string _lastLoadedKey = string.Empty;
+    private long _cacheUntil;
     private readonly System.Collections.Generic.Dictionary<string, (IList<MdmcChart> charts, int totalPages)> _pageCache = new();
     private readonly System.Collections.Generic.List<string> _cacheKeys = new();
     private const string ProtectedCacheKey = "likes|desc||1|True";
@@ -222,6 +211,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
             }
         }
         
+        if (_cacheUntil == 0) _cacheUntil = Environment.TickCount64 + 300_000;
         _pageCache[key] = result;
         _cacheKeys.Add(key);
     }
@@ -279,7 +269,13 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
         SearchDraftText = SearchText;
 
         // 优化：如果已经在点赞榜首页且已经有数据，不再触发重载
-        if (Charts.Count > 0 && CurrentPage == 1 && SelectedSortIndex == 0 && string.IsNullOrWhiteSpace(SearchText) && !IsAscending)
+        var stale = _cacheUntil != 0 && Environment.TickCount64 >= _cacheUntil;
+        if (stale)
+        {
+            ClearPageCache(false);
+            _cacheUntil = 0;
+        }
+        if (!stale && Charts.Count > 0 && CurrentPage == 1 && SelectedSortIndex == 0 && string.IsNullOrWhiteSpace(SearchText) && !IsAscending)
         {
             _ = UpdateTodayUpdatesCountAsync();
             UpdateStatusMessage();
@@ -384,7 +380,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
         var newQuery = SearchDraftText?.Trim() ?? string.Empty;
         var currentQuery = SearchText?.Trim() ?? string.Empty;
 
-        if (string.Equals(newQuery, currentQuery, StringComparison.Ordinal))
+        if (!LoadFailed && CurrentPage == 1 && string.Equals(newQuery, currentQuery, StringComparison.Ordinal))
             return;
 
         SearchText = newQuery;
@@ -466,40 +462,8 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
         await ReloadAsync(force: true);
     }
 
-    /// <summary>跳转到指定页码</summary>
     [RelayCommand]
-    private void StartEditPage()
-    {
-        JumpPageText = CurrentPage.ToString();
-        IsEditingPageNumber = true;
-    }
-
-    [RelayCommand]
-    private void CancelEditPage()
-    {
-        JumpPageText = CurrentPage.ToString();
-        IsEditingPageNumber = false;
-    }
-
-    [RelayCommand]
-    private async Task JumpPageAsync()
-    {
-        // 增加保护：如果已经退出编辑状态（例如已处理完 KeyBinding），则不再重复执行
-        if (!IsEditingPageNumber) return;
-
-        var text = JumpPageText; 
-        IsEditingPageNumber = false;
-
-        if (string.IsNullOrWhiteSpace(text)) return;
-
-        if (int.TryParse(text, out int targetPage))
-        {
-            // 限制页码范围在 1 到 TotalPages 之间
-            targetPage = Math.Clamp(targetPage, 1, TotalPages);
-            
-            await ReloadAsync(targetPage: targetPage);
-        }
-    }
+    private Task JumpPageAsync(int page) => ReloadAsync(targetPage: page);
 
     /// <summary>切换试听状态</summary>
     [RelayCommand]
@@ -545,9 +509,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
             chart.CustomDownloadUrl = url;
         }
 
-        if (!await _downloadManagerService.EnqueueDownloadAsync(chart)) return;
-        string successMsg = string.Format(I18nService.Instance["Search_Queued"], chart.Title);
-        _notificationService.ShowSuccess(successMsg);
+        await _downloadManagerService.EnqueueDownloadAsync(chart);
     }
 
     // ── 私有辅助方法 ──────────────────────────────────────────────────────────
@@ -556,6 +518,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
     {
         int page = targetPage ?? CurrentPage;
         int myId = Interlocked.Increment(ref _currentLoadId);
+        LoadFailed = false;
         
         // 1. 获取请求参数并计算 Key
         var sort  = SortOptions[SelectedSortIndex].Value;
@@ -647,9 +610,9 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            // 加载失败时，如果不是第一页，考虑恢复页码（可选，或者保持现状提示用户手动刷新）
             if (myId == _currentLoadId)
             {
+                LoadFailed = true;
                 StatusMessage = I18nService.Instance["Charts_LoadFailed"] + ex.Message;
                 _notificationService.ShowFailure(I18nService.Instance["Charts_Network"], I18nService.Instance["Charts_Retry"]);
             }
@@ -659,7 +622,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
             if (myId == _currentLoadId)
             {
                 IsLoading = false;
-                UpdateStatusMessage();
+                if (!LoadFailed) UpdateStatusMessage();
             }
             _ = EnsureCurrentPageCoversLoadedAsync();
         }
@@ -830,8 +793,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
             {
                 var bytes = await TimingZoneService.PreviewAsync(zone.Id, ct);
                 stage = "解码音频";
-                var volume = Math.Clamp((float)_configService.Config.ChartPreviewVolume, 0, 1);
-                var pcm = await Task.Run(() => DecodePreview(bytes, volume, ct), ct);
+                var pcm = await Task.Run(() => DecodePreview(bytes, ct), ct);
                 ct.ThrowIfCancellationRequested();
                 stage = "打开播放设备";
                 await StartAudioStreamAsync(pcm, ".pcm", zone, ct);
@@ -926,8 +888,8 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
         }
     }
 
-    // 专区统一提供 44.1 kHz 双声道 MP3。直接解码为 PCM，避免依赖系统 ACM 及设备音量接口。
-    private static byte[] DecodePreview(byte[] mp3, float volume, CancellationToken ct)
+    // 保留解码后的浮点采样，响度和用户音量统一在播放时处理。
+    private static byte[] DecodePreview(byte[] mp3, CancellationToken ct)
     {
         using var input = new MemoryStream(mp3, writable: false);
         using var decoder = new NLayer.MpegFile(input);
@@ -935,16 +897,13 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
             throw new InvalidDataException(I18nService.Instance["Preview_Params"]);
         using var output = new MemoryStream();
         var samples = new float[8192];
-        var buffer = new short[samples.Length];
         int count;
         while ((count = decoder.ReadSamples(samples, 0, samples.Length)) > 0)
         {
             ct.ThrowIfCancellationRequested();
-            if (output.Length + count * 2 > 44100 * 4 * 21)
+            if (output.Length + count * sizeof(float) > 44100 * 2 * sizeof(float) * 21)
                 throw new InvalidDataException(I18nService.Instance["Preview_Duration"]);
-            for (int i = 0; i < count; i++)
-                buffer[i] = (short)(Math.Clamp(samples[i] * volume, -1f, 1f) * short.MaxValue);
-            output.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(buffer.AsSpan(0, count)));
+            output.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(samples.AsSpan(0, count)));
         }
         if (output.Length == 0) throw new InvalidDataException(I18nService.Instance["Preview_Empty"]);
         return output.ToArray();
@@ -957,11 +916,11 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
         var ms = new MemoryStream(bytes, writable: false);
         var isZone = chart is TimingZoneChart;
         IWaveProvider waveProvider = isZone
-            ? new RawSourceWaveStream(ms, new WaveFormat(44100, 16, 2))
+            ? new RawSourceWaveStream(ms, WaveFormat.CreateIeeeFloatWaveFormat(44100, 2))
             : CreateWaveProvider(ms, ext);
         var hover = _hoverPreview;
-        var playback = hover?.Tap(waveProvider) ?? waveProvider;
-        if (!isZone) playback = PreviewAudio.WithVolume(playback, _configService.Config.ChartPreviewVolume);
+        var playback = PreviewAudio.WithVolume(waveProvider, _configService.Config.ChartPreviewVolume);
+        if (hover != null) playback = hover.Tap(playback);
         IWavePlayer output = new WaveOutEvent();
         try
         {

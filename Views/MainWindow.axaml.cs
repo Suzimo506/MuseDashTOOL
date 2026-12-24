@@ -24,8 +24,8 @@ public partial class MainWindow : Window
         Opened += (_, _) =>
         {
             if (DataContext is not MainWindowViewModel vm) return;
-            vm.StartManagementChecks();
-            vm.Social.Start();
+            vm.StartBadgeUpdates();
+            Activated += ResumeNotifications;
             vm.Social.PropertyChanged += SocialChanged;
             vm.PropertyChanged += PageChanged;
             Closed += (_, _) =>
@@ -33,9 +33,10 @@ public partial class MainWindow : Window
                 vm.PropertyChanged -= PageChanged;
                 vm.Social.PropertyChanged -= SocialChanged;
                 CloseProfile();
-                vm.StopManagementChecks();
-                vm.Social.Stop();
+                Activated -= ResumeNotifications;
+                vm.StopBadgeUpdates();
             };
+            void ResumeNotifications(object? sender, EventArgs args) => vm.ResumeBadgeUpdates();
             void SocialChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
             {
                 if (args.PropertyName == nameof(vm.Social.Open) && vm.Social.Open) CloseProfile();
@@ -46,11 +47,41 @@ public partial class MainWindow : Window
             }
         };
         SponsorMotion.Highlight(SponsorNavigation);
+        HeaderLaunch.SizeChanged += (_, _) => UpdateLaunchPosition(false);
+        ProfileHost.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty) UpdateLaunchPosition(IsLoaded);
+        };
         PageHost.PropertyChanged += (_, e) =>
         {
+            if (e.Property == ContentControl.ContentProperty || e.Property == IsVisibleProperty)
+                UpdateLaunchPosition(IsLoaded);
             if (e.Property == ContentControl.ContentProperty && IsVisible && SponsorMotion.MotionEnabled)
                 AnimatePage();
         };
+    }
+
+    private void UpdateLaunchPosition(bool animate)
+    {
+        bool home = PageHost.Content is WelcomeViewModel && PageHost.IsVisible && !ProfileHost.IsVisible;
+        HeaderLaunch.IsHitTestVisible = HeaderLaunch.Focusable = HeaderLaunch.IsTabStop = !home;
+        // Slide the whole group behind the caption divider so Star and Sponsor stay together.
+        var shift = (TranslateTransform)HeaderActions.RenderTransform!;
+        double target = home ? HeaderLaunch.Bounds.Width + HeaderLaunch.Margin.Left + HeaderActions.Spacing : 0;
+        if (animate && SponsorMotion.MotionEnabled)
+        {
+            shift.Transitions ??= new Transitions
+            {
+                new DoubleTransition
+                {
+                    Property = TranslateTransform.XProperty,
+                    Duration = TimeSpan.FromMilliseconds(260),
+                    Easing = new CubicEaseOut()
+                }
+            };
+        }
+        else shift.Transitions = null;
+        shift.X = target;
     }
 
     private void MinimizeWindow(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;

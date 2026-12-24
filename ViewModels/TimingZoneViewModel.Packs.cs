@@ -25,10 +25,10 @@ public sealed partial class ZonePackCard : ObservableObject
         Title = items.Count > 1 ? first.Series! : first.Title;
         CoverUrl = (items.Count > 1 ? first.SeriesArtwork : first.Artwork)
             ?? (first.CoverId is { Length: 64 } id ? TimingZoneService.CoverUrl(id) : null);
-        Description = items.Count > 1 ? string.Format(I18nService.Instance["Zone_PackSeries"], items.Count)
-            : first.Description?.Trim() ?? "";
+        Description = items.Count == 1 ? first.Description?.Trim() ?? "" : "";
         Size = items.Sum(i => i.Size);
         TrackCount = items.Sum(i => i.ChartCount);
+        DownloadCount = items.Sum(i => i.DownloadCount);
         Editions = items.Count > 1 ? items.Select(i => new ZonePackCard([i])).ToList() : [];
     }
 
@@ -51,8 +51,12 @@ public sealed partial class ZonePackCard : ObservableObject
     private int _trackCount;
     public string TrackLabel => string.Format(I18nService.Instance["Zone_TrackCount"], TrackCount);
     public string SizeLabel => $"{Size / 1048576d:0.#} MiB";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(DownloadCountText))]
+    private long _downloadCount;
+    public string DownloadCountText => DownloadCount.ToString("N0");
     public IList<ZonePackCard> Editions { get; }
     public bool IsSeries => Editions.Count > 0;
+    public string SeriesLabel => IsSeries ? string.Format(I18nService.Instance["Zone_PackSeries"], Editions.Count) : "";
     [ObservableProperty] private bool _selected;
 
     internal bool Matches(string query) => Title.Contains(query, StringComparison.CurrentCultureIgnoreCase)
@@ -79,11 +83,18 @@ public sealed partial class TimingZoneViewModel
                 if (!byId.TryGetValue(card.Uid, out var item)) continue;
                 var next = card.IsSeries ? item.SeriesArtwork : item.Artwork;
                 if (next != null && next.Split('?')[0] != card.CoverUrl?.Split('?')[0]) card.CoverUrl = next;
-                if (!card.IsSeries) card.Description = item.Description?.Trim() ?? "";
+                if (!card.IsSeries)
+                {
+                    card.Description = item.Description?.Trim() ?? "";
+                    card.DownloadCount = item.DownloadCount;
+                }
                 card.Maintainer = item.Maintainer ?? "";
                 card.Portrait = item.MaintainerProfile is { Length: 32 } profile && profile.All(char.IsAsciiHexDigit)
                     ? new AvatarRef(profile, 0, item.MaintainerAvatar) : null;
             }
+            foreach (var series in catalog.Where(p => p.IsSeries))
+                series.DownloadCount = series.Editions.Sum(e => e.DownloadCount);
+            if (PackSortIndex == 1 && !PackLoading && !PackFailed && SelectedPack == null) FilterPacks();
         }
         catch (Exception) { /* Offline: keep the artwork and retry on the next tick. */ }
         finally { _checkingArt = false; }
@@ -91,6 +102,8 @@ public sealed partial class TimingZoneViewModel
 
     private CancellationTokenSource? _packRequest;
     private IReadOnlyList<ZonePackCard> _catalog = [];
+    private IReadOnlyList<TimingZoneService.PackInfo>? _catalogSource;
+    private string? _catalogLanguage;
 
     [ObservableProperty] private string _packQuery = "";
     [ObservableProperty] private IReadOnlyList<ZonePackCard> _packs = [];
@@ -100,7 +113,15 @@ public sealed partial class TimingZoneViewModel
     [ObservableProperty] private string _packMessage = "";
     [ObservableProperty] private bool _packFailed;
     [ObservableProperty] private bool _packLoading;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(PackViewOnly))]
+    public string[] PackSortOptions { get; } = [I18nService.Instance["Chart_SortDefault"],
+        I18nService.Instance["Chart_SortDownloads"], I18nService.Instance["Zone_SortTracks"], I18nService.Instance["Zone_SortPackTitle"]];
+    public string[] TrackSortOptions { get; } = [I18nService.Instance["Chart_SortDefault"],
+        I18nService.Instance["Chart_SortDownloads"], I18nService.Instance["Chart_SortLikes"], I18nService.Instance["Chart_SortTitle"]];
+    [ObservableProperty] private int _packSortIndex;
+    partial void OnPackSortIndexChanged(int value) => SearchPacks();
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SortedPackTracks))] private int _trackSortIndex;
+    public IList<TimingZoneChart> SortedPackTracks => SortCharts(PackTracks, TrackSortIndex);
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PackViewOnly), nameof(SortedPackTracks))]
     private IList<TimingZoneChart> _packTracks = [];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(PackViewOnly)), NotifyCanExecuteChangedFor(nameof(DownloadChartCommand),
         nameof(PreviewCommand))]
@@ -110,7 +131,10 @@ public sealed partial class TimingZoneViewModel
     public bool ShowPackBack => IsPacks && SelectedPack != null;
     public bool PackViewOnly => !PackTransfersEnabled && PackTracks.Count != 0;
 
-    partial void OnPackQueryChanged(string value)
+    partial void OnPackQueryChanged(string value) => SearchPacks();
+
+    [RelayCommand]
+    private void SearchPacks()
     {
         if (!PackLoading && !PackFailed && SelectedPack == null) FilterPacks();
     }
@@ -118,7 +142,14 @@ public sealed partial class TimingZoneViewModel
     private void FilterPacks()
     {
         var term = PackQuery?.Trim() ?? "";
-        Packs = term.Length == 0 ? _catalog : _catalog.Where(p => p.Matches(term)).ToList();
+        var matches = term.Length == 0 ? _catalog : _catalog.Where(p => p.Matches(term)).ToList();
+        Packs = PackSortIndex switch
+        {
+            1 => matches.OrderByDescending(p => p.DownloadCount).ToList(),
+            2 => matches.OrderByDescending(p => p.TrackCount).ToList(),
+            3 => matches.OrderBy(p => p.Title, StringComparer.CurrentCultureIgnoreCase).ToList(),
+            _ => matches
+        };
         PackMessage = Packs.Count != 0 ? "" : I18nService.Instance[
             _catalog.Count == 0 ? "Zone_PacksTitle" : "Zone_PackNoMatch"];
     }
@@ -158,25 +189,41 @@ public sealed partial class TimingZoneViewModel
         _packRequest = request;
         var ct = request.Token;
         if (PackTracks.Any(t => t.IsPlaying)) player.StopPlayback();
-        PackTracks = [];
-        PackFailed = PackTransfersEnabled = false;
+        var keepingTracks = target == null && CurrentPack != null && PackTracks.Count > 0;
+        var keepingList = target == null && CurrentPack == null && Packs.Count > 0;
+        if (!keepingTracks)
+        {
+            PackTracks = [];
+            PackTransfersEnabled = false;
+        }
+        PackFailed = false;
         PackLoading = true;
-        PackMessage = I18nService.Instance["Packs_Loading"];
+        if (!keepingList && !keepingTracks) PackMessage = "";
         try
         {
             if (target == null)
             {
                 var previous = CurrentPack?.Uid;
-                Packs = [];
-                var result = await TimingZoneService.FetchPacksAsync(ct, refresh);
+                var pending = TimingZoneService.FetchPacksAsync(ct, refresh);
+                if (!pending.IsCompletedSuccessfully && !keepingList && !keepingTracks)
+                    PackMessage = I18nService.Instance["Packs_Loading"];
+                var result = await pending;
                 ct.ThrowIfCancellationRequested();
-                _catalog = result.GroupBy(p => string.IsNullOrWhiteSpace(p.Series) ? $"#{p.PackUid}" : "s:" + p.Series)
-                    .Select(g => new ZonePackCard(g.ToArray())).ToList();
+                var language = I18nService.Instance.CurrentLanguage;
+                if (result != _catalogSource || language != _catalogLanguage)
+                {
+                    _catalog = result.GroupBy(p => string.IsNullOrWhiteSpace(p.Series) ? $"#{p.PackUid}" : "s:" + p.Series)
+                        .Select(g => new ZonePackCard(g.ToArray())).ToList();
+                    _catalogSource = result;
+                    _catalogLanguage = language;
+                }
                 FilterPacks();
                 SelectedPack = _catalog.FirstOrDefault(p => p.Uid == previous || p.Editions.Any(e => e.Uid == previous));
                 if (SelectedPack == null)
                 {
                     CurrentPack = null;
+                    PackTracks = [];
+                    PackTransfersEnabled = false;
                     return;
                 }
                 target = SelectedPack.Editions.FirstOrDefault(e => e.Uid == previous) ?? SelectedPack;
@@ -184,16 +231,20 @@ public sealed partial class TimingZoneViewModel
             if (CurrentPack != null) CurrentPack.Selected = false;
             CurrentPack = target;
             target.Selected = true;
-            PackMessage = I18nService.Instance["Zone_Loading"];
-            var list = await TimingZoneService.FetchPackTracksAsync(target.Uid, ct);
+            var tracks = _pages.GetAsync(new(1, "", target.Version ?? "", target.Uid),
+                token => TimingZoneService.FetchPackTracksAsync(target.Uid, token), ct, refresh);
+            PackMessage = tracks.IsCompletedSuccessfully || keepingTracks ? "" : I18nService.Instance["Zone_Loading"];
+            var list = await tracks;
             ct.ThrowIfCancellationRequested();
             PackTracks = list.Charts;
             target.TrackCount = list.Charts.Count;
             target.Size = list.Charts.Sum(t => t.ZoneSize);
+            target.DownloadCount = list.Charts.Sum(t => t.DownloadCount);
             if (SelectedPack is { IsSeries: true } series)
             {
                 series.TrackCount = series.Editions.Sum(p => p.TrackCount);
                 series.Size = series.Editions.Sum(p => p.Size);
+                series.DownloadCount = series.Editions.Sum(p => p.DownloadCount);
             }
             PackTransfersEnabled = list.TransfersEnabled;
             PackMessage = list.Charts.Count > 0 ? "" : I18nService.Instance["Packs_NoCharts"];
@@ -202,6 +253,11 @@ public sealed partial class TimingZoneViewModel
         catch (Exception)
         {
             if (ct.IsCancellationRequested) return;
+            if (keepingList || keepingTracks)
+            {
+                notifications.ShowInfo(I18nService.Instance["Zone_PackFailed"]);
+                return;
+            }
             PackFailed = true;
             PackMessage = I18nService.Instance["Zone_PackFailed"];
         }

@@ -122,7 +122,7 @@
     </UserControl.Styles>
 
     <Grid RowDefinitions="Auto,*" RowSpacing="12">
-        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
             <StackPanel Orientation="Horizontal" Spacing="11">
                 <PathIcon Classes="PageMark"/>
                 <TextBlock Text="{Binding [OnlineLobby_Title], Source={x:Static i18n:I18nService.Instance}}"
@@ -138,9 +138,6 @@
                            FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextMainBrush}"
                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
-            <Button Grid.Column="3" Theme="{StaticResource RefreshButton}" Command="{Binding RefreshCommand}"
-                    IsEnabled="{Binding !IsLoading}" ToolTip.Tip="{Binding [OnlineLobby_Refresh], Source={x:Static i18n:I18nService.Instance}}"
-                    AutomationProperties.Name="{Binding [OnlineLobby_Refresh], Source={x:Static i18n:I18nService.Instance}}"/>
         </Grid>
 
         <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="12">
@@ -246,7 +243,12 @@
                                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9">
                                                 <Border Classes="Portrait" Width="48" Height="48" VerticalAlignment="Center"
                                                         Background="{DynamicResource AccentSoftBrush}" BorderThickness="1">
-                                                    <PathIcon Classes="Person" Width="22" Height="24"/>
+                                                    <Panel>
+                                                        <PathIcon Classes="Person" Width="22" Height="24"
+                                                                  IsVisible="{Binding #PlayerFace.Source, Converter={x:Static ObjectConverters.IsNull}}"/>
+                                                        <controls:CommunityAvatar x:Name="PlayerFace" Portrait="{Binding PlayerAvatar}"
+                                                                                  Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                                    </Panel>
                                                 </Border>
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                                                     <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"

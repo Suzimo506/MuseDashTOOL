@@ -9,12 +9,22 @@ public sealed partial class ManagementViewModel
 {
     // 跨页保存勾选时的归属，提交时由服务端再次核对
     private readonly OrderedDictionary<string, ManagementRow> _selection = new();
-    private ManagementRow[] _candidates = [];
+    private int _transferBatchSize = 1;
     [ObservableProperty] private bool _selecting;
+    [ObservableProperty] private bool _batchTransfer;
     public bool CanTransfer => Super && Group is "charts" or "packs" or "mods" or "replays";
-    public bool CanAssign => CanTransfer && Selecting && _selection.Count > 0 &&
-        Recipient is { } target && Recipients.Contains(target);
-    public string SelectionLabel => string.Format(L("selectedCount"), _selection.Count);
+    public bool CanAssign => CanTransfer && Selecting && Recipient is { } target &&
+        Recipients.Contains(target) && _selection.Values.Any(row => row.Owner != target.Id);
+    public string SelectionLabel
+    {
+        get
+        {
+            var skipped = Recipient is { } target ? _selection.Values.Count(row => row.Owner == target.Id) : 0;
+            if (skipped == 0) return string.Format(L("selectedCount"), _selection.Count);
+            if (skipped == _selection.Count) return L("alreadyOwned");
+            return string.Format(L("transferSkip"), _selection.Count, skipped, _selection.Count - skipped);
+        }
+    }
     public string SelectedTitles => string.Join("、", _selection.Values.Select(row => row.Title));
     public bool PageSelected => Items.Length > 0 && Items.All(entry => entry.Selected);
 
@@ -24,6 +34,7 @@ public sealed partial class ManagementViewModel
         if (!CanTransfer || Busy) return;
         Status = "";
         Selecting = true;
+        BatchTransfer = true;
     }
 
     [RelayCommand]
@@ -37,7 +48,7 @@ public sealed partial class ManagementViewModel
     [RelayCommand]
     private void TogglePage()
     {
-        if (!CanTransfer || !Selecting || Busy) return;
+        if (!CanTransfer || !BatchTransfer || Busy || Items.Length == 0) return;
         bool clear = PageSelected;
         foreach (var entry in Items)
         {
@@ -60,7 +71,6 @@ public sealed partial class ManagementViewModel
             entry.Selected = _selection.ContainsKey(entry.Row.Id);
         }
         if (changed) Status = $"{Status} {L("ownerChanged")}".Trim();
-        FilterRecipients();
         OnPropertyChanged(nameof(PageSelected));
         OnPropertyChanged(nameof(SelectionLabel));
         OnPropertyChanged(nameof(SelectedTitles));
@@ -70,10 +80,11 @@ public sealed partial class ManagementViewModel
     [RelayCommand]
     private void CancelTransfer()
     {
+        BatchTransfer = false;
         Selecting = false;
         _selection.Clear();
         RecipientQuery = "";
-        _candidates = [];
+        Recipients = [];
         Recipient = null;
         UpdateSelection();
     }
@@ -81,16 +92,7 @@ public sealed partial class ManagementViewModel
     partial void OnRecipientQueryChanged(string value)
     {
         Recipient = null;
-        Recipients = _candidates = [];
-    }
-
-    private void FilterRecipients()
-    {
-        var owners = _selection.Values.Select(row => row.Owner).ToHashSet();
-        var target = Recipient;
-        var matches = _candidates.Where(user => !owners.Contains(user.Id)).ToArray();
-        if (!Recipients.SequenceEqual(matches)) Recipients = matches;
-        Recipient = target != null && matches.Contains(target) ? target : null;
+        Recipients = [];
     }
 
     [RelayCommand]
@@ -99,8 +101,9 @@ public sealed partial class ManagementViewModel
         if (!CanTransfer || !Selecting) return;
         Recipient = null;
         var users = await FetchAsync("users", RecipientQuery, 1, ct);
-        _candidates = users.Items.Where(user => user.State != "banned").ToArray();
-        FilterRecipients();
+        // Older servers do not advertise batch support. Never probe with a write.
+        _transferBatchSize = Math.Clamp(users.TransferBatchSize, 1, 10);
+        Recipients = users.Items.Where(user => user.State != "banned").ToArray();
         if (Recipients.Length == 0) Status = L("empty");
     });
 
@@ -108,7 +111,7 @@ public sealed partial class ManagementViewModel
     private Task AssignAsync() => RunAsync(async ct =>
     {
         if (!CanAssign || Recipient is not { } target || Window is not { } window) return;
-        var rows = _selection.Values.ToArray();
+        var rows = _selection.Values.Where(row => row.Owner != target.Id).ToArray();
         var titles = string.Join("\n", rows.Select((row, i) => $"{i + 1}. {row.Title}"));
         if (!await window.ShowConfirmMessageBoxAsync($"{L("transfer")} · {SelectionLabel} → {target.Choice}\n\n{titles}",
                 L("confirm"), I18nService.Instance["Draft_Cancel"])) return;
@@ -124,25 +127,45 @@ public sealed partial class ManagementViewModel
     {
         int completed = 0;
         string? singleResult = null;
-        foreach (var row in rows)
+        // Ten [resource ID, owner UID] pairs fit the signed 1 KiB request.
+        foreach (var batch in rows.Chunk(_transferBatchSize))
         {
+            ct.ThrowIfCancellationRequested();
             CheckSession();
             Status = string.Format(L("transferProgress"), completed, rows.Length);
+            object payload = batch.Length == 1
+                ? new { manage = "transfer", kind = Group, id = batch[0].Id, owner = batch[0].Owner, target = target.Id }
+                : new { manage = "transferBatch", kind = Group, items = batch.Select(row => new[] { row.Id, row.Owner }).ToArray(), target = target.Id };
             try
             {
-                var result = await submit(new { manage = "transfer", kind = Group, id = row.Id,
-                    owner = row.Owner, target = target.Id }, ct);
-                if (!result.GetProperty("ok").GetBoolean()) throw new InvalidDataException();
+                JsonElement result;
+                try { result = await submit(payload, ct); }
+                catch (CommunityRateLimitException)
+                {
+                    // Only an explicit rejection is safe to retry. A timeout may have committed.
+                    for (var seconds = 61; seconds > 0; seconds--)
+                    {
+                        Status = string.Format(L("transferWaiting"), completed, rows.Length, seconds);
+                        await Task.Delay(TimeSpan.FromSeconds(1), ct);
+                    }
+                    CheckSession();
+                    result = await submit(payload, ct);
+                }
+                if (!result.GetProperty("ok").GetBoolean() ||
+                    (batch.Length > 1 && result.GetProperty("transferred").GetInt32() != batch.Length))
+                    throw new InvalidDataException();
+                if (Group is "charts" or "packs") TimingZoneService.InvalidatePackCatalog();
                 if (rows.Length == 1 && result.TryGetProperty("result", out var message))
                     singleResult = message.GetString();
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
-                Status += $" · {row.Title} · " + (ex is InvalidOperationException ? ex.Message : L("checkTransfer"));
+                Status = string.Format(L("transferProgress"), completed, rows.Length) + " · " +
+                    (ex is InvalidOperationException ? ex.Message : L("checkTransfer"));
                 return;
             }
-            _selection.Remove(row.Id);
-            completed++;
+            foreach (var row in batch) _selection.Remove(row.Id);
+            completed += batch.Length;
             UpdateSelection();
         }
         CancelTransfer();

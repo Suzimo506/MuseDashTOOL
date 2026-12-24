@@ -142,6 +142,7 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
             ? new { social = "relation", chart = _anchor?.Id, profile = _profile, follow = !FollowingAuthor }
             : new { social = "relation", chart = _anchor?.Id, profile = _profile };
         var state = await TimingUploadPage.SocialAsync<Relationship>(body, _life.Token);
+        if (toggle) ExploreRanking.NotifyChanged();
         Self = state.Self;
         FollowingAuthor = state.Active;
         Following = state.Following;
@@ -253,7 +254,6 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
         if (!data.TryGetProperty("ratings", out var ratings)) throw new InvalidOperationException(L("NotReady"));
         ApplyRatings(ratings.Deserialize<TimingZoneService.Ratings>(JsonSerializerOptions.Web));
     });
-    public string Heading => Public ? L("Public") : I18nService.Instance[Managing ? "Account_Assets" : "Account_Profile"];
     public string SortLabel => I18nService.Instance[_sort switch { 1 => "Zone_Downloads", 2 => "Detail_Likes", _ => "Zone_Time" }];
     public int Page => _page;
     public int TotalPages => _pages;
@@ -264,7 +264,7 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
     public bool ModsSelected => Category == "Mod";
     public bool ReplaysSelected => Category == "Replay";
     [ObservableProperty] private ReplayHubViewModel? _sharedReplays;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Heading), nameof(EditingTracks), nameof(IsOwnerProfile), nameof(PublicWorks), nameof(OwnerWorks))] private bool _managing;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(EditingTracks), nameof(IsOwnerProfile), nameof(PublicWorks), nameof(OwnerWorks), nameof(VisibleMods), nameof(NoModMatches))] private bool _managing;
     partial void OnManagingChanged(bool value)
     {
         if (SharedReplays != null) SharedReplays.Managing = value && !Public;
@@ -349,6 +349,7 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
         SharedReplays = ReplaysSelected ? new ReplayHubViewModel
             { Standalone = false, Mine = !Public, Author = _profile ?? _anchor?.Id, Managing = this.Managing && !Public } : null;
         CloseModEditor();
+        ModQuery = "";
         SharedMods = [];
         if (PacksSelected) _ = RunAsync(() => ReadPacksAsync());
         if (ModsSelected) _ = RunAsync(ReadModsAsync);
@@ -360,6 +361,7 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
             Ioc.Default.GetRequiredService<ChartDownloadViewModel>().StopPlayback();
     }
     public Task ReloadAsync() => Interests is { } profile ? RefreshInterestsAsync(profile) :
+        PacksSelected ? (Dirty ? Task.CompletedTask : RunAsync(() => ReadPacksAsync(ActivePack?.Uid))) :
         ModsSelected ? RunAsync(ReadModsAsync) : ReplaysSelected && SharedReplays != null ?
         SharedReplays.RefreshCommand.ExecuteAsync(null) : LoadAsync(_page);
     [RelayCommand] private Task FindAsync() { _query = Search.Trim(); return LoadAsync(1); }
@@ -370,6 +372,7 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
         return LoadAsync(1);
     }
     [RelayCommand] private Task FirstAsync() => LoadAsync(1);
+    [RelayCommand] private Task JumpPageAsync(int page) => LoadAsync(page);
     [RelayCommand] private Task LastAsync() => LoadAsync(_pages);
     [RelayCommand] private Task PreviousAsync() => LoadAsync(Math.Max(1, _page - 1));
     [RelayCommand] private Task NextAsync() => LoadAsync(Math.Min(_pages, _page + 1));

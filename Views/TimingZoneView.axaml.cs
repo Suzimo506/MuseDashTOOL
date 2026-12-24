@@ -1,21 +1,18 @@
 using Avalonia;
-using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Avalonia.Media;
-using Avalonia.Styling;
+using Avalonia.Rendering.Composition;
 using Avalonia.VisualTree;
 using MdModManager.Models;
 using MdModManager.ViewModels;
+using MdModManager.Views.Controls;
 
 namespace MdModManager.Views;
 
 public partial class TimingZoneView : UserControl
 {
-    private CancellationTokenSource? _transition;
-    private static readonly StyledProperty<double> RevealProperty =
-        AvaloniaProperty.Register<TimingZoneView, double>("Reveal", 1d);
+    private int _transition;
 
     public TimingZoneView()
     {
@@ -33,26 +30,13 @@ public partial class TimingZoneView : UserControl
                 _ = vm.CheckArtworkAsync();
         };
         Loaded += (_, _) => artwork.Start();
-        Unloaded += (_, _) => { artwork.Stop(); _transition?.Cancel(); };
+        Unloaded += (_, _) => { artwork.Stop(); FinishIntro(); };
         PackHeader.PropertyChanged += (_, e) =>
         {
-            if (e.Property == IsVisibleProperty && !PackHeader.IsVisible) _transition?.Cancel();
+            if (e.Property == IsVisibleProperty && !PackHeader.IsVisible) FinishIntro();
         };
     }
 
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-        if (change.Property != RevealProperty) return;
-        var progress = GetValue(RevealProperty);
-        // Reveal the fully laid out text without stretching glyphs or wrapping them again.
-        if (progress >= 1) PackText.Clip = null;
-        else
-        {
-            var clip = (RectangleGeometry)(PackText.Clip ??= new RectangleGeometry());
-            clip.Rect = new Rect(0, 0, PackText.Bounds.Width * progress, PackText.Bounds.Height);
-        }
-    }
     public event Action? Back;
     private void GoBack(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => Back?.Invoke();
 
@@ -62,6 +46,7 @@ public partial class TimingZoneView : UserControl
     {
         if (DataContext is not TimingZoneViewModel vm || TopLevel.GetTopLevel(this) is not Window owner) return;
         if (vm.IsLobby) { vm.ToggleLobbyFilters(); return; }
+        if (vm.IsPacks) { vm.NotifyNoPackFilters(); return; }
         var dialog = new ZoneFilterDialog(vm.Filter);
         var result = await dialog.ShowDialog<ZoneFilter?>(owner);
         if (result != null && IsLoaded && DataContext == vm) await vm.ApplyZoneFilterAsync(result);
@@ -72,62 +57,52 @@ public partial class TimingZoneView : UserControl
         if (sender is not Button { DataContext: ZonePackCard card } button ||
             DataContext is not TimingZoneViewModel vm) return;
 
-        _transition?.Cancel();
-        using var motion = new CancellationTokenSource();
-        _transition = motion;
-        try
+        if (SponsorMotion.MotionEnabled &&
+            button.FindDescendantOfType<PackStack>()?.TranslatePoint(default, this) is { } origin)
         {
-            var start = button.GetVisualDescendants().OfType<ContentControl>()
-                .FirstOrDefault(c => c.Name == "CardSleeve")?.TranslatePoint(default, this);
-            var loading = vm.OpenPackAsync(card);
-            TrackScroll.Offset = default;
-            UpdateLayout();
-            if (SponsorMotion.MotionEnabled && start is { } from && PackArtwork.TranslatePoint(default, this) is { } to)
+            // 请求与转场并行，目标位置在正常布局完成后读取
+            var revision = ++_transition;
+            TrackRows.IsVisible = false;
+            PackStatus.Opacity = 0;
+            LayoutUpdated += BeginMove;
+
+            async void BeginMove(object? sender, EventArgs e)
             {
-                // Keep the tracks independent of the header animation; suppress brief loading hints.
-                PackStatus.Opacity = 0;
-                SetValue(RevealProperty, 0d);
-                var move = new Animation
+                LayoutUpdated -= BeginMove;
+                if (revision != _transition) return;
+                try { await MoveArtworkAsync(origin); }
+                catch (OperationCanceledException) { }
+                finally
                 {
-                    Duration = TimeSpan.FromMilliseconds(Math.Clamp(double.Hypot(from.X - to.X, from.Y - to.Y) * 0.32, 120, 280)),
-                    Easing = new CubicEaseOut(),
-                    Children =
-                    {
-                        new KeyFrame { Cue = new Cue(0), Setters = {
-                            new Setter(TranslateTransform.XProperty, from.X - to.X),
-                            new Setter(TranslateTransform.YProperty, from.Y - to.Y) } },
-                        new KeyFrame { Cue = new Cue(1), Setters = {
-                            new Setter(TranslateTransform.XProperty, 0d),
-                            new Setter(TranslateTransform.YProperty, 0d) } }
-                    }
-                };
-                await move.RunAsync(PackArtwork, motion.Token);
-                motion.Token.ThrowIfCancellationRequested();
-                var reveal = new Animation
-                {
-                    Duration = TimeSpan.FromMilliseconds(210), Easing = new CubicEaseOut(),
-                    Children =
-                    {
-                        new KeyFrame { Cue = new Cue(0), Setters = { new Setter(RevealProperty, 0d) } },
-                        new KeyFrame { Cue = new Cue(1), Setters = { new Setter(RevealProperty, 1d) } }
-                    }
-                };
-                await reveal.RunAsync(this, motion.Token);
-                motion.Token.ThrowIfCancellationRequested();
-                SetValue(RevealProperty, 1d);
-                PackStatus.Opacity = 1;
-            }
-            await loading;
-        }
-        catch (OperationCanceledException) when (motion.IsCancellationRequested) { }
-        finally
-        {
-            if (_transition == motion)
-            {
-                SetValue(RevealProperty, 1d);
-                PackStatus.Opacity = 1;
-                _transition = null;
+                    if (revision == _transition) FinishIntro();
+                }
             }
         }
+        TrackScroll.Offset = default;
+        await vm.OpenPackAsync(card);
+    }
+
+    private async Task MoveArtworkAsync(Point from)
+    {
+        if (ElementComposition.GetElementVisual(PackArtwork) is not { } visual ||
+            PackArtwork.TranslatePoint(default, this) is not { } to) return;
+
+        // 外层面板负责布局，封面在合成线程移回面板原点
+        var offset = from - to;
+        var move = visual.Compositor.CreateVector3DKeyFrameAnimation();
+        move.Duration = TimeSpan.FromMilliseconds(Math.Clamp(double.Hypot(offset.X, offset.Y) * 0.32, 135, 285));
+        move.InsertKeyFrame(0, new Vector3D(offset.X, offset.Y, 0));
+        move.InsertKeyFrame(1, default, new CubicEaseOut());
+        visual.StartAnimation(nameof(visual.Offset), move);
+        await visual.Compositor.RequestCommitAsync();
+        await Task.Delay(move.Duration);
+    }
+
+    private void FinishIntro()
+    {
+        _transition++;
+        ElementComposition.GetElementVisual(PackArtwork)?.StopAnimation(nameof(CompositionVisual.Offset));
+        PackStatus.Opacity = 1;
+        TrackRows.IsVisible = true;
     }
 }

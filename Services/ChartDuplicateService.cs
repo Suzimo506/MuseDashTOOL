@@ -5,19 +5,19 @@ namespace MdModManager.Services;
 
 internal static class ChartDuplicateService
 {
-    // The title is enough to warn, never enough to remove a file.
+    // Zone IDs identify the complete download. A different revision is not an installed copy.
     public static Task<List<LocalChartCopy>> FindBeforeDownloadAsync(string root, MdmcChart chart,
         IChartIndexService index, CancellationToken ct) => Task.Run(async () =>
     {
-        var paths = index.FindDuplicatesByTitle(chart.Title).Select(c => c.FilePath)
-            .Where(path => IsLibraryFile(root, path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        IEnumerable<string> paths;
         if (chart is TimingZoneChart zone)
         {
-            var files = Scan(root, ct);
-            foreach (var path in files.GetValueOrDefault(zone.ZoneSize) ?? [])
-                if (zone.Id.Equals(await DigestAsync(path, ct), StringComparison.OrdinalIgnoreCase))
-                    paths.Add(path);
+            if (zone.ZoneSize <= 0 || zone.Id is not { Length: 64 }) return [];
+            paths = Scan(root, ct).GetValueOrDefault(zone.ZoneSize) ?? [];
         }
+        else
+            paths = index.FindDuplicatesByTitle(chart.Title).Select(c => c.FilePath)
+                .Distinct(StringComparer.OrdinalIgnoreCase);
 
         var copies = new List<LocalChartCopy>();
         // Preserve a user-created category when both loose and classified copies exist.
@@ -25,10 +25,50 @@ internal static class ChartDuplicateService
                      .ThenBy(p => p, StringComparer.OrdinalIgnoreCase))
         {
             ct.ThrowIfCancellationRequested();
-            copies.Add(new(path, await DigestAsync(path, ct)));
+            var digest = await TryLocalDigestAsync(root, path, ct, chart);
+            if (digest != null) copies.Add(new(path, digest));
         }
         return copies;
     }, ct);
+
+    internal static async Task<string?> TryLocalDigestAsync(string root, string path, CancellationToken ct,
+        MdmcChart? chart = null)
+    {
+        try
+        {
+            if (!IsLibraryFile(root, path)) return null;
+            // Keep the file stable while reading its current metadata and digest. The index
+            // may refer to a different chart that used to occupy this path.
+            await using var stream = File.OpenRead(path);
+            if (stream.Length == 0) return null;
+            if (chart != null && chart is not TimingZoneChart)
+            {
+                var local = ChartService.ReadMetadata(path);
+                if (!MatchesMetadata(local, chart.Title, chart.Artist, chart.Charter, chart.DifficultyLabels))
+                    return null;
+            }
+            var digest = Convert.ToHexString(await SHA256.HashDataAsync(stream, ct));
+            return chart is TimingZoneChart zone && !digest.Equals(zone.Id, StringComparison.OrdinalIgnoreCase)
+                ? null : digest;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return null; // A stale or unreadable candidate should not block a download.
+        }
+    }
+
+    private static bool MatchesMetadata(ChartInfo local, string title, string? artist, string? charter,
+        IEnumerable<string> difficulties)
+    {
+        static bool Same(string? a, string? b) => !string.IsNullOrWhiteSpace(a)
+            && string.Equals(a.Trim(), b?.Trim(), StringComparison.OrdinalIgnoreCase);
+        static IEnumerable<string> Levels(IEnumerable<string> values) => values
+            .Where(d => !string.IsNullOrWhiteSpace(d) && d.Trim() != "0" && ChartFeatures.Marker(d) == default)
+            .Select(d => d.Trim()).Order(StringComparer.OrdinalIgnoreCase);
+
+        return Same(local.Name, title) && Same(local.MusicAuthor, artist) && Same(local.ChartAuthor, charter)
+            && Levels(local.Difficulties).SequenceEqual(Levels(difficulties), StringComparer.OrdinalIgnoreCase);
+    }
 
     private static bool IsLibraryFile(string root, string path)
     {
@@ -55,7 +95,7 @@ internal static class ChartDuplicateService
         ChartInfo? incoming = null;
         foreach (var copy in item.ConfirmedCopies)
         {
-            if (!IsLibraryFile(root, copy.Path) || await DigestAsync(copy.Path, ct) != copy.Digest)
+            if (await TryLocalDigestAsync(root, copy.Path, ct) != copy.Digest)
                 continue;
             if (digest != copy.Digest)
             {
@@ -67,15 +107,33 @@ internal static class ChartDuplicateService
                     incoming = ChartService.ReadMetadata(item.PartialDownloadPath);
                 }
                 var local = ChartService.ReadMetadata(copy.Path);
-                if (!Same(incoming.Name, local.Name) || !Same(incoming.ChartAuthor, local.ChartAuthor)
-                    || !Same(incoming.MusicAuthor, local.MusicAuthor)) continue;
+                if (!MatchesMetadata(local, incoming.Name, incoming.MusicAuthor, incoming.ChartAuthor,
+                    incoming.Difficulties)) continue;
             }
             result.Add(copy.Path);
         }
         return result;
+    }
 
-        static bool Same(string? a, string? b) => !string.IsNullOrWhiteSpace(a)
-            && string.Equals(a.Trim(), b?.Trim(), StringComparison.OrdinalIgnoreCase);
+    internal static async Task<List<IGrouping<string, LocalChartCopy>>> FindExactCopiesAsync(string root,
+        IReadOnlySet<string> knownPaths, CancellationToken ct)
+    {
+        var matches = new List<IGrouping<string, LocalChartCopy>>();
+        foreach (var files in Scan(root, ct).Values)
+        {
+            if (files.Count < 2) continue;
+            var candidates = files.Where(knownPaths.Contains).ToArray();
+            if (candidates.Length < 2) continue;
+            var copies = new List<LocalChartCopy>();
+            foreach (var path in candidates)
+            {
+                ct.ThrowIfCancellationRequested();
+                var digest = await TryLocalDigestAsync(root, path, ct);
+                if (digest != null) copies.Add(new(path, digest));
+            }
+            matches.AddRange(copies.GroupBy(c => c.Digest).Where(g => g.Count() > 1));
+        }
+        return matches;
     }
 
     public static Task<string?> FindDownloadedCopyAsync(DownloadTaskItem item, CancellationToken ct)
@@ -121,15 +179,8 @@ internal static class ChartDuplicateService
         foreach (var path in candidates)
         {
             ct.ThrowIfCancellationRequested();
-            try
-            {
-                if (digest.Equals(await DigestAsync(path, ct), StringComparison.OrdinalIgnoreCase))
-                    return Path.GetRelativePath(root, path);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                RuntimeLog.Write("ChartDuplicate", $"跳过无法读取的谱面 {Path.GetFileName(path)}: {ex.Message}");
-            }
+            if (digest == await TryLocalDigestAsync(root, path, ct))
+                return Path.GetRelativePath(root, path);
         }
         return null;
     }, ct);

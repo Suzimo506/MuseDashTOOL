@@ -106,6 +106,7 @@ public sealed partial class ChartTagPicker : ObservableObject
 
     partial void OnInputChanged(string? value) => Refresh();
 
+    [RelayCommand]
     private void Refresh()
     {
         Count = _selected.Count;

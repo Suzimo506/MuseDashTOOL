@@ -39,13 +39,7 @@
             Background="{DynamicResource DialogBgBrush}" BorderBrush="{DynamicResource ShellOutlineBrush}"
             BorderThickness="1" BoxShadow="0 16 55 0 #75000000" HorizontalAlignment="Center" VerticalAlignment="Center">
         <Grid RowDefinitions="76,*,78">
-            <Border CornerRadius="23,23,0,0">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,40%">
-                        <GradientStop Offset="0" Color="#28FF6AA7"/>
-                        <GradientStop Offset="1" Color="#096D50B6"/>
-                    </LinearGradientBrush>
-                </Border.Background>
+            <Border CornerRadius="23,23,0,0" Background="{DynamicResource AccentWashBrush}">
                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="26,0,20,0" ColumnSpacing="12">
                     <Image Source="/Assets/MuseDashTOOL.ico" Width="36" Height="36"/>
                     <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">

@@ -68,9 +68,9 @@
                             Content="{Binding [Tag_Clear], Source={x:Static i18n:I18nService.Instance}}"/>
                 </Grid>
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                    <TextBox Text="{Binding Input, Mode=TwoWay}" MaxLength="16" Watermark="{Binding [Tag_Input], Source={x:Static i18n:I18nService.Instance}}">
-                        <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding AddCommand}"/></TextBox.KeyBindings>
-                    </TextBox>
+                    <controls:ListSearchBox Text="{Binding Input, Mode=TwoWay}" FilterCommand="{Binding RefreshCommand}" MaxLength="16" Watermark="{Binding [Tag_Input], Source={x:Static i18n:I18nService.Instance}}">
+                        <controls:ListSearchBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding AddCommand}"/></controls:ListSearchBox.KeyBindings>
+                    </controls:ListSearchBox>
                     <Button Grid.Column="1" Classes="action" Command="{Binding AddCommand}" Content="{Binding [Tag_Add], Source={x:Static i18n:I18nService.Instance}}"/>
                 </Grid>
                 <ScrollViewer x:Name="TagScroll" HorizontalScrollBarVisibility="Disabled" Height="144">

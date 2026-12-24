@@ -33,19 +33,6 @@ public partial class ModManagerView : UserControl
         topLevel?.FocusManager?.ClearFocus();
     }
     
-    private void OnSearchIconPointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        var point = e.GetCurrentPoint(sender as Avalonia.Visual);
-        if (point.Properties.IsRightButtonPressed)
-        {
-            if (DataContext is ModManagerViewModel vm)
-            {
-                vm.ClearSearchCommand.Execute(null);
-            }
-            e.Handled = true;
-        }
-    }
-    
     private void DragOver(object? sender, DragEventArgs e)
     {
 #pragma warning disable CS0618

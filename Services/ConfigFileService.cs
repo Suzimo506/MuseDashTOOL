@@ -100,6 +100,7 @@ public class ConfigFileService : IConfigFileService
         if (!File.Exists(filePath))
             return cfgFile;
 
+        cfgFile.LastWriteUtc = File.GetLastWriteTimeUtc(filePath);
         var lines = File.ReadAllLines(filePath, Encoding.UTF8);
         var currentCommentLines = new List<string>();
         string currentSection = string.Empty;
@@ -176,26 +177,10 @@ public class ConfigFileService : IConfigFileService
                 // 从注释中提取可选值
                 var options = ExtractOptions(rawComment);
 
-                // 如果注释中没有选项，但值本身是 true/false，则智能注入布尔选项
-                if (options.Count == 0)
-                {
-                    var lowerVal = value.ToLower();
-                    if (lowerVal == "true" || lowerVal == "false" || lowerVal == "\"true\"" || lowerVal == "\"false\"")
-                    {
-                        bool hasQuotes = value.Contains("\"");
-                        string cleanVal = value.Replace("\"", "");
-                        bool isCapital = cleanVal.Length > 0 && char.IsUpper(cleanVal[0]);
-
-                        if (hasQuotes)
-                            options = isCapital ? new List<string> { "\"True\"", "\"False\"" } : new List<string> { "\"true\"", "\"false\"" };
-                        else
-                            options = isCapital ? new List<string> { "True", "False" } : new List<string> { "true", "false" };
-                        
-                        // 为了确保 ComboBox 默认能选中当前值，把当前精确的值放在第一项（若去重后）
-                        if (!options.Contains(value))
-                            options.Insert(0, value);
-                    }
-                }
+                // 引号和大小写属于磁盘格式，开关只改变布尔值。
+                var isSwitch = value.ToLowerInvariant() is "true" or "false" or "\"true\"" or "\"false\""
+                    && options.All(o => o.ToLowerInvariant() is "\"true\"" or "\"false\"");
+                if (!isSwitch && options.Count > 0 && !options.Contains(value)) options.Insert(0, value);
 
                 var entry = new CfgEntry
                 {
@@ -204,10 +189,11 @@ public class ConfigFileService : IConfigFileService
                     RawComment = rawComment,
                     DisplayComment = rawComment,
                     AvailableOptions = options,
-                    IsModified = false,
+                    IsSwitch = isSwitch,
                     SectionName = currentSection
                 };
 
+                entry.MarkSaved(value);
                 cfgFile.Entries.Add(entry);
                 currentCommentLines.Clear();
             }
@@ -231,21 +217,17 @@ public class ConfigFileService : IConfigFileService
 
     public async Task SaveCfgFileAsync(CfgFile cfgFile)
     {
-        if (!File.Exists(cfgFile.FilePath))
-            return;
-
+        // Repeated keys (e.g. nested JSON) must keep their own values and edit history.
+        var pending = cfgFile.Entries.Where(e => !e.IsSectionHeader && e.IsModified)
+            .ToDictionary(e => e, e => e.Value);
+        if (pending.Count == 0) return;
+        var rows = cfgFile.Entries.Where(e => !e.IsSectionHeader)
+            .GroupBy(e => (e.SectionName, e.Key))
+            .Where(g => g.Any(pending.ContainsKey))
+            .ToDictionary(g => g.Key, g => new Queue<CfgEntry>(g));
+        var lastWrite = File.GetLastWriteTimeUtc(cfgFile.FilePath);
         var originalLines = await File.ReadAllLinesAsync(cfgFile.FilePath, Encoding.UTF8);
         var newLines = new List<string>();
-
-        // 构建一个快速查找字典：(SectionName, key) -> 新值
-        var updatedValues = new Dictionary<(string Section, string Key), string>();
-        foreach (var e in cfgFile.Entries.Where(e => !e.IsSectionHeader && e.IsModified))
-        {
-            updatedValues[(e.SectionName ?? "", e.Key)] = e.Value;
-        }
-
-        if (updatedValues.Count == 0)
-            return; // 没有修改，无需写入
 
         string currentSectionInFile = string.Empty;
 
@@ -260,14 +242,20 @@ public class ConfigFileService : IConfigFileService
                 continue;
             }
 
-            var eqIndex = trimmed.IndexOf('=');
-            if (eqIndex < 0) eqIndex = trimmed.IndexOf(':');
+            var eqIndex = trimmed.IndexOfAny(['=', ':']);
 
             if (eqIndex > 0 && !trimmed.StartsWith("#") && !trimmed.StartsWith("//"))
             {
                 var key = trimmed[..eqIndex].Trim();
-                if (updatedValues.TryGetValue((currentSectionInFile, key), out var newValue))
+                if (rows.TryGetValue((currentSectionInFile, key), out var occurrences))
                 {
+                    if (!occurrences.TryDequeue(out var row) || trimmed[(eqIndex + 1)..].Trim() != row.SavedValue)
+                        throw new IOException(I18nService.Instance["Config_Conflict"]);
+                    if (!pending.TryGetValue(row, out var newValue))
+                    {
+                        newLines.Add(line);
+                        continue;
+                    }
                     // 提取原始行中分隔符（含）之前的部分，以保留原始的缩进格式和具体的分隔符（是=还是:）
                     var prefix = line[..(line.IndexOf(trimmed[eqIndex]) + 1)];
                     newLines.Add($"{prefix} {newValue}");
@@ -278,11 +266,12 @@ public class ConfigFileService : IConfigFileService
             newLines.Add(line);
         }
 
+        if (rows.Values.Any(queue => queue.Count != 0) || File.GetLastWriteTimeUtc(cfgFile.FilePath) != lastWrite)
+            throw new IOException(I18nService.Instance["Config_Conflict"]);
         await File.WriteAllLinesAsync(cfgFile.FilePath, newLines, Encoding.UTF8);
+        cfgFile.LastWriteUtc = File.GetLastWriteTimeUtc(cfgFile.FilePath);
 
-        // 保存成功后，重置 IsModified 标志
-        foreach (var entry in cfgFile.Entries)
-            entry.IsModified = false;
+        foreach (var (entry, saved) in pending) entry.MarkSaved(saved);
     }
     public async Task DeleteSectionAsync(CfgFile cfgFile, string sectionName)
     {
@@ -330,6 +319,9 @@ public class ConfigFileService : IConfigFileService
             newLines.RemoveAt(newLines.Count - 1);
         }
 
+        if (File.GetLastWriteTimeUtc(cfgFile.FilePath) != cfgFile.LastWriteUtc)
+            throw new IOException(I18nService.Instance["Config_Conflict"]);
         await File.WriteAllLinesAsync(cfgFile.FilePath, newLines, Encoding.UTF8);
+        cfgFile.LastWriteUtc = File.GetLastWriteTimeUtc(cfgFile.FilePath);
     }
 }

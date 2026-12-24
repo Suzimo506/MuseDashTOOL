@@ -9,25 +9,58 @@ using System.Text.Json;
 
 namespace MdModManager.ViewModels;
 
+public sealed partial class LocalPackTrack : ObservableObject, IDisposable
+{
+    public required string Path { get; init; }
+    public required string Hash { get; init; }
+    public required string Title { get; init; }
+    public required string Details { get; init; }
+    public required Bitmap Cover { get; init; }
+    public string Description { get; set; } = "";
+    public Dictionary<int,string[]> Tags { get; set; } = [];
+    internal string? StagedId { get; set; }
+    [ObservableProperty] private string _number = "";
+    [ObservableProperty] private bool _failed;
+    public void Dispose() => Cover.Dispose();
+
+    internal static async Task<byte[]> ReadAsync(string path, CancellationToken ct)
+    {
+        await using var input = File.OpenRead(path);
+        if (input.Length is <= 0 or > 52428800) throw new InvalidDataException(I18nService.Instance["Pack_FileLimit"]);
+        var bytes = new byte[(int)input.Length];
+        await input.ReadExactlyAsync(bytes,ct);
+        return bytes;
+    }
+
+    internal static string Digest(byte[] bytes) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
+
+    internal static LocalPackTrack Inspect(string path, byte[] bytes)
+    {
+        var preview = UploadPreview.Read(bytes);
+        using var original = preview.Cover;
+        var levels = string.Join(" / ", preview.Maps.Select(s => s.Level));
+        return new()
+        {
+            Path = path, Hash = Digest(bytes), Title = preview.Song,
+            Details = $"{preview.Artist}   ·   Lv. {levels}   ·   {bytes.Length / 1048576d:F1} MB",
+            Cover = original.CreateScaledBitmap(new Avalonia.PixelSize(108,108))
+        };
+    }
+}
+
 public sealed partial class UploadPaneViewModel
 {
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsChart))] private bool _isPack;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSendPack), nameof(TitleMeter))] private string _packTitle = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSendPack), nameof(PackMeter))] private string _packIntro = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSendPack), nameof(HasDraftCover))] private Bitmap? _draftCover;
-    [ObservableProperty] private string _packQuery = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowingMatches), nameof(PackRows))]
-    private IReadOnlyList<TimingZoneChart>? _matches;
     private byte[]? _packImage;
-    private readonly ObservableCollection<TimingZoneChart> _chosen = [];
     public bool HasDraftCover => DraftCover != null;
     public string TitleMeter => $"{PackTitle.EnumerateRunes().Count()} / 50";
     public string PackMeter => $"{PackIntro.EnumerateRunes().Count()} / 50";
-    public bool ShowingMatches => Matches != null;
-    public IEnumerable<TimingZoneChart> PackRows => Matches ?? _chosen;
-    public bool EmptyPack => _chosen.Count == 0 && !ShowingMatches;
-    public string TrackMeter => string.Format(I18nService.Instance["Zone_TrackCount"], _chosen.Count);
-    public bool CanSendPack => DraftCover != null && _chosen.Count is >= 4 and <= 200 &&
+    public bool EmptyPack => PackRows.Count == 0;
+    public string TrackMeter => string.Format(I18nService.Instance["Zone_TrackCount"], PackRows.Count);
+    public bool CanSendPack => DraftCover != null && PackRows.Count is >= 4 and <= 200 &&
         PackTitle.Trim().EnumerateRunes().Count() is > 0 and <= 50 && PackIntro.Trim().EnumerateRunes().Count() <= 50;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanPick))] private UploadPaneViewModel? _trackEditor;
@@ -49,29 +82,6 @@ public sealed partial class UploadPaneViewModel
     private void BackToPack()
     {
         if (!Busy) EndTrack?.Invoke(null, null);
-    }
-
-    internal TimingZoneChart? AddedTrack { get; set; }
-
-    [RelayCommand]
-    private void UploadTrack()
-    {
-        if (_disposed || !CanPick || !IsPack || TrackEditor != null || _session != TimingUploadPage.SessionVersion) return;
-        if (_chosen.Count >= 200) { AccountStatus = I18nService.Instance["Pack_Limit"]; return; }
-        var session = _session;
-        TrackEditor = ForPack(PackTitle.Trim(), (song, message) =>
-        {
-            TrackEditor?.Dispose();
-            TrackEditor = null;
-            if (_disposed || !IsPack || session != TimingUploadPage.SessionVersion) return;
-            if (song != null && _chosen.All(c => c.Uid != song.Uid))
-            {
-                AddedTrack = song;
-                _chosen.Add(song);
-                DoneSearching();
-            }
-            if (message != null) AccountStatus = message;
-        }, PublicPortrait);
     }
 
     private async Task FinishTrackAsync(JsonElement result)
@@ -107,9 +117,9 @@ public sealed partial class UploadPaneViewModel
         DraftCover = null;
         _packImage = null;
         PackTitle = PackIntro = "";
-        AddedTrack = null;
-        _chosen.Clear();
-        DoneSearching();
+        foreach (var track in PackRows) track.Dispose();
+        PackRows.Clear();
+        RefreshTracks();
     }
 
     private async Task ReadPackCoverAsync(string? path)
@@ -128,54 +138,84 @@ public sealed partial class UploadPaneViewModel
         catch (Exception) { AccountStatus = I18nService.Instance["Pack_Invalid"]; }
     }
 
-    [RelayCommand]
-    private Task FindSongAsync() => RunAsync(async () =>
-    {
-        if (!Ready || !IsPack) return;
-        var q = PackQuery.Trim();
-        if (q.Length == 0) { DoneSearching(); return; }
-        if (q.All(char.IsAsciiDigit)) q = "#" + q;
-        var session = TimingUploadPage.SessionVersion;
-        var result = await TimingZoneService.FetchAsync(1, q, _lifetime.Token);
-        if (_disposed || !Ready || session != TimingUploadPage.SessionVersion) return;
-        var found = result.Charts.Where(t => t.Uid > 0 && _chosen.All(c => c.Uid != t.Uid)).ToList();
-        Matches = found.Count == 0 ? null : found;
-        OnPropertyChanged(nameof(EmptyPack));
-        if (Matches == null) AccountStatus = I18nService.Instance["Pack_NoMatches"];
-    });
+    public ObservableCollection<LocalPackTrack> PackRows { get; } = [];
+    private LocalPackTrack? _draftSong;
+    public bool EditingDraft => _draftSong != null;
+    private static string PackString(string key) => I18nService.Instance["Pack_" + key];
 
     [RelayCommand]
-    private void DoneSearching()
+    private void EditSong(LocalPackTrack chart)
     {
-        PackQuery = AccountStatus = "";
-        Matches = null;
+        if (!CanPick || !IsPack || !PackRows.Contains(chart) || _session != TimingUploadPage.SessionVersion) return;
+        var editor = ForPack(PackTitle.Trim(), (_, _) =>
+        {
+            TrackEditor?.Dispose();
+            TrackEditor = null;
+        }, PublicPortrait, chart.Path);
+        editor._draftSong = chart;
+        TrackEditor = editor;
+    }
+
+    internal Task ImportTracksAsync(string[] paths) => !IsPack || !CanPick ? Task.CompletedTask : RunAsync(async () =>
+    {
+        if (paths.Length == 0) return;
+        var session = _session;
+        var ct = _lifetime.Token;
+        int failures = 0;
+        string firstError = "";
+        foreach (var path in paths)
+        {
+            if (PackRows.Count >= 200) { AccountStatus = PackString("ImportLimit"); return; }
+            if (!Ready || _disposed || session != TimingUploadPage.SessionVersion) return;
+            AccountStatus = string.Format(PackString("Reading"),Path.GetFileName(path));
+            try
+            {
+                if (!path.EndsWith(".mdm",StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException(PackString("FileLimit"));
+                var bytes = await LocalPackTrack.ReadAsync(path,ct);
+                var track = await Task.Run(() => LocalPackTrack.Inspect(path,bytes),ct);
+                if (_disposed || !Ready || session != TimingUploadPage.SessionVersion) { track.Dispose(); return; }
+                if (PackRows.Any(t => t.Hash == track.Hash))
+                {
+                    track.Dispose();
+                    throw new InvalidDataException(PackString("Duplicate"));
+                }
+                PackRows.Add(track);
+                RefreshTracks();
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                if (failures++ == 0)
+                    firstError = Path.GetFileName(path) + " · " + (ex is InvalidDataException ? ex.Message : PackString("FileLimit"));
+            }
+        }
+        AccountStatus = failures == 0 ? "" : string.Format(PackString("Skipped"),failures,firstError);
+    });
+
+    private void RefreshTracks()
+    {
+        for (int i=0; i<PackRows.Count; i++) PackRows[i].Number = (i+1).ToString("D2");
         OnPropertyChanged(nameof(EmptyPack));
         OnPropertyChanged(nameof(CanSendPack));
         OnPropertyChanged(nameof(TrackMeter));
     }
 
-    [RelayCommand]
-    private void IncludeSong(TimingZoneChart chart)
+    [RelayCommand] private void ExcludeSong(LocalPackTrack chart)
     {
-        if (_chosen.Count >= 200) { AccountStatus = I18nService.Instance["Pack_Limit"]; return; }
-        if (!IsPack || !CanPick || Matches?.Contains(chart) != true || _chosen.Any(c => c.Uid == chart.Uid)) return;
-        AddedTrack = chart;
-        _chosen.Add(chart);
-        DoneSearching();
+        if (!CanPick || !PackRows.Remove(chart)) return;
+        chart.Dispose();
+        AccountStatus = "";
+        RefreshTracks();
     }
 
-    [RelayCommand] private void ExcludeSong(TimingZoneChart chart)
+    [RelayCommand] private void Earlier(LocalPackTrack chart) => Reorder(chart,-1);
+    [RelayCommand] private void Later(LocalPackTrack chart) => Reorder(chart,1);
+    private void Reorder(LocalPackTrack chart,int offset)
     {
-        if (CanPick && _chosen.Remove(chart)) DoneSearching();
-    }
-
-    [RelayCommand] private void Earlier(TimingZoneChart chart) => Reorder(chart,-1);
-    [RelayCommand] private void Later(TimingZoneChart chart) => Reorder(chart,1);
-    private void Reorder(TimingZoneChart chart,int offset)
-    {
-        int index = _chosen.IndexOf(chart);
-        if (CanPick && index >= 0 && index+offset >= 0 && index+offset < _chosen.Count)
-            _chosen.Move(index,index+offset);
+        int index = PackRows.IndexOf(chart);
+        if (!CanPick || index < 0 || index+offset < 0 || index+offset >= PackRows.Count) return;
+        PackRows.Move(index,index+offset);
+        RefreshTracks();
     }
 
     [RelayCommand]
@@ -183,10 +223,47 @@ public sealed partial class UploadPaneViewModel
     {
         if (!IsPack || !Ready || !CanSendPack || _session != TimingUploadPage.SessionVersion) return;
         var session = _session;
-        await TimingZoneService.SavePackAsync(0,null,_chosen.Select(c => c.Uid).ToArray(),_packImage,
-            false,PackIntro.Trim(),_lifetime.Token,PackTitle.Trim());
+        var ct = _lifetime.Token;
+        var tracks = PackRows.ToArray();
+        var title = PackTitle.Trim();
+        var intro = PackIntro.Trim();
+        var cover = _packImage!;
+        await EnsureAvailableAsync();
+        var imports = new List<object>();
+        var keys = new HashSet<string>();
+        foreach (var track in tracks) track.Failed = false;
+        foreach (var track in tracks)
+        {
+            ct.ThrowIfCancellationRequested();
+            AccountStatus = string.Format(PackString("Progress"),imports.Count+1,tracks.Length,track.Title);
+            try
+            {
+                if (track.StagedId == null)
+                {
+                    var bytes = await LocalPackTrack.ReadAsync(track.Path,ct);
+                    if (await Task.Run(() => LocalPackTrack.Digest(bytes),ct) != track.Hash)
+                        throw new InvalidDataException(PackString("Changed"));
+                    track.StagedId = await TimingUploadPage.StagePackTrackAsync(bytes,track.Hash,session,ct);
+                }
+                if (!keys.Add(track.StagedId)) throw new InvalidDataException(PackString("Duplicate"));
+                imports.Add(new { id=track.StagedId, description=track.Description, tags=track.Tags });
+            }
+            catch (Exception ex) when (!_disposed && session == TimingUploadPage.SessionVersion)
+            {
+                track.Failed = true;
+                var reason = ex is InvalidDataException or InvalidOperationException ? ex.Message : PackString("RetryTrack");
+                throw new InvalidOperationException($"{track.Number} · {track.Title} — {reason}",ex);
+            }
+        }
+        AccountStatus = PackString("Finalizing");
+        try { await TimingZoneService.SubmitPackAsync(title,intro,cover,imports,session,ct); }
+        catch (InvalidOperationException)
+        {
+            foreach (var track in tracks) track.StagedId = null;
+            throw;
+        }
         if (_disposed || session != TimingUploadPage.SessionVersion) return;
         ClearPackDraft();
-        AccountStatus = I18nService.Instance["Pack_Pending"];
+        AccountStatus = string.Format(PackString("Pending"),tracks.Length);
     });
 }

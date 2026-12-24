@@ -5,6 +5,7 @@ namespace MdModManager.Models;
 public class AppConfig
 {
     public string GamePath { get; set; } = "";
+    public List<string> ChartMigrationPromptedPaths { get; set; } = [];
 
     [JsonIgnore]
     public string DownloadSource => Helpers.MirrorDomainRegistry.SuzimoAlias;
@@ -47,9 +48,6 @@ public class AppConfig
     /// <summary>主面板文本颜色 (为空时代表使用默认颜色)</summary>
     public string RightPanelTextColor { get; set; } = "";
 
-    /// <summary>左侧按键字体横向间隔</summary>
-    public double NavButtonLetterSpacing { get; set; } = 5.0;
-
     /// <summary>背景模糊程度</summary>
     public double BackgroundBlurRadius { get; set; } = 0.0;
 
@@ -70,8 +68,8 @@ public class AppConfig
     /// <summary>启动游戏时隐藏控制台</summary>
     public bool HideConsoleOnLaunch { get; set; } = false;
 
-    /// <summary>是否为第一次启动 (显示新手教程)</summary>
-    public bool IsFirstLaunch { get; set; } = true;
+    // 旧配置没有确认版本，升级后也会显示须知
+    public string AcknowledgedNoticeVersion { get; set; } = "";
 
     /// <summary>已屏蔽（不再显示）的公告 ID 列表</summary>
     public System.Collections.Generic.List<string> SuppressedAnnouncements { get; set; } = new();

@@ -118,10 +118,24 @@ public class ChartService : IChartService
                 !cached.Difficulties.Any(label => ChartFeatures.Marker(label) != default))
             {
                 entry = cached;
+                // Only upgrade the missing scene data. Never convert or extract an indexed package.
+                if (entry.Scenes == null)
+                {
+                    try
+                    {
+                        entry.Scenes = ReadMetadata(file, cachedFeatures: features).Scenes;
+                        isIndexChanged = true;
+                    }
+                    catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+                    {
+                        System.Diagnostics.Debug.WriteLine(e.Message);
+                    }
+                }
                 info = new ChartInfo
                 {
                     FilePath = entry.FilePath,
                     Features = features,
+                    Scenes = entry.Scenes ?? [],
                     Name = entry.Name,
                     MusicAuthor = entry.MusicAuthor,
                     ChartAuthor = entry.ChartAuthor,
@@ -142,6 +156,7 @@ public class ChartService : IChartService
                         {
                             FilePath = file,
                             Features = info.Features,
+                            Scenes = info.Scenes,
                             Name = info.Name,
                             MusicAuthor = info.MusicAuthor,
                             ChartAuthor = info.ChartAuthor,
@@ -416,7 +431,7 @@ public class ChartService : IChartService
         return ReadMetadata(filePath, Path.GetFileNameWithoutExtension(filePath));
     }
 
-    internal static ChartInfo ReadMetadata(string filePath, string fallback = "")
+    internal static ChartInfo ReadMetadata(string filePath, string fallback = "", ChartFeatures? cachedFeatures = null)
     {
         var chart = new ChartInfo { FilePath = filePath, Name = fallback };
 
@@ -448,7 +463,9 @@ public class ChartService : IChartService
             }
         }
 
-        chart.Features = ChartFeatureReader.Read(zip, chart.Difficulties);
+        var scenes = new HashSet<string>(chart.Scenes, StringComparer.OrdinalIgnoreCase);
+        chart.Features = ChartFeatureReader.Read(zip, chart.Difficulties, scenes, cachedFeatures);
+        chart.Scenes = scenes.ToArray();
         return chart;
     }
 
@@ -554,6 +571,8 @@ public class ChartService : IChartService
 
         // BPM
         chart.Bpm = root["bpm"]?.ToString();
+        chart.Scenes = new[] { "scene", "scene1", "scene2", "scene3", "scene4", "scene5" }
+            .Select(key => ChartFeatureReader.SceneId(root[key]?.ToString())).OfType<string>().ToArray();
 
         // Difficulties — could be an array or object
         var diffNode = root["difficulties"] ?? root["difficulty"];

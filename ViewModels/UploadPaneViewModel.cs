@@ -21,7 +21,6 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
     private readonly CancellationTokenSource _lifetime = new();
     private string? _ticket;
     private string? _setup;
-    private string? _savedEmail;
     private bool _passwordSupported;
     private byte[]? _file;
     private UploadPreview? _preview;
@@ -31,7 +30,6 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private string _email = "";
     [ObservableProperty] private string _password = "";
     [ObservableProperty] private string _repeatPassword = "";
-    [ObservableProperty] private bool _rememberPassword;
     [ObservableProperty] private bool _newName;
     [ObservableProperty] private bool _registering;
     [ObservableProperty] private Bitmap? _avatar;
@@ -60,7 +58,7 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
     public ModAsset? UpdateTarget { get; init; }
     internal Func<bool,Task>? EndUpdate { get; init; }
     public bool UpdatingMod => UpdateTarget != null;
-    public string UploadHeading => I18nService.Instance[AddingTrack ? "Pack_Upload" : UpdatingMod ? "Mod_RevisionTitle" : "UploadAuth_Center"];
+    public string UploadHeading => I18nService.Instance[EditingDraft ? "Pack_EditTrack" : AddingTrack ? "Pack_Upload" : UpdatingMod ? "Mod_RevisionTitle" : "UploadAuth_Center"];
     public string ModHeading => UpdateTarget?.Name ?? I18nService.Instance["Mod_Heading"];
     public string ModFileHint => UpdateTarget is { } item
         ? string.Format(I18nService.Instance["Mod_UpdateHint"], item.DisplayVersion)
@@ -297,19 +295,19 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
     public bool HasVideo => _preview?.HasVideo == true;
     public bool HasDemo => _preview?.HasDemo == true;
     public string FileSize => $"{_file?.Length / 1048576d:F2} MB";
-    public string PublishLabel => I18nService.Instance[Publishing ? "UploadPane_Publishing" : _published ? "UploadPane_Done" : AddingTrack ? "Pack_Publish" : "UploadPane_Publish"];
+    public string PublishLabel => I18nService.Instance[EditingDraft ? "Draft_Save" : Publishing ? "UploadPane_Publishing" : _published ? "UploadPane_Done" : AddingTrack ? "Pack_Publish" : "UploadPane_Publish"];
 
     partial void OnEmailChanged(string value)
     {
         _ticket = null;
         Code = AccountStatus = "";
-        if (_savedEmail != null && !string.Equals(value.Trim(), _savedEmail, StringComparison.OrdinalIgnoreCase))
-        {
-            Password = "";
-            _savedEmail = null;
-        }
     }
     partial void OnUsernameChanged(string value) => ConfirmName = false;
+
+    // Match the zone's normalized username alphabet, including kana and Japanese name marks.
+    internal static bool IsValidUsername(string name) =>
+        Regex.IsMatch(name, @"\A[A-Za-z0-9\u3400-\u4dbf\u4e00-\u9fff\u3041-\u3096\u30a1-\u30fa々〆〇ゝゞ・ーヽヾ_-]{2,16}\z")
+        && name.Trim('_', '-', '々', 'ゝ', 'ゞ', '・', 'ー', 'ヽ', 'ヾ').Length != 0;
     partial void OnSecondsChanged(int value) => OnPropertyChanged(nameof(SendLabel));
     partial void OnBusyChanged(bool value)
     {
@@ -324,7 +322,6 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
     {
         TimingUploadPage.AccountChanged += AccountChanged;
         SyncAccount();
-        if (!SignedIn) RestorePassword();
         if (NeedsBinding) await RunAsync(() => CheckBindingAsync(false));
         if (Ready && !AccountOnly && PublicPortrait == null) await RunAsync(LoadIdentityAsync);
         if (!_disposed && CanPick && AddingTrack && _initialSession == _session && _initialTrack is { } path)
@@ -387,7 +384,7 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
             !SignedIn ? "登录后即可发布，首次上传前请确认公开用户名。" :
             NeedsName ? "请先设置公开用户名。" :
             !HasFile || !IsDetailsStep ? "" :
-            I18nService.Instance[AddingTrack ? "Pack_Confirm" : "UploadPane_Confirm"];
+            I18nService.Instance[EditingDraft ? "Pack_EditHintLocal" : AddingTrack ? "Pack_Confirm" : "UploadPane_Confirm"];
         OnPropertyChanged(nameof(PublishLabel));
         PublishCommand.NotifyCanExecuteChanged();
     }
@@ -451,14 +448,6 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
         catch (OperationCanceledException) { }
     }
 
-    private void RestorePassword()
-    {
-        if (LocalAccountPreferences.ReadPassword() is not { } saved) return;
-        _savedEmail = Email = saved.Email;
-        Password = saved.Password;
-        RememberPassword = true;
-    }
-
     [RelayCommand]
     private void SwitchAuth(string mode)
     {
@@ -467,7 +456,6 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
         NewName = ConfirmName = Registering = false;
         SetAvatar(null);
         AuthMode = mode;
-        if (IsPassword) RestorePassword();
     }
 
     public void SetAvatar(Bitmap? value)
@@ -504,8 +492,16 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
         if (IsSetup)
         {
             if (_setup == null) throw new InvalidOperationException(I18nService.Instance["UploadAuth_Missing"]);
-            if (NewName && (!ConfirmName || name != Username || !Regex.IsMatch(name, @"^[\u4e00-\u9fffA-Za-z0-9_-]{2,16}$")))
-                throw new InvalidOperationException(I18nService.Instance["UploadAuth_InvalidName"]);
+            if (NewName)
+            {
+                if (name != Username && name.Length <= 16)
+                {
+                    Username = name;
+                    throw new InvalidOperationException(I18nService.Instance["UploadAuth_NameNormalized"]);
+                }
+                if (!ConfirmName || !IsValidUsername(name))
+                    throw new InvalidOperationException(I18nService.Instance["UploadAuth_InvalidName"]);
+            }
             if (Password != RepeatPassword) throw new InvalidOperationException(I18nService.Instance["Auth_Mismatch"]);
         }
         await CheckPasswordSupportAsync();
@@ -516,10 +512,9 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
         if (_disposed) return;
         try
         {
-            LocalAccountPreferences.SavePassword(RememberPassword ? new(email, Password) : null);
             if (IsSetup && Registering && Avatar != null) LocalAccountPreferences.SaveAvatar(Avatar);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             AccountStatus = I18nService.Instance["Auth_SaveFailed"];
         }
@@ -619,10 +614,19 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
         if (input.Length is <= 0 or > 52428800) throw new InvalidDataException("请选择不超过 50 MB 的有效谱面。");
         var bytes = new byte[(int)input.Length];
         await input.ReadExactlyAsync(bytes, _lifetime.Token);
+        if (_draftSong != null && await Task.Run(() => LocalPackTrack.Digest(bytes)) != _draftSong.Hash)
+            throw new InvalidDataException(PackString("Changed"));
         var preview = await Task.Run(() => UploadPreview.Read(bytes));
         if (_disposed || !Ready || session != TimingUploadPage.SessionVersion) { preview.Cover?.Dispose(); return; }
         _file = bytes;
         _preview = preview;
+        if (_draftSong != null)
+        {
+            Description = _draftSong.Description;
+            TagPicker = new ChartTagPicker(_draftSong.Tags.GetValueOrDefault(0) ?? []);
+            _ = TagPicker.LoadAsync(_lifetime.Token);
+            IsDetailsStep = true;
+        }
         FileName = Path.GetFileName(path);
         OnPropertyChanged(string.Empty);
         UpdateStatus();
@@ -634,6 +638,15 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
     private Task PublishAsync() => !CanPublish ? Task.CompletedTask : RunAsync(async () =>
     {
         if (IsReplay) return;
+        if (_draftSong != null)
+        {
+            if (_session != _initialSession || _session != TimingUploadPage.SessionVersion)
+                throw new InvalidOperationException(I18nService.Instance["HubX_Login"]);
+            _draftSong.Description = Description.Trim();
+            _draftSong.Tags = TagPicker!.Collect();
+            EndTrack?.Invoke(null,null);
+            return;
+        }
         Publishing = true;
         OnPropertyChanged(nameof(PublishLabel));
         try

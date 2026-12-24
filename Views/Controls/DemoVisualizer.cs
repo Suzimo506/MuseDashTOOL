@@ -9,13 +9,23 @@ namespace MdModManager.Views.Controls;
 public sealed class DemoVisualizer : Control
 {
     private static readonly IBrush Track = new ImmutableSolidColorBrush(0x42FFFFFF);
-    private static readonly IBrush Fill = new ImmutableSolidColorBrush(0xFFFF88B8);
+    public static readonly StyledProperty<IBrush?> ProgressBrushProperty =
+        AvaloniaProperty.Register<DemoVisualizer, IBrush?>(nameof(ProgressBrush));
+
+    public IBrush? ProgressBrush
+    {
+        get => GetValue(ProgressBrushProperty);
+        set => SetValue(ProgressBrushProperty, value);
+    }
+
+    static DemoVisualizer() => AffectsRender<DemoVisualizer>(ProgressBrushProperty);
+
     private static readonly uint[] Colors = [0xFF8DBC, 0xFFA5D9, 0xD3ACFF, 0xA6BFFF, 0x8FE9FF];
     private static readonly IBrush[] Dim = Palette(0x30);
     private static readonly IBrush[] Body = Palette(0x70);
     private static readonly IBrush[] Peak = Palette(0xCF);
-    private static readonly IBrush[][] WeeklyRows = [Palette(0x39), Palette(0x2A), Palette(0x1D), Palette(0x12)];
-    private static readonly IBrush[][] WeeklyTips = [Palette(0x5C), Palette(0x45), Palette(0x36), Palette(0x28)];
+    private static readonly IBrush[][] WeeklyShades = Enumerable.Range(0, 33)
+        .Select(i => Palette((uint)(i * 3))).ToArray();
     private static IBrush[] Palette(uint alpha) =>
         Colors.Select(rgb => new ImmutableSolidColorBrush((alpha << 24) | rgb)).ToArray();
 
@@ -54,7 +64,7 @@ public sealed class DemoVisualizer : Control
             if (_progress <= 0) return;
             var bar = new Rect(0, h - 3, w, 3);
             context.DrawRectangle(Track, null, bar);
-            context.DrawRectangle(Fill, null, bar.WithWidth(w * _progress));
+            context.DrawRectangle(ProgressBrush, null, bar.WithWidth(w * _progress));
             return;
         }
 
@@ -91,29 +101,39 @@ public sealed class DemoVisualizer : Control
 
     private static void DrawWeeklyBackground(DrawingContext context, double w, double h, float[] levels)
     {
-        // Interpolate the real bands across the card, with bass in the middle.
-        double span = w / 2 - 8;
-        int columns = Math.Clamp((int)(span / 9), 3, 40);
-        double step = span / columns;
-        double size = step * .68;
-        int rows = Math.Clamp((int)(h * .84 / step), 2, 24);
+        // Blend in a little of the whole spectrum so a quiet band doesn't split
+        // the background in two. Silence still clears the card completely.
+        double energy = 0;
+        foreach (float value in levels) energy += value * value;
+        if (energy == 0) return;
+        double rms = Math.Sqrt(energy / levels.Length);
+        int columns = Math.Clamp((int)((w - 16) / 7), 3, 112);
+        double step = (w - 16) / columns;
+        double size = step * .63;
+        double rows = Math.Min(24, (h - 12) * .78 / step);
         for (int i = 0; i < columns; i++)
         {
             double t = i / (double)(columns - 1);
-            double band = t * (levels.Length - 1);
+            double band = (1 - t) * (levels.Length - 1);
             int left = (int)band;
             float next = levels[Math.Min(left + 1, levels.Length - 1)];
             double level = levels[left] + (next - levels[left]) * (band - left);
-            int count = (int)Math.Round(Math.Sqrt(level) * rows);
-            int index = (int)Math.Round(t * (Colors.Length - 1));
-            double x = (i + .5) * step;
-            for (int row = 0; row < count; row++)
+            double edge = Math.Abs(2 * t - 1);
+            double height = rows * (.38 * rms + .62 * Math.Sqrt(level)) * (.73 + .27 * edge);
+            int index = (int)Math.Round(edge * (Colors.Length - 1));
+            double x = 8 + (i + .5) * step - size / 2;
+            for (int row = 0; row < height; row++)
             {
-                int shade = row * WeeklyRows.Length / rows;
-                var brush = (row == count - 1 ? WeeklyTips : WeeklyRows)[shade][index];
-                double y = h - 4 - size - row * step;
-                context.DrawRectangle(brush, null, new Rect(w / 2 - x - size / 2, y, size, size), 1.4, 1.4);
-                context.DrawRectangle(brush, null, new Rect(w / 2 + x - size / 2, y, size, size), 1.4, 1.4);
+                // Keep the strongest color below the metadata. Crossfade the
+                // crest between adjacent cells rather than snapping whole rows.
+                double y = h - 6 - size - row * step;
+                double fade = Math.Clamp((y - h / 2 - 34) / Math.Clamp(h / 2 - 46, 8, 24), 0, 1);
+                double depth = height - row;
+                double crest = Math.Max(0, 1 - Math.Abs(depth - 1));
+                double intensity = (.11 + .49 * fade) * (Math.Min(depth, 1) + .65 * crest);
+                int shade = (int)Math.Round(intensity * (WeeklyShades.Length - 1));
+                if (shade > 0)
+                    context.DrawRectangle(WeeklyShades[shade][index], null, new Rect(x, y, size, size), 1, 1);
             }
         }
     }

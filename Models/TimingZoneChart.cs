@@ -3,7 +3,11 @@ using System.Text.Json.Serialization;
 
 namespace MdModManager.Models;
 
-public sealed record AvatarRef(string ChartId, int Slot, string? Name);
+public sealed record AvatarRef(string ChartId, int Slot, string? Name)
+{
+    internal LobbyAvatarSource? Lobby { get; init; }
+    internal bool LocalOnly { get; init; }
+}
 
 // 使用公共下载队列所需的基础字段，专区信息仅由专区接口提供。
 public sealed class TimingZoneChart : MdmcChart
@@ -11,11 +15,28 @@ public sealed class TimingZoneChart : MdmcChart
     [JsonPropertyName("zoneMatch")] public bool ZoneMatch { get; set; }
     [JsonIgnore] public bool IsLobby { get; internal set; }
     [JsonIgnore] public bool ShowZoneStats => !IsLobby || ZoneMatch;
+    // 单个难度匹配仅用于显示统计。举报和发言需要已上架的同一谱包。
+    [JsonPropertyName("zonePublished")] public bool ZonePublished { get; set; }
+    [JsonIgnore] public bool CanInteract => !IsLobby || ZonePublished;
     [JsonIgnore] public bool CommunityEnabled { get; internal set; }
     private bool _liked, _liking;
-    [JsonIgnore] public bool Liked { get => _liked; internal set => SetProperty(ref _liked, value); }
+    [JsonIgnore] public bool Liked
+    {
+        get => _liked;
+        internal set
+        {
+            if (!SetProperty(ref _liked, value) || value || LikedAt == null) return;
+            LikedAt = null;
+            OnPropertyChanged(nameof(LikeTime));
+        }
+    }
     [JsonIgnore] public bool Liking { get => _liking; internal set => SetProperty(ref _liking, value); }
     internal int? LikesSession { get; set; }
+    internal long LikeRevision { get; set; }
+    [JsonPropertyName("likedAt")] public long? LikedAt { get; set; }
+    [JsonIgnore] public string? LikeTime => LikedAt is > 0 and <= 253402300799999
+        ? string.Format(I18nService.Instance["Favorites_LikedAt"], DateTimeOffset.FromUnixTimeMilliseconds(LikedAt.Value).ToLocalTime())
+        : null;
     [JsonIgnore] public bool UseLocalAvatars { get; internal set; }
     [JsonPropertyName("chartUid")] public long Uid { get; set; }
     [JsonPropertyName("description")] public string? Description { get; set; }
@@ -45,6 +66,8 @@ public sealed class TimingZoneChart : MdmcChart
 
     [JsonPropertyName("uploader")]
     public string Uploader { get; set; } = I18nService.Instance["Common_Unknown"];
+
+    [JsonPropertyName("motionSha")] public string? MotionSha { get; set; }
 
     [JsonPropertyName("hasPreview")]
     public bool HasPreview { get; set; }

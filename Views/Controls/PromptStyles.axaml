@@ -48,11 +48,11 @@
         <Setter Property="Background" Value="{DynamicResource SvgIconHoverBrush}"/>
         <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
     </Style>
-    <Style Selector="Button.danger">
+    <Style Selector="Button.action.danger">
         <Setter Property="Background" Value="{DynamicResource SoftDangerBrush}"/>
         <Setter Property="Foreground" Value="#27121B"/>
     </Style>
-    <Style Selector="Button.danger:pointerover /template/ ContentPresenter">
+    <Style Selector="Button.action.danger:pointerover /template/ ContentPresenter">
         <Setter Property="Background" Value="#FFABBA"/>
         <Setter Property="Foreground" Value="#27121B"/>
     </Style>

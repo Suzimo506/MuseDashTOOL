@@ -25,7 +25,13 @@
     <Style Selector="Button.storyArrow:pointerover, Button.storyArrow:focus-visible">
         <Setter Property="Opacity" Value="1"/>
     </Style>
+    <Style Selector="Button.storyArrow Path">
+        <Setter Property="Stroke" Value="White"/>
+    </Style>
+    <Style Selector="Button.storyArrow:pressed Path">
+        <Setter Property="Stroke" Value="{DynamicResource SvgIconContrastBrush}"/>
+    </Style>
     <Style Selector="Button.storyArrow:pressed">
-        <Setter Property="Background" Value="#B898285F"/>
+        <Setter Property="Background" Value="{DynamicResource ThemeAccentBrushPressed}"/>
     </Style>
 </Styles>

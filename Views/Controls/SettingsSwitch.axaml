@@ -1,0 +1,51 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        <Style Selector="CheckBox.Switch">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="MinWidth" Value="42"/>
+            <Setter Property="MinHeight" Value="34"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid Background="Transparent">
+                        <Border Name="Track" Background="{DynamicResource ControlBgBrush}" CornerRadius="12"
+                                Width="42" Height="24" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <BrushTransition Property="Background" Duration="0:0:0.16"/>
+                                    <BrushTransition Property="BorderBrush" Duration="0:0:0.16"/>
+                                </Transitions>
+                            </Border.Transitions>
+                            <Border Name="Thumb" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                    Width="16" Height="16" CornerRadius="8" Margin="3,0" Background="{DynamicResource CardTextSubBrush}">
+                                <Border.Transitions>
+                                    <Transitions>
+                                        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.17" Easing="CubicEaseOut"/>
+                                        <BrushTransition Property="Background" Duration="0:0:0.16"/>
+                                    </Transitions>
+                                </Border.Transitions>
+                            </Border>
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="CheckBox.Switch /template/ Border#Thumb">
+            <Setter Property="RenderTransform" Value="translateX(0px)"/>
+        </Style>
+        <Style Selector="CheckBox.Switch:checked /template/ Border#Thumb">
+            <Setter Property="Background" Value="{DynamicResource SvgIconContrastBrush}"/>
+            <Setter Property="RenderTransform" Value="translateX(18px)"/>
+        </Style>
+        <Style Selector="CheckBox.Switch:checked /template/ Border#Track">
+            <Setter Property="Background" Value="{DynamicResource ThemeAccentBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
+        </Style>
+        <Style Selector="CheckBox.Switch:pointerover /template/ Border#Track">
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrushPointerOver}"/>
+        </Style>
+        <Style Selector="CheckBox.Switch:focus-visible /template/ Border#Track">
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeTextMainBrush}"/>
+        </Style>
+        <Style Selector="CheckBox.Switch:disabled">
+            <Setter Property="Opacity" Value="0.55"/>
+        </Style>
+</Styles>

@@ -101,13 +101,9 @@ public partial class AlbumDetailViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(CanLoadPrev))]
     [NotifyCanExecuteChangedFor(nameof(LoadNextPageCommand))]
     [NotifyCanExecuteChangedFor(nameof(LoadLastPageCommand))]
+    [NotifyPropertyChangedFor(nameof(ShowPageBar))]
     private int _totalPages = 1;
-
-    [ObservableProperty]
-    private string _jumpPageText = string.Empty;
-
-    [ObservableProperty]
-    private bool _isEditingPageNumber;
+    public bool ShowPageBar => TotalPages > 1;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ViewModeToolTip))]
@@ -202,7 +198,6 @@ public partial class AlbumDetailViewModel : ObservableObject, IDisposable
         }
         CurrentPage = 1;
         TotalPages = 1;
-        JumpPageText = "1";
         RequestedScrollY = null;
 
         IsEmpty = false;
@@ -325,7 +320,6 @@ public partial class AlbumDetailViewModel : ObservableObject, IDisposable
         SubCategoryListRightColumn.Clear();
 
         RequestedScrollY = null;
-        IsEditingPageNumber = false;
         IsLoading = false;
         IsEmpty = false;
         StatusMessage = string.Empty;
@@ -629,25 +623,10 @@ public partial class AlbumDetailViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void StartEditPage() { JumpPageText = CurrentPage.ToString(); IsEditingPageNumber = true; }
-
-    [RelayCommand]
-    private void CancelEditPage() { IsEditingPageNumber = false; JumpPageText = ""; }
-
-    [RelayCommand]
-    private async Task JumpPageAsync()
+    private Task JumpPageAsync(int page)
     {
-        IsEditingPageNumber = false;
-        if (int.TryParse(JumpPageText.Trim(), out int page))
-        {
-            page = Math.Max(1, Math.Min(page, TotalPages));
-            if (page != CurrentPage)
-            {
-                CurrentPage = page;
-                await ReloadAsync();
-            }
-        }
-        JumpPageText = "";
+        CurrentPage = page;
+        return ReloadAsync();
     }
 
     [RelayCommand]

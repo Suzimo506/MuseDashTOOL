@@ -3,7 +3,9 @@
              x:Class="MdModManager.Views.Controls.ZoneLikeButton" x:DataType="models:TimingZoneChart">
     <UserControl.Styles>
         <Style Selector="Button.like">
-            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="Padding" Value="7,4"/>
+            <Setter Property="MinHeight" Value="28"/>
+            <Setter Property="MinWidth" Value="44"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource CardTextSubBrush}"/>
@@ -17,44 +19,44 @@
             </Setter>
         </Style>
         <Style Selector="Button.like PathIcon">
+            <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}"/>
             <Setter Property="Width" Value="14"/>
             <Setter Property="Height" Value="14"/>
         </Style>
         <Style Selector="Button.like.active">
             <Setter Property="ToolTip.Tip" Value="{Binding [Zone_Unlike], Source={x:Static i18n:I18nService.Instance}}"/>
         </Style>
-        <Style Selector="Button.like:pointerover, Button.like.active">
-            <Setter Property="Background" Value="#25FF669F"/>
-            <Setter Property="Foreground" Value="#FF85B4"/>
+        <Style Selector="Button.like:pointerover, Button.like:focus-visible, Button.like.active">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}"/>
         </Style>
         <Style Selector="Button.like:disabled"><Setter Property="Opacity" Value="0.6"/></Style>
         <Style Selector=":is(UserControl).detail Button.like">
-            <Setter Property="Foreground" Value="#FF6989"/>
-            <Setter Property="Background" Value="#16FF416D"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource NavHoverBrush}"/>
             <Setter Property="Padding" Value="10,6"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="MinWidth" Value="54"/>
             <Setter Property="MinHeight" Value="32"/>
         </Style>
         <Style Selector=":is(UserControl).detail Button.like PathIcon">
-            <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}"/>
             <Setter Property="Width" Value="17"/>
             <Setter Property="Height" Value="17"/>
         </Style>
         <Style Selector=":is(UserControl).detail Button.like.active">
-            <Setter Property="Foreground" Value="#FF5179"/>
-            <Setter Property="Background" Value="#28FF416D"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource NavPressedBrush}"/>
         </Style>
         <Style Selector=":is(UserControl).detail Button.like:pointerover, :is(UserControl).detail Button.like:focus-visible">
-            <Setter Property="Background" Value="#40FF416D"/>
+            <Setter Property="Background" Value="{DynamicResource AccentBorderBrush}"/>
         </Style>
     </UserControl.Styles>
     <Button IsHitTestVisible="{Binding !IsLobby}" Focusable="{Binding !IsLobby}" Classes="like" Classes.active="{Binding Liked}" Cursor="Hand" Click="OnLike" IsEnabled="{Binding !Liking}"
-            AutomationProperties.Name="{Binding [Detail_Likes], Source={x:Static i18n:I18nService.Instance}}">
+            ToolTip.Tip="{Binding LikeTime}" AutomationProperties.Name="{Binding [Detail_Likes], Source={x:Static i18n:I18nService.Instance}}">
         <StackPanel Orientation="Horizontal" Spacing="6">
             <PathIcon IsVisible="{Binding !Liked}" Data="F0 M12 21L3 12C-4 4 6-2 12 5C18-2 28 4 21 12Z M12 18L4.5 10.5C0 5 7 1 12 8C17 1 24 5 19.5 10.5Z"/>
             <PathIcon IsVisible="{Binding Liked}" Data="M12 21L3 12C-4 4 6-2 12 5C18-2 28 4 21 12Z"/>
-            <TextBlock VerticalAlignment="Center" Text="{Binding LikesCount}"/>
+            <TextBlock VerticalAlignment="Center" Foreground="{Binding $parent[Button].Foreground}" Text="{Binding LikesCount}"/>
         </StackPanel>
     </Button>
 </UserControl>

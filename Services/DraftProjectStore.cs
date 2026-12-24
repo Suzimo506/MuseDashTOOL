@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 
 namespace MdModManager.Services;
 
-public sealed record DraftDifficulty(string Name, string Level, string Charter, string Scene);
+public sealed record DraftDifficulty(string Name, string Level, string Charter, string Scene, string SceneEgg = "none");
 
 public sealed record DraftProject(
     string Manifest, string Title, string Artist, string Charter, string Scene, decimal Bpm,
@@ -15,6 +15,11 @@ public sealed record DraftProject(
     IReadOnlyList<DraftDifficulty> Difficulties)
 {
     internal Dictionary<string, string> Versions { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+    public string SceneEgg { get; init; } = "none";
+    public string BattleUi { get; init; } = "default";
+    public string[] SearchTags { get; init; } = [];
+    public string HiddenMode { get; init; } = "CLICK";
+    public string HiddenMessage { get; init; } = "";
 }
 
 public static class DraftProjectStore
@@ -37,6 +42,7 @@ public static class DraftProjectStore
         var assets = project["assets"];
         var charter = Text(meta["charter"]);
         var scene = Text(meta["scene"], "scene_01");
+        var egg = Text(meta["sceneEgg"], "none");
         var modified = File.GetLastWriteTime(manifest);
         var difficulties = new List<DraftDifficulty>();
         var audio = Media(assets?["demoAudioPath"]) ?? Media(assets?["sourceAudioPath"]);
@@ -52,13 +58,21 @@ public static class DraftProjectStore
             }
             difficulties.Add(new DraftDifficulty(Text(item?["name"], Text(item?["id"])),
                 Text(item?["levelText"], Text(item?["level"], "?")),
-                Text(item?["charter"], charter), Text(item?["scene"], scene)));
+                Text(item?["charter"], charter), Text(item?["scene"], scene), Text(item?["sceneEgg"], egg)));
             audio ??= Media(item?["sourceAudioPath"]);
         }
         return new DraftProject(manifest, Text(meta["title"], Path.GetFileName(root)), Text(meta["artist"]),
             charter, scene, meta["baseBpm"]?.GetValue<decimal>() ?? 0,
             Media(assets?["coverPath"]) ?? Media(assets?["coverSourcePath"]), audio,
-            Directory.GetCreationTime(root), modified, difficulties) { Versions = versions };
+            Directory.GetCreationTime(root), modified, difficulties)
+        {
+            Versions = versions, SceneEgg = egg, BattleUi = Text(meta["battleUi"], "default"),
+            SearchTags = meta["searchTags"] is JsonArray tags
+                ? tags.Select(t => Text(t)).Where(t => t.Length > 0).ToArray()
+                : DraftKeywords.Parse(Text(meta["searchTags"])),
+            HiddenMode = Text(project["hiddenChart"]?["activationMode"], "CLICK"),
+            HiddenMessage = project["hiddenChart"]?["message"]?.ToString() ?? ""
+        };
 
         string? Media(JsonNode? value)
         {
@@ -101,9 +115,13 @@ public static class DraftProjectStore
         if (Directory.Exists(folder)) throw new IOException();
     }
 
-    public static DraftProject Save(DraftProject original, string title, string artist, string charter,
-        string scene, decimal bpm)
+    public static DraftProject Save(DraftProject original, DraftProject edited)
     {
+        var (title, artist, charter, scene, bpm) = (edited.Title, edited.Artist, edited.Charter, edited.Scene, edited.Bpm);
+        if (edited.Difficulties.Count != original.Difficulties.Count ||
+            edited.Difficulties.Any(d => string.IsNullOrWhiteSpace(d.Level) || string.IsNullOrWhiteSpace(d.Scene) ||
+                d.Level.Any(char.IsControl) || d.Charter.Any(char.IsControl) || d.Scene.Any(char.IsControl)))
+            throw new InvalidDataException(I18nService.Instance["Draft_BadDifficulty"]);
         if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(scene) ||
             new[] { title, artist, charter, scene }.Any(s => s.Any(char.IsControl)))
             throw new InvalidDataException("曲名和场景不能为空，基本信息不能包含换行或控制字符。");
@@ -117,16 +135,29 @@ public static class DraftProjectStore
             throw new InvalidDataException("该工程来自较新的制谱器，请在制谱器内修改。");
 
         var meta = project["metadata"]!;
-        var oldCharter = Text(meta["charter"]);
         meta["title"] = title;
         meta["artist"] = artist;
         meta["charter"] = charter;
         meta["baseBpm"] = bpm;
         meta["scene"] = scene;
+        if (edited.SceneEgg != original.SceneEgg) meta["sceneEgg"] = edited.SceneEgg;
+        if (edited.BattleUi != original.BattleUi) meta["battleUi"] = edited.BattleUi;
+        if (!edited.SearchTags.SequenceEqual(original.SearchTags))
+            meta["searchTags"] = JsonSerializer.SerializeToNode(edited.SearchTags);
+        if (edited.HiddenMode != original.HiddenMode || edited.HiddenMessage != original.HiddenMessage)
+        {
+            var hidden = project["hiddenChart"] ??= new JsonObject();
+            hidden["activationMode"] = edited.HiddenMode;
+            hidden["message"] = edited.HiddenMessage;
+        }
 
         var updates = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-        foreach (var item in Difficulties(project))
+        var charts = Difficulties(project);
+        for (int i = 0; i < charts.Count; i++)
         {
+            var item = charts[i]!;
+            var before = original.Difficulties[i];
+            var after = edited.Difficulties[i];
             var path = ChartPath(root, item);
             var bytes = CheckedBytes(path, original);
             var content = Utf8.GetString(bytes);
@@ -134,12 +165,24 @@ public static class DraftProjectStore
             content = content[bom.Length..];
             if (string.IsNullOrWhiteSpace(content)) throw new InvalidDataException("工程存在空的 BMS 文件，请先在制谱器中修复。");
 
-            // 单独指定的谱师和场景优先于工程默认值。
-            if (Text(item?["charter"]) == oldCharter) item!["charter"] = charter;
-            content = SetHeader(content, "TITLE", title);
-            content = SetHeader(content, "ARTIST", artist);
-            content = SetHeader(content, "BPM", bpm.ToString("0.###", CultureInfo.InvariantCulture));
-            content = SetHeader(content, "GENRE", Text(item?["scene"], scene));
+            // Preserve independent overrides when the project defaults change.
+            if (before.Charter != after.Charter || original.Charter != charter)
+                item["charter"] = after.Charter;
+            if (before.Scene != after.Scene || original.Scene != scene)
+                item["scene"] = after.Scene;
+            if (before.SceneEgg != after.SceneEgg || original.SceneEgg != edited.SceneEgg)
+                item["sceneEgg"] = after.SceneEgg;
+            if (before.Level != after.Level)
+            {
+                item["levelText"] = after.Level;
+                if (int.TryParse(after.Level, NumberStyles.Integer, CultureInfo.InvariantCulture, out int number))
+                    item["level"] = number;
+                content = SetHeader(content, "PLAYLEVEL", after.Level);
+            }
+            if (original.Title != title) content = SetHeader(content, "TITLE", title);
+            if (original.Artist != artist) content = SetHeader(content, "ARTIST", artist);
+            if (original.Bpm != bpm) content = SetHeader(content, "BPM", bpm.ToString("0.###", CultureInfo.InvariantCulture));
+            if (before.Scene != after.Scene) content = SetHeader(content, "GENRE", after.Scene);
             if (!updates.TryAdd(path, Utf8.GetBytes(bom + content)))
                 throw new InvalidDataException("多个难度引用了同一 BMS 文件，请在制谱器中检查。");
         }

@@ -1,9 +1,18 @@
 using System.Text.Json;
+using Avalonia.Media;
 using MDEN.Protocol.Messages.Lobby;
+using MdModManager.Models;
 
 namespace MdModManager.Services;
 
-public sealed record MatchPlayer(int Rank, string Name, string Score, string Accuracy, string Judgements, bool IsSelf, bool FC);
+public sealed record MatchPlayer(int Rank, string Name, string Score, string Accuracy, bool IsSelf, bool FC,
+    ushort Perfects, ushort Greats, ushort Earlies, ushort Lates, ushort Misses, AvatarRef? Portrait, int? GirlIndex)
+{
+    public bool First => Rank == 1;
+    public string Initial => string.IsNullOrWhiteSpace(Name) ? "?" : System.Globalization.StringInfo.GetNextTextElement(Name.TrimStart());
+    public IImage? Character => GameArtwork.Character(GirlIndex ?? -1);
+    public string Judgements => $"Perfect {Perfects} / Great {Greats} / Early {Earlies} / Late {Lates} / Miss {Misses}";
+}
 public sealed record LocalMatch(string Song, string Room, string Date, string Level, string Rank, string Accuracy,
     string Score, bool First, bool FC, IReadOnlyList<MatchPlayer> Players);
 
@@ -30,8 +39,9 @@ internal static class LocalCareer
                 var details = players.OrderBy(p => p.Rank).Select(p =>
                 {
                     var r = p.Result;
-                    return new MatchPlayer(p.Rank, p.Name ?? "—", r.Score.ToString("N0"), $"{r.Accuracy:0.00}%",
-                        $"P {r.Perfects}    G {r.Greats}    M {r.Misses}", p == mine, r.FC);
+                    return new MatchPlayer(p.Rank, p.Name ?? "?", r.Score.ToString("N0"), $"{r.Accuracy:0.00}%",
+                        p == mine, r.FC, r.Perfects, r.Greats, r.Earlies, r.Lates, r.Misses,
+                        LobbyAvatarLoader.ForHistory(r.Uid, p.AvatarName), p.GirlIndex);
                 }).ToArray();
                 var self = details.FirstOrDefault(p => p.IsSelf);
                 var at = DateTimeOffset.FromUnixTimeSeconds(s.FinishedAt).LocalDateTime;

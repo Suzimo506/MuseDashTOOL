@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+         xmlns:i18n="using:MdModManager.Services" xmlns:controls="using:MdModManager.Views.Controls"
+         x:Class="MdModManager.Views.Controls.ListSearchBox" x:Name="Field" x:DataType="controls:ListSearchBox"
+         MinHeight="42" FontSize="14" VerticalAlignment="Center">
+    <UserControl.Styles>
+        <Style Selector="Button.searchSubmit">
+            <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Background="{TemplateBinding Background}" CornerRadius="10"
+                                      Content="{TemplateBinding Content}"
+                                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                      Padding="12,0"/>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.searchSubmit:pointerover, Button.searchSubmit:focus-visible">
+            <Setter Property="Background" Value="{DynamicResource SvgIconHoverBrush}"/>
+        </Style>
+        <Style Selector="Button.searchSubmit:pressed">
+            <Setter Property="Background" Value="{DynamicResource SvgIconPressedBrush}"/>
+        </Style>
+        <Style Selector="Button.searchSubmit:disabled">
+            <Setter Property="Opacity" Value="0.55"/>
+        </Style>
+    </UserControl.Styles>
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <TextBox x:Name="Input" Text="{Binding #Field.Text, Mode=TwoWay}" Watermark="{Binding #Field.Watermark}"
+                 MaxLength="{Binding #Field.MaxLength}" IsReadOnly="{Binding #Field.IsReadOnly}"
+                 MinHeight="{Binding #Field.MinHeight}" Padding="12,4" VerticalContentAlignment="Center"
+                 KeyDown="InputKeyDown">
+            <TextBox.InnerRightContent>
+                <Button Theme="{StaticResource PagingIconBtn}" Click="Reset" Padding="8,5" Margin="0,0,4,0"
+                        IsEnabled="{Binding !#Field.IsReadOnly}"
+                        IsVisible="{Binding #Field.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                        AutomationProperties.Name="{Binding [Search_Clear], Source={x:Static i18n:I18nService.Instance}}"
+                        ToolTip.Tip="{Binding [Search_Clear], Source={x:Static i18n:I18nService.Instance}}">
+                    <PathIcon Width="13" Height="13" Foreground="{DynamicResource SvgIconBrush}"
+                              Data="M3 1L10 8L17 1L19 3L12 10L19 17L17 19L10 12L3 19L1 17L8 10L1 3Z"/>
+                </Button>
+            </TextBox.InnerRightContent>
+        </TextBox>
+        <Button Grid.Column="1" Classes="searchSubmit" Click="Submit" MinWidth="68" VerticalAlignment="Stretch"
+                IsEnabled="{Binding !#Field.IsReadOnly}"
+                AutomationProperties.Name="{Binding [Search_Go], Source={x:Static i18n:I18nService.Instance}}">
+            <TextBlock Text="{Binding [Search_Go], Source={x:Static i18n:I18nService.Instance}}"
+                       FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource SvgIconContrastBrush}"/>
+        </Button>
+    </Grid>
+</UserControl>

@@ -44,43 +44,23 @@ public partial class ChartManagerView : UserControl
 
                         vm.RequestedScrollY = null;
                     }
-
-                    if (args.PropertyName == nameof(ChartManagerViewModel.IsEditingPageNumber)
-                        && vm.IsEditingPageNumber)
-                    {
-                        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                        {
-                            var tb = this.FindControl<TextBox>("PageJumpTextBox_Top")
-                                ?? this.FindControl<TextBox>("PageJumpTextBox_Bottom");
-                            if (tb != null)
-                            {
-                                tb.Focus();
-                                tb.SelectAll();
-                            }
-                        }, Avalonia.Threading.DispatcherPriority.Loaded);
-                    }
                 };
             }
         };
     }
     
+    private async void OpenFilters(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ChartManagerViewModel vm || TopLevel.GetTopLevel(this) is not Window owner) return;
+        var dialog = new ZoneFilterDialog(vm.Filter, local: true);
+        var filter = await dialog.ShowDialog<ZoneFilter?>(owner);
+        if (filter != null && IsLoaded && DataContext == vm) vm.Filter = filter;
+    }
+
     private void OnBackgroundPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         var topLevel = TopLevel.GetTopLevel(this);
         topLevel?.FocusManager?.ClearFocus();
-    }
-    
-    private void OnSearchIconPointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        var point = e.GetCurrentPoint(sender as Avalonia.Visual);
-        if (point.Properties.IsRightButtonPressed)
-        {
-            if (DataContext is ChartManagerViewModel vm)
-            {
-                vm.ClearSearchCommand.Execute(null);
-            }
-            e.Handled = true;
-        }
     }
     
     private void DragOver(object? sender, DragEventArgs e)
@@ -174,22 +154,6 @@ public partial class ChartManagerView : UserControl
         if (DataContext is ChartManagerViewModel cvm)
         {
             await cvm.ImportChartAsync(filePath);
-        }
-    }
-
-    private void OnPageNumberClick(object? sender, PointerPressedEventArgs e)
-    {
-        if (DataContext is ChartManagerViewModel vm)
-        {
-            vm.StartEditPageCommand.Execute(null);
-        }
-    }
-
-    private void OnPageJumpLostFocus(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is ChartManagerViewModel vm)
-        {
-            vm.JumpPageCommand.Execute(null);
         }
     }
 

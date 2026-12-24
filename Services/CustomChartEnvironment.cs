@@ -6,7 +6,7 @@ internal sealed record CustomChartEnvironment(string? LoaderVersion, bool HasCor
     bool HasBetterMd, bool HasRuntime)
 {
     // 与自制谱安装包中的 MelonLoader 对齐，不提示新版用户降级。
-    public static readonly Version MinimumVersion = new(0, 7, 3);
+    public static readonly Version MinimumVersion = new(0, 7, 5);
     public bool VersionKnown => Version.TryParse(NumericVersion, out _);
     public string? NumericVersion => LoaderVersion?.Trim().TrimStart('v', 'V').Split('-', '+')[0];
     public bool VersionSupported => Version.TryParse(NumericVersion, out var version) && version >= MinimumVersion;

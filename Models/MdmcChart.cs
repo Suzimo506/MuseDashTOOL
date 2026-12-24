@@ -29,6 +29,9 @@ public class MdmcSheet : ChartFeatureSource
 
 public partial class MdmcChart : ChartFeatureSource
 {
+    private ChartDownloadFeedback? _downloadFeedback;
+    [JsonIgnore] public ChartDownloadFeedback DownloadFeedback => _downloadFeedback ??= ChartDownloadFeedback.For(Id);
+
     [JsonIgnore] public ChartFeatures DisplayFeatures =>
         this is TimingZoneChart { ShowZoneStats: false } ? default : Features;
 

@@ -8,7 +8,8 @@
              x:DataType="vm:ReplayManagerViewModel"
              DragDrop.AllowDrop="True">
     <UserControl.Styles>
-        <Style Selector="Button.Import, Button.Folder, Button.Delete">
+        <StyleInclude Source="/Views/Controls/ReplayFilterStyles.axaml"/>
+        <Style Selector="Button.Delete">
             <Setter Property="Height" Value="38"/>
             <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource CardTextMainBrush}"/>
@@ -18,25 +19,6 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
-        </Style>
-        <Style Selector="Button.Import">
-            <Setter Property="Padding" Value="16,0"/>
-            <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-        </Style>
-        <Style Selector="Button.Import:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource SvgIconHoverBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
-        </Style>
-        <Style Selector="Button.Import:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource SvgIconPressedBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
-        </Style>
-        <Style Selector="Button.Folder:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/>
         </Style>
         <Style Selector="Button.Delete">
             <Setter Property="Width" Value="32"/>
@@ -67,39 +49,28 @@
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
         </Style>
     </UserControl.Styles>
-    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="14">
-        <StackPanel Orientation="Horizontal" Spacing="11" VerticalAlignment="Center">
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="11" Margin="0,0,0,16">
             <PathIcon Classes="PageMark"/>
             <TextBlock Text="{Binding [Replay_Title], Source={x:Static i18n:I18nService.Instance}}"
                        FontSize="24" FontWeight="Bold" HorizontalAlignment="Left" Foreground="{DynamicResource ThemeTextMainBrush}"/>
         </StackPanel>
-        <TextBlock Grid.Row="1" Margin="0,-8,0,0" Text="{Binding [Replay_Help], Source={x:Static i18n:I18nService.Instance}}"
-                   FontSize="13" Foreground="{DynamicResource ThemeTextSubBrush}" TextWrapping="Wrap"/>
-        <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10">
-            <TextBox Text="{Binding SearchText, Mode=TwoWay}" Watermark="{Binding [Replay_Search], Source={x:Static i18n:I18nService.Instance}}"
-                     Foreground="{DynamicResource CardTextMainBrush}" Background="{DynamicResource ControlBgBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" Height="38" Padding="10,0" VerticalContentAlignment="Center">
-                <TextBox.InnerLeftContent>
-                    <PathIcon Data="M10 2A8 8 0 1 0 14.9 16.3L20.6 22L22 20.6L16.3 14.9A8 8 0 0 0 10 2ZM10 4A6 6 0 1 1 10 16A6 6 0 1 1 10 4Z"
-                              Width="16" Height="16" Margin="12,0,0,0" Foreground="{DynamicResource ThemeTextSubBrush}"/>
-                </TextBox.InnerLeftContent>
-            </TextBox>
-            <Button Classes="Import" Grid.Column="1" Click="OnImportClick" IsEnabled="{Binding CanEdit}">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Path Classes="ActionGlyph" Data="{StaticResource ActionImport}" Width="16" Height="16" Stroke="{DynamicResource SvgIconContrastBrush}"/>
-                    <TextBlock Text="{Binding [Replay_Import], Source={x:Static i18n:I18nService.Instance}}" FontSize="14"
-                               Foreground="{DynamicResource SvgIconContrastBrush}" VerticalAlignment="Center"/>
-                </StackPanel>
-            </Button>
-            <Button Grid.Column="2" Classes="Folder" Width="38" Command="{Binding OpenFolderCommand}" IsEnabled="{Binding CanEdit}"
-                    AutomationProperties.Name="{Binding [Replay_OpenFolder], Source={x:Static i18n:I18nService.Instance}}"
-                    ToolTip.Tip="{Binding [Replay_OpenFolder], Source={x:Static i18n:I18nService.Instance}}">
-                <Path Classes="ActionGlyph" Data="{StaticResource ActionFolder}" Width="18" Height="18"/>
-            </Button>
-            <Button Grid.Column="3" Theme="{StaticResource RefreshButton}"
-                    ToolTip.Tip="{Binding [Str_108], Source={x:Static i18n:I18nService.Instance}}"
-                    AutomationProperties.Name="{Binding [Str_108], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding RefreshCommand}" IsEnabled="{Binding CanEdit}"/>
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+            <controls:ListSearchBox FilterCommand="{Binding FirstCommand}" Text="{Binding SearchText, Mode=TwoWay}" Watermark="{Binding [Replay_Search], Source={x:Static i18n:I18nService.Instance}}"/>
+            <StackPanel Grid.Column="1" Classes="listActions">
+                <ComboBox Classes="replayFilter" Classes.filtered="{Binding BadgeFilter.Active}"
+                          ItemsSource="{x:Static models:ReplayBadgeFilter.Choices}" SelectedItem="{Binding BadgeFilter, Mode=TwoWay}"/>
+                <Button Classes="ToolbarActionBtn" Click="OnImportClick" IsEnabled="{Binding CanEdit}"
+                    AutomationProperties.Name="{Binding [Replay_Import], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Replay_Import], Source={x:Static i18n:I18nService.Instance}}">
+                    <Path Classes="ActionGlyph" Data="{StaticResource ActionImport}"/>
+                </Button>
+                <Button Classes="ToolbarActionBtn" Command="{Binding OpenFolderCommand}" IsEnabled="{Binding CanEdit}"
+                    AutomationProperties.Name="{Binding [Replay_OpenFolder], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Replay_OpenFolder], Source={x:Static i18n:I18nService.Instance}}">
+                    <Path Classes="ActionGlyph" Data="{StaticResource ActionFolder}"/>
+                </Button>
+            </StackPanel>
         </Grid>
-        <Grid Grid.Row="3">
+        <Grid Grid.Row="2">
             <ScrollViewer Name="ReplayScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <ItemsControl ItemsSource="{Binding Replays}" Margin="0,1,9,1">
                     <ItemsControl.ItemTemplate>
@@ -132,9 +103,9 @@
                            HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource ThemeTextSubBrush}"/>
             </StackPanel>
         </Grid>
-        <Grid Name="ReplayFooter" Grid.Row="4" ColumnDefinitions="*,Auto,*" ColumnSpacing="12">
+        <Grid Name="ReplayFooter" Grid.Row="3" Margin="0,14,0,0" ColumnDefinitions="*,Auto,*" ColumnSpacing="12">
             <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Status}" VerticalAlignment="Center"/>
-            <controls:PageNavigator Grid.Column="1"
+            <controls:PageNavigator JumpCommand="{Binding JumpPageCommand}" Grid.Column="1" IsVisible="{Binding ShowPageBar}"
                 Page="{Binding CurrentPage}" TotalPages="{Binding TotalPages}"
                 CanPrevious="{Binding CanPrevious}" CanNext="{Binding CanNext}"
                 FirstCommand="{Binding FirstCommand}" PreviousCommand="{Binding PreviousCommand}"

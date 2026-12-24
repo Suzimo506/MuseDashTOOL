@@ -9,32 +9,49 @@ public partial class CustomChartSetupDialog : Window
 {
     public CustomChartSetupDialog() => InitializeComponent();
 
-    internal CustomChartSetupDialog(CustomChartEnvironment env) : this()
+    private static string T(string zh,string en) => I18nService.Instance.CurrentLanguage=="en-US" ? en : zh;
+    private bool _required;
+    internal bool InstallBetterMd => ModChoice.IsEnabled && ModChoice.IsChecked == true;
+    internal bool Migrate => MigrationRow.IsVisible && MigrationChoice.IsChecked == true;
+
+    internal CustomChartSetupDialog(CustomChartEnvironment env,bool migration=false) : this()
     {
-        var en = I18nService.Instance.CurrentLanguage == "en-US";
-        string T(string zh, string english) => en ? english : zh;
-        Title = Heading.Text = T("自制谱环境检查", "Custom chart setup");
-        var minimum = CustomChartEnvironment.MinimumVersion;
-        Summary.Text = env.Ready ? T("所需组件均已安装。", "All required components are installed.")
-            : env.NeedsCore ? T($"需要 MelonLoader {minimum} 或更高版本，仅安装缺失或不兼容的组件。",
-                $"Requires MelonLoader {minimum} or later. Only missing or incompatible components will be installed.")
-            : T("仅补齐缺失的组件，保留已安装的版本。", "Only missing components will be installed.");
-        EntryLabel.Text = T("加载入口", "Loader entry");
-        var missing = T("未安装", "Not installed");
-        var installed = T("已安装", "Installed");
-        var loaderStatus = !env.HasCore && env.LoaderVersion == null ? missing
-            : !env.VersionKnown ? T("无法识别版本", "Unknown version")
-            : !env.HasCore ? T($"{env.NumericVersion} · 缺少 net6 核心", $"{env.NumericVersion} · Missing net6 core")
-            : !env.VersionSupported ? T($"{env.NumericVersion} · 版本过低", $"{env.NumericVersion} · Outdated")
-            : env.NumericVersion!;
-        SetStatus(Loader, env.HasCore && env.VersionSupported, loaderStatus);
-        SetStatus(Entry, env.HasEntry, env.HasEntry ? T("已检测到", "Detected") : T("缺少入口文件", "Missing entry DLL"));
-        SetStatus(Mod, env.HasBetterMd, env.HasBetterMd ? installed : missing);
-        SetStatus(Runtime, env.HasRuntime, env.HasRuntime ? installed : missing);
-        Later.Content = T("稍后再说", "Not now");
-        Dismiss.SetValue(Avalonia.Automation.AutomationProperties.NameProperty, T("关闭", "Close"));
-        Later.IsVisible = !env.Ready;
-        Install.Content = env.Ready ? T("完成", "Done") : T("一键安装", "Install now");
+        Title = Heading.Text = T("自制谱环境检查","Custom chart setup");
+        _required = !env.LoaderReady || !env.HasRuntime;
+        Summary.Text = _required ? T("缺失的运行环境已勾选，确认后安装。可选项目可按需调整。",
+            "Missing requirements are selected. Choose any optional items before continuing.")
+            : T("运行环境已就绪，已安装的组件会保留。","Your runtime is ready. Installed components will be kept.");
+        string installed=T("已安装","Installed"), required=T("必须安装","Required"), optional=T("可选","Optional");
+        LoaderHint.Text = env.LoaderReady ? $"v{env.NumericVersion}" :
+            env.NeedsCore ? T($"模组加载器 · 需要 {CustomChartEnvironment.MinimumVersion} 或更高版本",
+                $"Mod loader · requires {CustomChartEnvironment.MinimumVersion} or later") :
+                T("缺少加载入口，将补齐入口文件","Missing loader entry file");
+        RuntimeHint.Text = T("轻量运行库 · 无需安装 SDK","Runtime only · no SDK needed");
+        ModHint.Text = T("在游戏中加载和游玩自制谱","Play custom charts in Muse Dash");
+        LoaderChoice.IsChecked = RuntimeChoice.IsChecked = true;
+        LoaderChoice.IsEnabled = RuntimeChoice.IsEnabled = false;
+        ModChoice.IsEnabled = !env.HasBetterMd;
+        ModChoice.IsChecked = true;
+        MigrationRow.IsVisible = migration;
+        MigrationTitle.Text = T("迁移非 MDM 谱面","Convert legacy charts");
+        MigrationHint.Text = T("打包至 Custom_Albums，校验成功后移除原文件。","Pack into Custom_Albums. Originals are removed after verification.");
+        MigrationStatus.Text = optional;
+        SetStatus(Loader,env.LoaderReady,env.LoaderReady ? installed : required);
+        SetStatus(Runtime,env.HasRuntime,env.HasRuntime ? installed : required);
+        SetStatus(Mod,env.HasBetterMd,env.HasBetterMd ? installed : optional);
+        Later.Content = T("稍后再说","Not now");
+        Dismiss.SetValue(Avalonia.Automation.AutomationProperties.NameProperty,T("关闭","Close"));
+        Later.IsVisible = !env.Ready || migration;
+        Refresh();
+    }
+
+    private void SelectionChanged(object? sender,RoutedEventArgs e) => Refresh();
+    private void Refresh()
+    {
+        if (Install == null) return;
+        bool install = _required || InstallBetterMd;
+        Install.Content = install ? (Migrate ? T("安装并迁移","Install and convert") : T("一键安装","Install now"))
+            : Migrate ? T("开始迁移","Convert charts") : T("完成","Done");
     }
 
     private static void SetStatus(TextBlock label, bool ready, string text)

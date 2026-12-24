@@ -24,8 +24,41 @@ public sealed partial class TimingZoneViewModel(
     private CancellationTokenSource? _request;
     private string _query = "";
     private IList<TimingZoneChart>? _source;
+    private readonly ZonePageCache _pages = new();
+    private string _shownFilter = "";
+    private int _shownRevision = -1;
+    private int _shownSession = -1;
     private bool _uploadEnabled;
     public bool IsLobby { get; private init; }
+    private bool IsFavorites { get; init; }
+    [ObservableProperty] private int _favoriteCount;
+    [ObservableProperty] private bool _needsLogin;
+
+    internal TimingZoneViewModel CreateFavorites() => new(config, notifications, downloads, player) { IsFavorites = true };
+
+    internal void ClearFavorites()
+    {
+        _request?.Cancel();
+        if (_source?.Any(c => c.IsPlaying) == true) player.StopPlayback();
+        _source = null;
+        Charts = [];
+        Page = TotalPages = 1;
+        SearchText = _query = "";
+        FavoriteCount = 0;
+        Message = Hint = "";
+        LoadFailed = TransfersEnabled = false;
+    }
+
+    internal Task UpdateFavoritesAsync()
+    {
+        if (_source != null)
+        {
+            var remaining = _source.Where(c => c.Liked).ToList();
+            FavoriteCount = Math.Max(0, FavoriteCount - (_source.Count - remaining.Count));
+            _source = Charts = remaining;
+        }
+        return LoadAsync(Page, _query);
+    }
 
     // The expanded list shares the preview request, not the main zone's search, paging or filters.
     internal TimingZoneViewModel CreateLobby() => new(config, notifications, downloads, player) { IsLobby = true };
@@ -55,6 +88,7 @@ public sealed partial class TimingZoneViewModel(
     [ObservableProperty] private bool _loadFailed;
     [NotifyCanExecuteChangedFor(nameof(DownloadChartCommand), nameof(PreviewCommand))]
     [NotifyPropertyChangedFor(nameof(ShowPackSearch), nameof(ShowPackBack))]
+    [NotifyPropertyChangedFor(nameof(FilterLabel), nameof(ShowActiveFilter))]
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowFilters), nameof(ShowPages))]
     private bool _isPacks;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowFilters))]
@@ -67,7 +101,7 @@ public sealed partial class TimingZoneViewModel(
     [ObservableProperty] private string? _maxLevel;
     // The multiplayer feed uses a different index and retains its own page controls.
     public bool ShowFilters => IsLobby && FiltersOpen;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasFilters), nameof(FilterLabel))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasFilters), nameof(FilterLabel), nameof(ShowActiveFilter))]
     private ZoneFilter _filter = ZoneFilter.Empty;
 
     internal Task ApplyZoneFilterAsync(ZoneFilter filter)
@@ -78,8 +112,10 @@ public sealed partial class TimingZoneViewModel(
     public bool ShowPages => !IsPacks && TotalPages > 1;
     public bool HasFilters => !IsLobby ? Filter.Active : TimingOnly || VideoOnly || TalkOnly || PreviewOnly ||
                               !string.IsNullOrWhiteSpace(MinLevel) || !string.IsNullOrWhiteSpace(MaxLevel);
+    public bool ShowActiveFilter => !IsPacks && HasFilters;
     public string FilterLabel => I18nService.Instance[IsLobby && TotalPages > 1 ? "Zone_FilterPage" :
-        Filter.Active ? "Zone_Filtered" : "Zone_Filter"];
+        !IsPacks && Filter.Active ? "Zone_Filtered" : "Zone_Filter"];
+    internal void NotifyNoPackFilters() => notifications.ShowInfo(I18nService.Instance["Zone_NoPackFilters"]);
     public string SortLabel => I18nService.Instance[TotalPages > 1 ? "Zone_SortPage" : "Chart_Sort"];
     public string[] SortOptions { get; } = [I18nService.Instance["Chart_SortRecent"], I18nService.Instance["Chart_SortDownloads"],
         I18nService.Instance["Chart_SortLikes"], I18nService.Instance["Chart_SortTitle"]];
@@ -129,9 +165,18 @@ public sealed partial class TimingZoneViewModel(
         decimal.TryParse(value.Trim().Replace(',', '.'), NumberStyles.AllowDecimalPoint,
             CultureInfo.InvariantCulture, out level);
 
+    private static IList<TimingZoneChart> SortCharts(IList<TimingZoneChart> source, int index) => index switch
+    {
+        1 => source.OrderByDescending(c => c.DownloadCount).ToList(),
+        2 => source.OrderByDescending(c => c.LikesCount).ToList(),
+        3 => source.OrderBy(c => c.Title, StringComparer.CurrentCultureIgnoreCase).ToList(),
+        _ => source
+    };
+
     private void ApplyFilters()
     {
         OnPropertyChanged(nameof(HasFilters));
+        OnPropertyChanged(nameof(ShowActiveFilter));
         if (_source is null) return;
         var lower = 0m;
         var upper = decimal.MaxValue;
@@ -150,18 +195,17 @@ public sealed partial class TimingZoneViewModel(
 
         var visible = !IsLobby || !HasFilters ? _source : valid ? _source.Where(Matches).ToList() : [];
         if (_source.Any(c => c.IsPlaying && !visible.Contains(c))) player.StopPlayback();
-        Charts = SortIndex switch
-        {
-            1 => visible.OrderByDescending(c => c.DownloadCount).ToList(),
-            2 => visible.OrderByDescending(c => c.LikesCount).ToList(),
-            3 => visible.OrderBy(c => c.Title, StringComparer.CurrentCultureIgnoreCase).ToList(),
-            _ => visible
-        };
+        Charts = SortCharts(visible, SortIndex);
         var text = I18nService.Instance;
         Message = !valid ? text["Zone_InvalidRange"] : Charts.Count > 0 ? ""
             : HasFilters ? text["Zone_NoFiltered"] : _query.Length > 0 ? text["Zone_NoMatch"] : text["Zone_Empty"];
         Hint = Charts.Count == 0 && !HasFilters && _query.Length == 0
             ? text[_uploadEnabled ? "Zone_First" : "Zone_Coming"] : "";
+        if (IsFavorites && Charts.Count == 0 && _query.Length == 0)
+        {
+            Message = text["Favorites_Empty"];
+            Hint = text["Favorites_Hint"];
+        }
     }
 
     public Task InitializeAsync(CancellationToken ct)
@@ -196,9 +240,10 @@ public sealed partial class TimingZoneViewModel(
     }
 
     [RelayCommand]
-    private Task RefreshAsync() => LoadAsync(Page, _query);
+    private Task RefreshAsync() => LoadAsync(Page, _query, refresh: true);
 
     private Task ChangePageAsync(int page) => IsLoading ? Task.CompletedTask : LoadAsync(page, _query);
+    [RelayCommand] private Task JumpPageAsync(int page) => ChangePageAsync(page);
     private bool CanGoBack => Page > 1;
     private bool CanGoForward => Page < TotalPages;
 
@@ -214,39 +259,66 @@ public sealed partial class TimingZoneViewModel(
     [RelayCommand(CanExecute = nameof(CanGoForward))]
     private Task NextAsync() => ChangePageAsync(Page + 1);
 
-    private async Task LoadAsync(int page, string query, Task<TimingZoneService.ChartListing>? firstPage = null)
+    private async Task LoadAsync(int page, string query, Task<TimingZoneService.ChartListing>? firstPage = null,
+        bool refresh = false)
     {
-        player.StopPlayback();
+        if (IsFavorites)
+        {
+            NeedsLogin = TimingUploadPage.Username == null;
+            if (NeedsLogin)
+            {
+                ClearFavorites();
+                Message = I18nService.Instance["Favorites_Login"];
+                return;
+            }
+        }
+        if (!IsFavorites || _source?.Any(c => c.IsPlaying) == true) player.StopPlayback();
         _request?.Cancel();
         using var request = CancellationTokenSource.CreateLinkedTokenSource(_pageToken);
         _request = request;
         LoadFailed = false;
         // Keep the visible page and its scroll offset until the replacement is ready.
-        bool paging = page != Page && query == _query && _source != null;
-        IsLoading = true;
-        if (!paging)
-        {
-            _source = null;
-            _query = query;
-            Message = I18nService.Instance["Zone_Loading"];
-            Hint = "";
-            Charts = [];
-        }
+        var filter = Filter;
+        var revision = TimingZoneService.CatalogRevision;
+        var session = TimingUploadPage.SessionVersion;
+        var zone = !IsLobby && !IsFavorites;
+        bool paging = query == _query && _source != null && (zone
+            ? _shownFilter == filter.Query && _shownRevision == revision && _shownSession == session
+            : page != Page || IsFavorites && _source.Count > 0);
         try
         {
-            Task<TimingZoneService.ChartListing> Fetch(int number) => IsLobby
+            Task<TimingZoneService.ChartListing> Fetch(int number) => IsFavorites
+                ? TimingZoneService.FavoritesAsync(number, query, request.Token)
+                : IsLobby
                 ? TimingZoneService.FetchLobbyAsync(number, query, request.Token)
-                : TimingZoneService.FetchAsync(number, query, request.Token, Filter);
-            var result = firstPage == null ? await Fetch(page)
-                                           : await firstPage.WaitAsync(request.Token);
+                : _pages.GetAsync(new(number, query, filter.Query),
+                    token => TimingZoneService.FetchAsync(number, query, token, filter), request.Token, refresh);
+            var pending = firstPage?.WaitAsync(request.Token) ?? Fetch(page);
+            IsLoading = !pending.IsCompletedSuccessfully;
+            if (!paging && IsLoading)
+            {
+                _source = null;
+                _query = query;
+                Message = I18nService.Instance["Zone_Loading"];
+                Hint = "";
+                Charts = [];
+                if (IsFavorites) FavoriteCount = 0;
+            }
+            var result = await pending;
             if (page > result.TotalPages)
             {
                 page = result.TotalPages;
                 result = await Fetch(page);
             }
             request.Token.ThrowIfCancellationRequested();
+            _query = query;
+            _shownFilter = filter.Query;
+            _shownRevision = revision;
+            _shownSession = session;
+            if (zone && ReferenceEquals(_source, result.Charts)) return;
             Page = page;
             TotalPages = result.TotalPages;
+            if (IsFavorites) FavoriteCount = result.Total;
             TransfersEnabled = result.TransfersEnabled;
             _uploadEnabled = TransfersEnabled && result.UploadEnabled;
             Status = _uploadEnabled ? I18nService.Instance["Zone_Status"]
@@ -281,7 +353,7 @@ public sealed partial class TimingZoneViewModel(
         }
     }
 
-    [RelayCommand(CanExecute = nameof(CanTransfer))]
+    [RelayCommand(CanExecute = nameof(CanTransfer), AllowConcurrentExecutions = true)]
     private async Task DownloadChartAsync(TimingZoneChart chart)
     {
         var ct = _pageToken;

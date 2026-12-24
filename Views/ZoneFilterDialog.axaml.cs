@@ -31,11 +31,13 @@ public partial class ZoneFilterDialog : Window
     private bool _moved;
     public FilterOption[] Scenes { get; }
     public ChartTagPicker Picker { get; }
+    public bool ShowTags { get; }
 
     public ZoneFilterDialog() : this(ZoneFilter.Empty) { }
 
-    public ZoneFilterDialog(ZoneFilter filter)
+    public ZoneFilterDialog(ZoneFilter filter, bool local = false)
     {
+        ShowTags = !local;
         if (filter.Levels is [> 0, ..])
         {
             _low = filter.Levels.Min();
@@ -47,8 +49,9 @@ public partial class ZoneFilterDialog : Window
             using var stream = AssetLoader.Open(uri);
             return new FilterOption(scene.Id, scene.Name, filter.Scenes.Contains(scene.Id), Bitmap.DecodeToWidth(stream, 200));
         }).ToArray();
-        Picker = new ChartTagPicker(filter.Tags);
+        Picker = new ChartTagPicker(local ? [] : filter.Tags);
         InitializeComponent();
+        if (local) Height = 392;
         DataContext = this;
         VideoOption.IsChecked = filter.Features.HasVideo;
         TimingOption.IsChecked = filter.Features.HasTiming;
@@ -63,7 +66,7 @@ public partial class ZoneFilterDialog : Window
         RangeBar.AddHandler(PointerPressedEvent, BeginRange, RoutingStrategies.Tunnel);
         SpecialOnly.IsCheckedChanged += (_, _) => DrawRange();
         DrawRange();
-        Opened += (_, _) => _ = Picker.LoadAsync(_life.Token, all: true);
+        if (ShowTags) Opened += (_, _) => _ = Picker.LoadAsync(_life.Token, all: true);
         Closed += (_, _) =>
         {
             _life.Cancel();

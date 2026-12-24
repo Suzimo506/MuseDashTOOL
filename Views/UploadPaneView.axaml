@@ -91,7 +91,7 @@
         <Grid RowDefinitions="Auto,Auto,*" Margin="2,6,2,0">
             <Grid.IsVisible>
                 <MultiBinding Converter="{x:Static BoolConverters.And}">
-                    <Binding Path="Ready"/><Binding Path="!TrackEditor"/>
+                    <Binding Path="Ready"/><Binding Path="TrackEditor" Converter="{x:Static ObjectConverters.IsNull}"/>
                 </MultiBinding>
             </Grid.IsVisible>
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16" Margin="0,0,0,18">
@@ -129,7 +129,7 @@
                     <Button Classes="UploadAction" IsVisible="{Binding StandaloneUpload}" Background="Transparent" Padding="9,6" Content="{Binding [Zone_Logout], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding LogoutCommand}"/>
                 </StackPanel>
             </Grid>
-            <TextBlock Grid.Row="1" Text="{Binding AccountStatus}" Margin="0,0,0,10"
+            <TextBlock Grid.Row="1" Text="{Binding AccountStatus}" Margin="0,0,0,10" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding AccountStatus}"
                        IsVisible="{Binding AccountStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Foreground="{DynamicResource SvgIconBrush}"/>
             <views:PackSubmissionView Grid.Row="2" IsVisible="{Binding IsPack}" IsEnabled="{Binding CanPick}"/>
             <Grid Grid.Row="2" RowDefinitions="180,*,Auto" RowSpacing="20">
@@ -393,6 +393,7 @@
                 <ProgressBar.IsVisible>
                     <MultiBinding Converter="{x:Static BoolConverters.And}">
                         <Binding Path="!IsChart"/>
+                        <Binding Path="!IsPack"/>
                         <Binding Path="Busy"/>
                     </MultiBinding>
                 </ProgressBar.IsVisible>
@@ -452,10 +453,7 @@
                                         <TextBlock Classes="Sub" Text="{Binding [UploadPane_Audio], Source={x:Static i18n:I18nService.Instance}}"/>
                                         <TextBlock Classes="Heading" Text="{Binding Audio}"/>
                                     </StackPanel>
-                                    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                        <TextBlock Classes="feature" Text="MV" IsVisible="{Binding HasVideo}"/>
-                                        <TextBlock Classes="feature" Text="{Binding [UploadPane_Demo], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding HasDemo}"/>
-                                    </StackPanel>
+                                    <TextBlock Grid.Column="3" Classes="feature" Text="MV" VerticalAlignment="Center" IsVisible="{Binding HasVideo}"/>
                                 </Grid>
                                 <Border Background="{DynamicResource ShellDividerBrush}" Height="1"/>
                                 <TextBlock Classes="Heading" FontSize="16" Text="{Binding [UploadPane_Maps], Source={x:Static i18n:I18nService.Instance}}"/>
@@ -537,14 +535,13 @@
                                     </Grid>
                                     <TextBlock Classes="Sub" TextWrapping="Wrap" IsVisible="{Binding !TagPicker.Count}" Text="{Binding [Tag_AutoPublish], Source={x:Static i18n:I18nService.Instance}}"/>
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" IsEnabled="{Binding CanEditDescription}">
-                                        <TextBox Text="{Binding TagPicker.Input, Mode=TwoWay}" MaxLength="16" Height="40" Padding="12,7"
-                                                 VerticalContentAlignment="Center" Background="{DynamicResource ControlBgBrush}"
-                                                 BorderBrush="{DynamicResource ShellDividerBrush}" Foreground="{DynamicResource CardTextMainBrush}"
+                                        <controls:ListSearchBox Text="{Binding TagPicker.Input, Mode=TwoWay}" FilterCommand="{Binding TagPicker.RefreshCommand}"
+                                                 MaxLength="16" Height="40" MinHeight="40"
                                                  Watermark="{Binding [Tag_Input], Source={x:Static i18n:I18nService.Instance}}">
-                                            <TextBox.KeyBindings>
+                                            <controls:ListSearchBox.KeyBindings>
                                                 <KeyBinding Gesture="Enter" Command="{Binding TagPicker.AddCommand}"/>
-                                            </TextBox.KeyBindings>
-                                        </TextBox>
+                                            </controls:ListSearchBox.KeyBindings>
+                                        </controls:ListSearchBox>
                                         <Button Grid.Column="1" Classes="UploadAction" Height="40" Padding="18,6"
                                                 Command="{Binding TagPicker.AddCommand}" Content="{Binding [Tag_Add], Source={x:Static i18n:I18nService.Instance}}"/>
                                     </Grid>
@@ -581,7 +578,7 @@
                         <ProgressBar IsVisible="{Binding Publishing}" IsIndeterminate="True" Height="4" Foreground="{DynamicResource SvgIconBrush}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="0,14,0,0" IsVisible="{Binding HasFile}">
-                        <Button Classes="UploadAction" Content="{Binding [UploadPane_Again], Source={x:Static i18n:I18nService.Instance}}" Click="Choose" IsEnabled="{Binding CanPick}"/>
+                        <Button Classes="UploadAction" Content="{Binding [UploadPane_Again], Source={x:Static i18n:I18nService.Instance}}" Click="Choose" IsEnabled="{Binding CanPick}" IsVisible="{Binding !EditingDraft}"/>
                         <Button Classes="UploadAction" Content="{Binding [UploadPane_Back], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding IsDetailsStep}"
                                 Command="{Binding ChangeStepCommand}" IsEnabled="{Binding CanEditDescription}"/>
                         <Button Classes="UploadAction Primary" MinWidth="134" Content="{Binding [UploadPane_Next], Source={x:Static i18n:I18nService.Instance}}"

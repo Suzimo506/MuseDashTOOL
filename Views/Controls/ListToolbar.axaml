@@ -1,0 +1,42 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Resource type switches: 32px segments plus 4px inset and 1px outline = 42px search row. -->
+    <Style Selector="Border.resourceSwitch">
+        <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="11"/>
+        <Setter Property="Padding" Value="4"/>
+        <Setter Property="MinHeight" Value="42"/>
+    </Style>
+    <Style Selector="Button.resourceChoice, ToggleButton.resourceChoice">
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
+        <Setter Property="Padding" Value="14,6"/>
+        <Setter Property="MinHeight" Value="32"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ContentPresenter Background="{TemplateBinding Background}" Foreground="{TemplateBinding Foreground}"
+                                  CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}"
+                                  Content="{TemplateBinding Content}" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.resourceChoice.filter, ToggleButton.resourceChoice">
+        <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource CardTextMainBrush}"/>
+    </Style>
+    <Style Selector="Button.resourceChoice:pointerover, Button.resourceChoice:focus-visible, ToggleButton.resourceChoice:pointerover, Button.resourceChoice.open">
+        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+    </Style>
+    <Style Selector="Button.resourceChoice.chosen, ToggleButton.resourceChoice:checked">
+        <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+    </Style>
+    <Style Selector="Button.resourceChoice.chosen /template/ ContentPresenter TextBlock, Button.resourceChoice.chosen TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+    </Style>
+</Styles>

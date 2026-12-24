@@ -14,6 +14,7 @@ public sealed class ChartGrid : UniformGrid
 {
     // 按缩放后的可用宽度分列；给封面、难度行和紧凑操作区预留空间。
     private const double MinColumnWidth = 350;
+    internal static int ColumnsForWidth(double width) => Math.Clamp((int)(width / MinColumnWidth), 1, 3);
     private int _arrangedColumns;
     private CancellationTokenSource? _reflow;
 
@@ -29,7 +30,7 @@ public sealed class ChartGrid : UniformGrid
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
-        Columns = Math.Clamp((int)(e.NewSize.Width / MinColumnWidth), 1, 3);
+        Columns = ColumnsForWidth(e.NewSize.Width);
         // 项目容器的逻辑父级是 ItemsControl，样式需要挂在这里。
         this.FindAncestorOfType<ItemsControl>()?.Classes.Set("compactCharts", e.NewSize.Width / Columns < 448);
     }

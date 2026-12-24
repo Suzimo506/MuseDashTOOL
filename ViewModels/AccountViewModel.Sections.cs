@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.DependencyInjection;
 using CommunityToolkit.Mvvm.Input;
 using MdModManager.Services;
 
@@ -12,7 +13,7 @@ public partial class AccountViewModel
     public AccountViewModel(IConfigService config) => _config = config;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsProfile), nameof(IsAssets), nameof(IsMoe), nameof(IsB50), nameof(IsCareer), nameof(AccountActive))]
+    [NotifyPropertyChangedFor(nameof(IsProfile), nameof(IsAssets), nameof(IsFavorites), nameof(IsMoe), nameof(IsB50), nameof(IsCareer), nameof(AccountActive))]
     private string _section = "Profile";
     public bool AccountActive => Section != "Inbox";
     private SocialViewModel? _social;
@@ -40,6 +41,10 @@ public partial class AccountViewModel
     }
     public bool IsProfile => Section == "Profile";
     public bool IsAssets => Section == "Assets";
+    public bool IsFavorites => Section == "Favorites";
+    [ObservableProperty] private TimingZoneViewModel? _favorites;
+    partial void OnSectionChanged(string value) =>
+        Favorites = value == "Favorites" ? Ioc.Default.GetRequiredService<TimingZoneViewModel>().CreateFavorites() : null;
     public bool IsMoe => Section == "Moe";
     public bool IsB50 => Section == "B50";
     public bool IsCareer => Section == "Career";
@@ -49,7 +54,7 @@ public partial class AccountViewModel
     private async Task SelectSectionAsync(string section)
     {
         _social?.Close();
-        if (section == Section && (Creator != null || IsB50 || IsCareer || IsMoe))
+        if (section == Section && (Creator != null || IsFavorites || IsB50 || IsCareer || IsMoe))
         {
             await ReloadSectionAsync();
             return;
@@ -102,6 +107,7 @@ public partial class AccountViewModel
         "B50" when !ReadingB50 => InitializeAsync(),
         "Moe" when !IsLoading => Refresh(),
         "Career" => RefreshCareerAsync(),
+        "Favorites" when Favorites != null => Favorites.RefreshCommand.ExecuteAsync(null),
         "Assets" or "Profile" when Creator != null => Creator.ReloadAsync(),
         _ => Task.CompletedTask
     };
@@ -143,6 +149,7 @@ public partial class AccountViewModel
         FilterSongs();
     }
 
+    [RelayCommand]
     private void FilterSongs()
     {
         if (_snapshot.All.Length == 0)
@@ -198,6 +205,7 @@ public partial class AccountViewModel
         finally { ReadingCareer = false; }
     }
 
+    [RelayCommand]
     private void FilterMatches()
     {
         var key = CareerSearch.Trim();

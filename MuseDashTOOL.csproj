@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Compile Remove="Tools/ClientRelease/**/*.cs" />
+  </ItemGroup>
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net9.0-windows</TargetFramework>
@@ -23,6 +26,7 @@
     <OptimizationPreference>Size</OptimizationPreference>
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
     <StripSymbols>true</StripSymbols>
     <NoWarn>$(NoWarn);NU1900</NoWarn>
     <TimingZoneUrl Condition="'$(TimingZoneUrl)' == ''">https://lemon.jiazuidi.com/mdt/timing/v1/</TimingZoneUrl>
@@ -30,8 +34,8 @@
 
   <ItemGroup>
     <AssemblyMetadata Include="TimingZoneUrl" Value="$(TimingZoneUrl)" Condition="'$(TimingZoneUrl)' != ''" />
-    <None Include="chart-upload-config.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('chart-upload-config.json')" />
-    <AvaloniaResource Include="Assets\**" Exclude="Assets\classdata.tpk;Assets\Preview.png;Assets\Embedded\**" />
+    <AvaloniaResource Include="Assets\**\*.png;Assets\**\*.jpg;Assets\**\*.jpeg;Assets\**\*.webp;Assets\**\*.ico;Assets\**\*.svg;Assets\**\*.ttf;Assets\**\*.otf;Assets\**\*LICENSE.txt;Assets\Locales\*.json"
+                      Exclude="Assets\Preview.png;Assets\Embedded\**" />
     <EmbeddedResource Include="Assets\classdata.tpk" />
     
     <!-- 嵌入核心资源，实现单文件独立运行 -->
@@ -77,6 +81,12 @@
       <Private>true</Private>
     </Reference>
   </ItemGroup>
+  <Target Name="ExcludePrivatePublishFiles" AfterTargets="ComputeFilesToPublish" BeforeTargets="GenerateSingleFileBundle">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+          Condition="'%(Extension)' == '.pdb' or '%(Extension)' == '.bak' or '%(Extension)' == '.credentials' or '%(Filename)%(Extension)' == 'chart-upload-config.json'" />
+    </ItemGroup>
+  </Target>
   <Target Name="CheckLobbyProtocol" BeforeTargets="PrepareForBuild">
     <Error Condition="'$(MdenProtocolDll)' == '' and !Exists('..\MuseDashEnsemble\MDEN\MDEN.Protocol\MDEN.Protocol.csproj')"
            Text="Missing MDEN.Protocol project. Supply a compatible library with -p:MdenProtocolDll=... (see README)." />

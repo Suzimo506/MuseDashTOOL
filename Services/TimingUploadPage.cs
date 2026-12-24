@@ -2,6 +2,7 @@ using System.IO;
 using System.IO.MemoryMappedFiles;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Json;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -277,7 +278,7 @@ internal static class TimingUploadPage
     public static Task<JsonElement> MailAsync(string route, object payload, CancellationToken ct)
         => RequestAsync("mail/" + route, JsonSerializer.SerializeToUtf8Bytes(payload), null, ct);
 
-    internal static async Task<JsonElement> LikesAsync(object payload, int session)
+    internal static async Task<JsonElement> LikesAsync(object payload, int session, CancellationToken ct = default)
     {
         MailSession login;
         lock (Gate)
@@ -285,7 +286,8 @@ internal static class TimingUploadPage
             login = CurrentLogin() ?? throw new InvalidOperationException(I18nService.Instance["Zone_LikeLogin"]);
             if (_sessionVersion != session) throw new OperationCanceledException();
         }
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
         using var response = await TimingZoneService.MailAsync("mail/likes",
             JsonSerializer.SerializeToUtf8Bytes(payload), login.Grant, timeout.Token);
         using var doc = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(timeout.Token));
@@ -419,6 +421,21 @@ internal static class TimingUploadPage
             return root.Clone();
         }
         finally { Interlocked.Exchange(ref _busy, 0); }
+    }
+
+    internal static async Task<string> StagePackTrackAsync(byte[] bytes, string hash, int session, CancellationToken ct)
+    {
+        var grant = DownloadGrant;
+        if (grant.Length != 43 || session != SessionVersion)
+            throw new InvalidOperationException(I18nService.Instance["Social_Login"]);
+        using var body = new ByteArrayContent(bytes);
+        body.Headers.ContentType = new("application/x-mdt-pack-track");
+        using var response = await TimingZoneService.UploadAsync(Uploader,body,grant+":pack:"+hash,ct);
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken:ct);
+        if (response.IsSuccessStatusCode && data.TryGetProperty("staged",out var key)
+            && key.GetString() is { Length:64 } id && id.All(char.IsAsciiHexDigit)) return id;
+        throw new InvalidOperationException(data.TryGetProperty("error",out var error) ? error.GetString()
+            : I18nService.Instance["Pack_RetryTrack"]);
     }
 
     private static async Task<HttpResponseMessage> SendFileAsync(byte[] mdm, string grant, CancellationToken ct)

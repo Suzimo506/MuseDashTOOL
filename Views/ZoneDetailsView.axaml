@@ -32,7 +32,7 @@
             <Setter Property="Background" Value="{DynamicResource SvgIconHoverBrush}"/>
         </Style>
         <Style Selector="Button.ChartAction.download">
-            <Setter Property="MinWidth" Value="54"/>
+            <Setter Property="MinWidth" Value="78"/>
             <Setter Property="Height" Value="30"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
@@ -78,7 +78,7 @@
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Margin="0,0,0,12">
             <Button x:Name="BackButton" Theme="{StaticResource ZoneBackButton}" Click="Close" Content="{Binding [Detail_Back], Source={x:Static i18n:I18nService.Instance}}"/>
             <TextBlock Grid.Column="1" Classes="heading" Text="{Binding [Detail_Title], Source={x:Static i18n:I18nService.Instance}}"/>
-            <Button Grid.Column="2" x:Name="ReportButton" Classes="link" Click="Report" AutomationProperties.Name="{Binding [Report_Title], Source={x:Static i18n:I18nService.Instance}}">
+            <Button Grid.Column="2" x:Name="ReportButton" IsVisible="{Binding Chart.CanInteract}" Classes="link" Click="Report" AutomationProperties.Name="{Binding [Report_Title], Source={x:Static i18n:I18nService.Instance}}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <Path Data="M3 22V3M3 4Q7 1 12 4T21 4V15Q17 18 12 15T3 15" Width="16" Height="16"
                           StrokeThickness="1.6" Stroke="{DynamicResource SoftDangerBrush}" Stretch="Uniform" VerticalAlignment="Center"/>
@@ -97,8 +97,9 @@
                 <Panel Width="134" Height="134" VerticalAlignment="Center">
                     <Border CornerRadius="67" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
                         <Panel>
-                            <PathIcon IsVisible="{Binding !Chart.HasDisplayCoverSource}" Width="44" Height="44" Foreground="{DynamicResource SvgIconBrush}" Data="M9 3L21 1V16A4 4 0 1 1 19 12.54V6L9 8V19A4 4 0 1 1 7 15.54V3.4Z"/>
+                            <PathIcon Width="44" Height="44" Foreground="{DynamicResource SvgIconBrush}" Data="M9 3L21 1V16A4 4 0 1 1 19 12.54V6L9 8V19A4 4 0 1 1 7 15.54V3.4Z"/>
                             <loader:AdvancedImage Loader="{Binding Chart.CoverLoader}" Source="{Binding Chart.DisplayCoverSource}" Stretch="UniformToFill"/>
+                            <controls:ZoneImage MotionChart="{Binding Chart}" Stretch="UniformToFill" IsHitTestVisible="False"/>
                         </Panel>
                     </Border>
                     <ContentControl Content="{Binding Chart.DisplayFeatures}" ContentTemplate="{StaticResource TimingBadge}"
@@ -149,9 +150,13 @@
                                 CornerRadius="18" Background="{DynamicResource AccentSoftBrush}" AutomationProperties.Name="{Binding Chart.Uploader}"
                                 ToolTip.Tip="{Binding [Assets_Public], Source={x:Static i18n:I18nService.Instance}}">
                             <Grid ColumnDefinitions="26,*,Auto" ColumnSpacing="7">
-                                <Border Width="26" Height="26" CornerRadius="13" Background="{DynamicResource CardBgBrush}">
-                                    <TextBlock Text="{Binding UploaderInitial}" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center"
-                                               VerticalAlignment="Center" Foreground="{DynamicResource SvgIconBrush}"/>
+                                <Border Width="26" Height="26" CornerRadius="13" ClipToBounds="True" Background="{DynamicResource CardBgBrush}">
+                                    <Panel>
+                                        <TextBlock Text="{Binding UploaderInitial}" IsVisible="{Binding #UploaderAvatar.Source, Converter={x:Static ObjectConverters.IsNull}}"
+                                                   FontSize="14" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource SvgIconBrush}"/>
+                                        <controls:CommunityAvatar x:Name="UploaderAvatar" Portrait="{Binding UploaderPortrait}" Stretch="UniformToFill"/>
+                                    </Panel>
                                 </Border>
                                 <TextBlock Grid.Column="1" Classes="sub" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource SvgIconBrush}"
                                            Text="{Binding Chart.Uploader}" ToolTip.Tip="{Binding Chart.Uploader}"/>
@@ -176,10 +181,16 @@
                                 <TextBlock Classes="sub" Text="{Binding Chart.ZoneSizeText}"/>
                             </StackPanel>
                         </Viewbox>
-                        <Button Grid.Column="4" Classes="ChartAction download" Command="{Binding DownloadCommand}" IsEnabled="{Binding Chart.TransfersEnabled}"
-                                AutomationProperties.Name="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}">
-                            <TextBlock Margin="9,0" FontSize="13" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                       Text="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <Button Grid.Column="4" Classes="ChartAction download" Command="{Binding DownloadCommand}"
+                                Classes.busy="{Binding Chart.DownloadFeedback.Busy}" Classes.spinning="{Binding Chart.DownloadFeedback.Spinning}"
+                                AutomationProperties.Name="{Binding Chart.DownloadFeedback.Label}">
+                            <Button.IsEnabled>
+                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                    <Binding Path="Chart.TransfersEnabled"/>
+                                    <Binding Path="!Chart.DownloadFeedback.Busy"/>
+                                </MultiBinding>
+                            </Button.IsEnabled>
+                            <ContentControl Content="{Binding Chart.DownloadFeedback}" ContentTemplate="{StaticResource DownloadAction}"/>
                         </Button>
                     </Grid>
                     <ItemsControl Grid.Row="1" Margin="0,9,0,0" Classes="tagList" ItemsSource="{Binding Tags}" IsVisible="{Binding !!Tags.Length}">
@@ -240,8 +251,8 @@
                                     <TextBlock VerticalAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource SvgIconBrush}" Text="{Binding Position}"/>
                                     <Border Grid.Column="1" Classes="avatar">
                                         <Panel>
-                                            <PathIcon IsVisible="{Binding Portrait, Converter={x:Static ObjectConverters.IsNull}}"/>
-                                            <controls:CommunityAvatar Portrait="{Binding Portrait}" Stretch="UniformToFill"/>
+                                            <PathIcon IsVisible="{Binding #RankAvatar.Source, Converter={x:Static ObjectConverters.IsNull}}"/>
+                                            <controls:CommunityAvatar x:Name="RankAvatar" Portrait="{Binding Portrait}" Stretch="UniformToFill"/>
                                         </Panel>
                                     </Border>
                                     <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding Player}" ToolTip.Tip="{Binding Player}" TextTrimming="CharacterEllipsis"/>
@@ -258,14 +269,12 @@
                 <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
                     <Grid MinHeight="34">
                         <TextBlock Classes="heading" Text="{Binding [Detail_Comment], Source={x:Static i18n:I18nService.Instance}}"/>
-                        <Button Classes="link" HorizontalAlignment="Right" Command="{Binding RefreshCommand}" IsEnabled="{Binding !Sending}"
-                                Content="{Binding [Assets_Refresh], Source={x:Static i18n:I18nService.Instance}}"/>
                     </Grid>
                     <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
                         <ItemsControl ItemsSource="{Binding Comments}" Margin="0,0,10,0">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:CompileBindings="False">
-                                    <Grid ColumnDefinitions="Auto,Auto,*" Margin="0,4,0,12">
+                                    <Grid ColumnDefinitions="Auto,Auto,*" Margin="0,4,0,12" Loaded="LocateReportedComment">
                                         <TextBlock Classes="sub" Text="↳" Margin="0,0,8,0" VerticalAlignment="Top" IsVisible="{Binding Reply}"/>
                                         <Button Grid.Column="1" Classes="link" Padding="0" Margin="0,0,8,0" VerticalAlignment="Top"
                                                 Click="OpenCommenter"
@@ -279,10 +288,12 @@
                                             </Border>
                                         </Button>
                                         <StackPanel Grid.Column="2" Spacing="4">
-                                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
                                                 <TextBlock Text="{Binding Author}" VerticalAlignment="Center" Foreground="{DynamicResource SvgIconBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                                 <TextBlock Grid.Column="1" Classes="sub" Text="{Binding Time}" FontSize="11"/>
-                                                <Button Grid.Column="2" Classes="link" Padding="3,2" FontSize="12" Click="Reply" IsVisible="{Binding CanReply}"
+                                                <Button Grid.Column="2" Classes="link" Padding="3,3" FontSize="12" Click="ReportComment" IsVisible="{Binding CanReply}"
+                                                        Content="{Binding [Report_Button], Source={x:Static i18n:I18nService.Instance}}"/>
+                                                <Button Grid.Column="3" Classes="link" Padding="3,3" FontSize="12" Click="Reply" IsVisible="{Binding CanReply}"
                                                         Content="{Binding [Detail_Reply], Source={x:Static i18n:I18nService.Instance}}"/>
                                             </Grid>
                                             <TextBlock TextWrapping="Wrap" Text="{Binding Text}" FontSize="14"/>
@@ -293,7 +304,7 @@
                         </ItemsControl>
                     </ScrollViewer>
                     <TextBlock Grid.Row="1" Classes="sub" HorizontalAlignment="Center" TextWrapping="Wrap" Text="{Binding CommentStatus}" IsHitTestVisible="False"/>
-                    <StackPanel Grid.Row="2" Spacing="4">
+                    <StackPanel Grid.Row="2" Spacing="4" IsVisible="{Binding Chart.CanInteract}">
                     <TextBlock Classes="sub" Text="{Binding SendStatus}" TextWrapping="Wrap" IsVisible="{Binding SendStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                     <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding ReplyTo, Converter={x:Static ObjectConverters.IsNotNull}}">
                         <TextBlock Classes="sub" Text="{Binding ReplyLabel}"/>

@@ -51,6 +51,9 @@ public class ModInfo
     [JsonPropertyName("sha256")]
     public string SHA256 { get; set; } = "";
 
+    [JsonPropertyName("downloadCount")]
+    public long? DownloadCount { get; set; }
+
     [JsonPropertyName("deprecated")]
     public bool? Deprecated { get; set; }
 

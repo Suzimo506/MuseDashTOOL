@@ -2,7 +2,7 @@
              xmlns:vm="using:MdModManager.ViewModels" xmlns:local="using:MdModManager.Views.Controls"
              x:Class="MdModManager.Views.Controls.PackBackground" x:DataType="vm:ZonePackCard">
     <Panel IsHitTestVisible="False" ClipToBounds="True" Background="#201C29">
-        <local:ZoneImage Url="{Binding CoverUrl}" Stretch="UniformToFill" Opacity="0.82"/>
+        <local:ZoneImage ViewportOnly="True" Url="{Binding CoverUrl}" Stretch="UniformToFill" Opacity="0.82"/>
         <Border>
             <Border.Background>
                 <LinearGradientBrush StartPoint="0%,35%" EndPoint="100%,65%">

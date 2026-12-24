@@ -11,17 +11,39 @@ internal static class TimingDevice
     private static readonly Lock Gate = new();
     private const string KeyName = "MuseDashTOOL.Timing.v1";
 
-    private static CngKey OpenKey()
+    private static CngKey OpenKey(string name = KeyName)
     {
         lock (Gate)
         {
             var provider = CngProvider.MicrosoftSoftwareKeyStorageProvider;
-            if (CngKey.Exists(KeyName, provider)) return CngKey.Open(KeyName, provider);
-            return CngKey.Create(CngAlgorithm.ECDsaP256, KeyName, new CngKeyCreationParameters
+            if (CngKey.Exists(name, provider)) return CngKey.Open(name, provider);
+            return CngKey.Create(CngAlgorithm.ECDsaP256, name, new CngKeyCreationParameters
             {
                 Provider = provider, ExportPolicy = CngExportPolicies.None, KeyUsage = CngKeyUsages.Signing
             });
         }
+    }
+
+    // 游戏只能使用单独的谱面交互密钥，登录凭据留在桌面端
+    internal static async Task RegisterGameAsync(int session, CancellationToken ct)
+    {
+        if (!TimingUploadPage.GameBound || TimingZoneService.MailSessionPath() is not { } path) return;
+        try
+        {
+            var name = "MuseDashTOOL.Chart.v1." + Path.GetFileNameWithoutExtension(path);
+            var pub = await Task.Run(() =>
+            {
+                using var key = OpenKey(name);
+                using var signer = new ECDsaCng(key);
+                var q = signer.ExportParameters(false).Q;
+                return Convert.ToHexStringLower([..q.X!, ..q.Y!]);
+            }, ct);
+            if (session != TimingUploadPage.SessionVersion || path != TimingZoneService.MailSessionPath()) return;
+            await TimingUploadPage.SocialAsync<System.Text.Json.JsonElement>(
+                new { assets = "gameCharts", @public = pub }, ct);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { RuntimeLog.Write("GameCharts", ex.GetType().Name); }
     }
 
     public static void Sign(HttpRequestMessage request, string path, byte[]? json = null, string grant = "")

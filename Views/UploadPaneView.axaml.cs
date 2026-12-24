@@ -42,6 +42,15 @@ public partial class UploadPaneView : UserControl
 #pragma warning disable CS0618
         var files = e.Data.GetFiles()?.ToArray();
 #pragma warning restore CS0618
+        if (vm.IsPack && files is { Length: > 0 })
+        {
+            var paths = files.Select(file => file.TryGetLocalPath() ?? "").ToArray();
+            if (paths.Length != 1 || paths[0].EndsWith(".mdm",StringComparison.OrdinalIgnoreCase))
+            {
+                await vm.ImportTracksAsync(paths);
+                return;
+            }
+        }
         await vm.SelectAsync(files is { Length: 1 } ? files[0].TryGetLocalPath() : null);
     }
 

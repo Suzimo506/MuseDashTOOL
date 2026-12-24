@@ -4,8 +4,6 @@ using MdModManager.Services;
 using MdModManager.Helpers;
 using ICSharpCode.SharpZipLib.Zip;
 using System.IO;
-using System.Net;
-using System.Net.Http;
 using System.Linq;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -18,9 +16,7 @@ namespace MdModManager.ViewModels;
 public partial class SettingsViewModel : ObservableObject
 {
     private readonly IConfigService _configService;
-    private static readonly HttpClient CustomChartInstallerHttp = HttpHelper.CreateOptimizedClient(TimeSpan.FromMinutes(15), TimeSpan.FromSeconds(20));
     private static readonly SemaphoreSlim CustomChartInstallerLock = new(1, 1);
-    private const string CustomChartInstallerFileName = "懒人自制谱安装包.zip";
 
     public bool IsEnglish => _configService.Config.Language == "en-US";
 
@@ -38,7 +34,7 @@ public partial class SettingsViewModel : ObservableObject
     // 侧栏和内容直接从同一分类派生，切换面板时不经过默认页。
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsMainPanelVisible), nameof(IsColorPanelVisible), nameof(IsMelonLoaderPanelVisible))]
-    [NotifyPropertyChangedFor(nameof(IsRun), nameof(IsDownload), nameof(IsMedia), nameof(IsLanguage))]
+    [NotifyPropertyChangedFor(nameof(IsRun), nameof(IsDownload), nameof(IsMedia), nameof(IsLanguage), nameof(IsCache))]
     private string _category = "Run";
 
     public bool IsMainPanelVisible => !IsColorPanelVisible && !IsMelonLoaderPanelVisible;
@@ -46,13 +42,15 @@ public partial class SettingsViewModel : ObservableObject
     public bool IsMelonLoaderPanelVisible => Category == "MelonLoader";
     public bool IsRun => Category is "Run" or "MelonLoader";
     public bool IsDownload => Category == "Download";
+    public bool IsCache => Category == "Cache";
     public bool IsMedia => Category == "Media";
     public bool IsLanguage => Category == "Language";
 
     public void SelectCategory(string category)
     {
-        if (category is "Run" or "Download" or "Media" or "Color" or "Language")
+        if (category is "Run" or "Download" or "Media" or "Color" or "Language" or "Cache")
             Category = category;
+        if (IsCache) _ = RefreshCacheAsync();
     }
 
     // 可用透明效果列表
@@ -308,7 +306,7 @@ public partial class SettingsViewModel : ObservableObject
                 _configService.Config.CustomBackgroundOpacity = value;
                 OnPropertyChanged();
                 _ = _configService.SaveAsync();
-                NotifyMainWindow(mwVm => mwVm.UpdateBackground());
+                NotifyMainWindow(mwVm => mwVm.UpdateBackgroundBrightness());
             }
         }
     }
@@ -379,22 +377,6 @@ public partial class SettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>左侧按键字体横向间隔</summary>
-    public double NavButtonLetterSpacing
-    {
-        get => _configService.Config.NavButtonLetterSpacing;
-        set
-        {
-            if (Math.Abs(_configService.Config.NavButtonLetterSpacing - value) > 0.001)
-            {
-                _configService.Config.NavButtonLetterSpacing = value;
-                OnPropertyChanged();
-                _ = _configService.SaveAsync();
-                NotifyMainWindow(mwVm => mwVm.UpdateNavButtonLetterSpacing());
-            }
-        }
-    }
-
     /// <summary>背景模糊程度</summary>
     public double BackgroundBlurRadius
     {
@@ -423,9 +405,6 @@ public partial class SettingsViewModel : ObservableObject
             {
                 _configService.Config.WindowTransparencyMode = value;
                 OnPropertyChanged();
-                OnPropertyChanged(nameof(SelectedTransparencyIndex));
-                OnPropertyChanged(nameof(IsWindowOpacityEnabled));
-                OnPropertyChanged(nameof(TransparencyModeDisplayName));
                 // 切换到任何模式时重置透明度为 1.0（无模式使用滑条）
                 WindowOpacity = 1.0;
                 
@@ -435,40 +414,6 @@ public partial class SettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>透明效果 ComboBox 索引器 (0=None, 1=Transparent, 2=Mica, 3=AcrylicBlur)</summary>
-    public int SelectedTransparencyIndex
-    {
-        get => WindowTransparencyMode switch
-        {
-            "Transparent" => 1,
-            "Mica"        => 2,
-            "AcrylicBlur" => 3,
-            _             => 0
-        };
-        set
-        {
-            WindowTransparencyMode = value switch
-            {
-                1 => "Transparent",
-                2 => "Mica",
-                3 => "AcrylicBlur",
-                _ => "None"
-            };
-        }
-    }
-
-    /// <summary>不透明度滑条仅在有背景图时可用（控制图片透明度）</summary>
-    public bool IsWindowOpacityEnabled => HasBackgroundImage;
-
-    /// <summary>当前透明效果的可读显示名称</summary>
-    public string TransparencyModeDisplayName => WindowTransparencyMode switch
-    {
-        "Transparent" => "全透明",
-        "Mica"        => "Mica（云母）",
-        "AcrylicBlur" => "Acrylic（亚克力）",
-        _             => "无效果"
-    };
-
     /// <summary>窗口整体透明度</summary>
     public double WindowOpacity
     {
@@ -476,7 +421,7 @@ public partial class SettingsViewModel : ObservableObject
         set
         {
             // 如果不可用，强制保持为 1.0
-            if (!IsWindowOpacityEnabled) value = 1.0;
+            if (!HasBackgroundImage) value = 1.0;
 
             if (Math.Abs(_configService.Config.WindowOpacity - value) > 0.001)
             {
@@ -543,11 +488,9 @@ public partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(HasBackgroundImage));
         OnPropertyChanged(nameof(CustomBackgroundOpacity));
         OnPropertyChanged(nameof(WindowTransparencyMode));
-        OnPropertyChanged(nameof(SelectedTransparencyIndex));
         OnPropertyChanged(nameof(WindowOpacity));
         OnPropertyChanged(nameof(CustomFontFamily));
         OnPropertyChanged(nameof(SelectedFontIndex));
-        OnPropertyChanged(nameof(NavButtonLetterSpacing));
         OnPropertyChanged(nameof(BackgroundBlurRadius));
         OnPropertyChanged(nameof(IsOriginalModeEnabled));
         OnPropertyChanged(nameof(HideConsoleOnLaunch));
@@ -568,13 +511,16 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void CloseMelonLoaderPanel() => Category = "Run";
 
+    [RelayCommand]
+    private Task OpenSetupAsync() => InstallCustomChartsFromGuideAsync();
+
     private async void OnOneClickInstallRequested()
     {
         CloseMelonLoaderPanel();
         await InstallCustomChartsFromGuideAsync();
     }
 
-    public async Task InstallCustomChartsFromGuideAsync(bool confirmBeforeInstall = false, bool startup = false)
+    public async Task InstallCustomChartsFromGuideAsync(bool startup = false)
     {
         if (!await CustomChartInstallerLock.WaitAsync(0))
         {
@@ -584,7 +530,7 @@ public partial class SettingsViewModel : ObservableObject
 
         try
         {
-            await InstallCustomChartsCoreAsync(confirmBeforeInstall, startup);
+            await InstallCustomChartsCoreAsync(startup);
         }
         finally
         {
@@ -592,7 +538,7 @@ public partial class SettingsViewModel : ObservableObject
         }
     }
 
-    private async Task InstallCustomChartsCoreAsync(bool confirmBeforeInstall, bool startup)
+    private async Task InstallCustomChartsCoreAsync(bool startup)
     {
         var gamePath = _configService.Config.GamePath;
         if (!new GamePathService().IsValidGamePath(gamePath))
@@ -605,32 +551,62 @@ public partial class SettingsViewModel : ObservableObject
         try
         {
             var env = await Task.Run(() => CustomChartEnvironment.Inspect(gamePath));
-            if (startup && env.Ready) return;
-            if ((startup || confirmBeforeInstall || !env.HasRuntime) && !await ConfirmCustomChartInstallerAsync(env))
-                return;
-            if (env.Ready || gamePath != _configService.Config.GamePath) return;
-
-            if (env.NeedsPackage) EnsureGameClosed();
-            notification = _notificationService?.ShowPersistentProgress(I18nService.Instance["Settings_Check"]);
-            if (!env.HasRuntime)
+            var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(gamePath));
+            var prompted = _configService.Config.ChartMigrationPromptedPaths ??= [];
+            var first = !prompted.Contains(path,StringComparer.OrdinalIgnoreCase);
+            if (startup && env.Ready && !first) return;
+            var migration = await Task.Run(() => CustomChartMigrationService.HasSetupMigration(path));
+            if (startup && env.Ready && !migration) return;
+            if (Avalonia.Application.Current?.ApplicationLifetime is not
+                Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner }) return;
+            var dialog = new Views.CustomChartSetupDialog(env,migration);
+            var accepted = await dialog.ShowDialog<bool>(owner);
+            if (migration && first)
             {
-                await DotNetRuntimeInstaller.EnsureInstalledAsync((message, progress) =>
-                {
-                    if (notification == null) return;
-                    notification.Message = message;
-                    notification.ProgressValue = progress;
-                });
+                prompted.Add(path);
+                await _configService.SaveAsync();
             }
-
-            if (gamePath != _configService.Config.GamePath) return;
-            env = await Task.Run(() => CustomChartEnvironment.Inspect(gamePath));
-            if (!env.HasRuntime) throw new InvalidOperationException("未检测到 .NET 6 Runtime x64。");
-            if (env.NeedsPackage)
-                await DownloadAndExtractCustomChartInstallerAsync(gamePath, notification);
-
-            var result = await Task.Run(() => CustomChartEnvironment.Inspect(gamePath));
-            if (!result.Ready) throw new InvalidOperationException("安装后仍有缺失项，请重新检查自制谱环境。");
-            _notificationService?.ShowSuccess(I18nService.Instance["Settings_Ready"]);
+            if (!accepted || gamePath != _configService.Config.GamePath) return;
+            var mod = dialog.InstallBetterMd;
+            var migrate = dialog.Migrate;
+            var loader = !env.LoaderReady;
+            if (loader || mod || migrate) EnsureGameClosed();
+            if (loader || mod || !env.HasRuntime)
+            {
+                notification = _notificationService?.ShowPersistentProgress(I18nService.Instance["Settings_Check"]);
+                void Report(string message,double progress)
+                {
+                    if (notification==null) return;
+                    notification.Message=message;
+                    notification.ProgressValue=progress;
+                }
+                using var timeout=new CancellationTokenSource(TimeSpan.FromMinutes(20));
+                var release=await ClientDownloads.ManifestAsync(timeout.Token);
+                ClientFile FileFor(string kind) => release.Setup.Single(file=>file.Kind==kind);
+                if (!env.HasRuntime) await DotNetRuntimeInstaller.EnsureInstalledAsync(FileFor("runtime"),Report);
+                if (loader) await InstallComponentAsync(FileFor("melonloader"),gamePath,Report,timeout.Token);
+                if (mod) await InstallComponentAsync(FileFor("bettermd"),gamePath,Report,timeout.Token);
+                if (gamePath != _configService.Config.GamePath) return;
+                var result = await Task.Run(() => CustomChartEnvironment.Inspect(gamePath));
+                if (!result.LoaderReady || !result.HasRuntime || (mod && !result.HasBetterMd))
+                    throw new InvalidOperationException("安装后仍有缺失项，请重新检查自制谱环境。");
+                _notificationService?.ShowSuccess(result.HasBetterMd ? I18nService.Instance["Settings_Ready"] : "所选运行组件已安装");
+            }
+            if (migrate && gamePath==_configService.Config.GamePath)
+            {
+                EnsureGameClosed();
+                if (notification!=null) notification.Message=I18nService.Instance["ChartMigration_Working"];
+                var old = await CustomChartMigrationService.ConvertLegacyChartsAsync(path);
+                var loose = await CustomChartMigrationService.MigrateLooseChartsAsync(path);
+                int count=old.MigratedChartCount+loose.MigratedChartCount;
+                int errors=old.Errors.Count+loose.Errors.Count;
+                if (errors>0)
+                {
+                    RuntimeLog.Write("ChartMigration",string.Join("\n",old.Errors.Concat(loose.Errors)));
+                    _notificationService?.ShowFailure("谱面迁移未全部完成",string.Format(I18nService.Instance["ChartMigration_Result"],count,errors));
+                }
+                else _notificationService?.ShowSuccess(string.Format(I18nService.Instance["Main_Converted"],count));
+            }
         }
         catch (OperationCanceledException ex) when (ex.InnerException is System.ComponentModel.Win32Exception)
         {
@@ -655,89 +631,28 @@ public partial class SettingsViewModel : ObservableObject
             throw new InvalidOperationException("请先关闭 Muse Dash，再重试安装。");
     }
 
-    private async Task DownloadAndExtractCustomChartInstallerAsync(string gamePath, DownloadNotification? notification)
+    private async Task InstallComponentAsync(ClientFile file,string gamePath,Action<string,double> report,CancellationToken ct)
     {
-        var url = BuildCustomChartInstallerUrl();
-        if (string.IsNullOrWhiteSpace(url))
-            throw new InvalidOperationException("镜像域名未加载，请重启软件或检查 mirror-domains.json");
-
-        var temp = Directory.CreateTempSubdirectory("MuseDashTOOL-charts-");
-        var path = Path.Combine(temp.FullName, CustomChartInstallerFileName);
+        string name = file.Kind=="melonloader" ? "MelonLoader" : "BetterMD";
+        var folder=Directory.CreateTempSubdirectory("MuseDashTOOL-setup-");
+        var archive=Path.Combine(folder.FullName,"component.zip");
         try
         {
-            if (notification != null)
-            {
-                notification.Message = I18nService.Instance["Settings_Downloading"];
-                notification.ProgressValue = 0;
-            }
-            await DownloadFileWithProgressAsync(url, path, notification);
-            if (notification != null) notification.Message = I18nService.Instance["Settings_Repair"];
+            await ClientDownloads.DownloadAsync(file,archive,p=>report($"正在下载 {name} {file.Version}… {p:F0}%",p),ct);
+            report($"正在校验并安装 {name}",100);
             await Task.Run(() =>
             {
-                if (gamePath != _configService.Config.GamePath || !new GamePathService().IsValidGamePath(gamePath))
+                if (gamePath!=_configService.Config.GamePath || !new GamePathService().IsValidGamePath(gamePath))
                     throw new InvalidOperationException("游戏目录已变化，请重新安装。");
                 EnsureGameClosed();
-                CustomChartPackage.Install(path, gamePath, CustomChartEnvironment.Inspect(gamePath));
-            });
+                CustomChartPackage.Install(archive,gamePath,CustomChartEnvironment.Inspect(gamePath),file.Kind,file.Hash);
+            },ct);
         }
         finally
         {
-            try { File.Delete(path); temp.Delete(); }
-            catch (Exception ex) { RuntimeLog.Write("SettingsViewModel", ex.Message); }
+            try { File.Delete(archive);folder.Delete(); }
+            catch (Exception ex) { RuntimeLog.Write("SettingsViewModel",ex.Message); }
         }
-    }
-
-    private static Task<bool> ConfirmCustomChartInstallerAsync(CustomChartEnvironment environment)
-    {
-        if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop
-            && desktop.MainWindow is { } mainWindow)
-        {
-            return new Views.CustomChartSetupDialog(environment).ShowDialog<bool>(mainWindow);
-        }
-
-        return Task.FromResult(false);
-    }
-
-    private static string BuildCustomChartInstallerUrl()
-    {
-        var host = MirrorDomainRegistry.DownloadDomain;
-        if (string.IsNullOrWhiteSpace(host))
-            return string.Empty;
-
-        return $"https://{host}/{Uri.EscapeDataString(CustomChartInstallerFileName)}";
-    }
-
-    private static async System.Threading.Tasks.Task DownloadFileWithProgressAsync(string url, string destinationPath, DownloadNotification? notification)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        using var response = await CustomChartInstallerHttp.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-            throw new FileNotFoundException("远端未找到懒人自制谱安装包.zip");
-
-        response.EnsureSuccessStatusCode();
-
-        var totalBytes = response.Content.Headers.ContentLength ?? 0;
-        var downloadedBytes = 0L;
-        var buffer = new byte[81920];
-
-        await using var source = await response.Content.ReadAsStreamAsync();
-        await using var destination = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, buffer.Length, useAsync: true);
-
-        int read;
-        while ((read = await source.ReadAsync(buffer.AsMemory(0, buffer.Length))) > 0)
-        {
-            await destination.WriteAsync(buffer.AsMemory(0, read));
-            downloadedBytes += read;
-
-            if (notification != null && totalBytes > 0)
-            {
-                var progress = Math.Clamp((double)downloadedBytes / totalBytes * 100, 0, 100);
-                notification.ProgressValue = progress;
-                notification.Message = I18nService.Instance["Settings_Downloading"] + $" {progress:F0}%";
-            }
-        }
-
-        await destination.FlushAsync();
     }
 
     [RelayCommand]
@@ -780,23 +695,13 @@ public partial class SettingsViewModel : ObservableObject
                     if (WindowTransparencyMode is "Transparent" or "Mica" or "AcrylicBlur")
                         WindowTransparencyMode = "None";
                     CustomBackgroundImagePath = files[0].Path.LocalPath;
-                    
-                    // 导入图片后滑条解锁，通知 UI 更新
-                    OnPropertyChanged(nameof(HasBackgroundImage));
-                    OnPropertyChanged(nameof(IsWindowOpacityEnabled));
                 }
             }
         }
     }
 
     [RelayCommand]
-    private void ClearBackgroundImage()
-    {
-        CustomBackgroundImagePath = string.Empty;
-        
-        OnPropertyChanged(nameof(HasBackgroundImage));
-        OnPropertyChanged(nameof(IsWindowOpacityEnabled));
-    }
+    private void ClearBackgroundImage() => CustomBackgroundImagePath = string.Empty;
 
     [RelayCommand]
     private void SetSolidColorBackground()

@@ -1,42 +1,36 @@
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
 using Avalonia.Media.Imaging;
 
 namespace MdModManager.Services;
 
 internal static class LocalAccountPreferences
 {
-    internal sealed record Credentials(string Email, string Password);
-
-    internal static Credentials? ReadPassword()
+    // Old releases saved a reversible email/password pair for each game account.
+    // Delete only that exact file format, leaving encrypted sessions and receipts intact.
+    internal static void RemoveLegacyPasswords(string directory)
     {
-        if (TimingZoneService.MailSessionPath() is not { } path) return null;
-        path += ".credentials";
-        if (!File.Exists(path)) return null;
         try
         {
-            var bytes = ProtectedData.Unprotect(File.ReadAllBytes(path), Encoding.UTF8.GetBytes(path), DataProtectionScope.CurrentUser);
-            try { return JsonSerializer.Deserialize<Credentials>(bytes); }
-            finally { CryptographicOperations.ZeroMemory(bytes); }
+            if (!Directory.Exists(directory) || (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0) return;
+            const string suffix = ".bin.credentials";
+            foreach (var path in Directory.EnumerateFiles(directory, "*" + suffix, SearchOption.TopDirectoryOnly))
+            {
+                var name = Path.GetFileName(path);
+                if (name.Length != 64 + suffix.Length || !name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) ||
+                    !name[..64].All(char.IsAsciiHexDigit)) continue;
+                try
+                {
+                    if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0) File.Delete(path);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    RuntimeLog.Write("LegacyPassword", e.GetType().Name);
+                }
+            }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or CryptographicException or JsonException)
-        { return null; }
-    }
-
-    internal static void SavePassword(Credentials? value)
-    {
-        if (TimingZoneService.MailSessionPath() is not { } path) return;
-        path += ".credentials";
-        if (value == null) { File.Delete(path); return; }
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(value);
-        try
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            var encrypted = ProtectedData.Protect(bytes, Encoding.UTF8.GetBytes(path), DataProtectionScope.CurrentUser);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllBytes(path, encrypted);
+            RuntimeLog.Write("LegacyPassword", e.GetType().Name);
         }
-        finally { CryptographicOperations.ZeroMemory(bytes); }
     }
 
     private static string? AccountFile(string extension) =>
@@ -45,6 +39,7 @@ internal static class LocalAccountPreferences
 
     private static string? AvatarPath => AccountFile(".png");
     internal static string? InterestPath => AccountFile(".interests.json");
+    internal static string? InboxReadsPath => AccountFile(".inbox-reads.json");
 
     internal static Bitmap? ReadAvatar()
     {

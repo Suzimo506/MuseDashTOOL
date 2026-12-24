@@ -17,6 +17,22 @@ public partial class ChartReportDialog : Window
     }
 
     private string _id = "";
+    private uint _commentId;
+    private int _slot;
+    private string? _hash;
+
+    internal static Task ShowCommentAsync(Window owner, string chart, MdModManager.Models.MdmcSheet sheet,
+        TimingZoneService.CommunityComment comment)
+    {
+        var dialog = new ChartReportDialog
+        {
+            Title = I18nService.Instance["Report_CommentTitle"],
+            _id = chart, _slot = sheet.Slot, _hash = sheet.ChartHash, _commentId = comment.Id
+        };
+        dialog.ChartName.Text = $"{comment.Author} · {comment.Text}";
+        return dialog.ShowDialog(owner);
+    }
+
     private async void Send(object? sender, RoutedEventArgs e)
     {
         var reason = Array.FindIndex(Reasons.Children.OfType<RadioButton>().ToArray(), b => b.IsChecked == true);
@@ -24,7 +40,11 @@ public partial class ChartReportDialog : Window
         Submit.IsEnabled = false;
         try
         {
-            await TimingZoneService.CommunityAsync(new { manage = "report", id = _id, reason, details = Details.Text ?? "" }, CancellationToken.None);
+            var details = Details.Text ?? "";
+            object request = _commentId == 0
+                ? new { manage = "report", id = _id, reason, details }
+                : new { manage = "reportComment", id = _id, slot = _slot, hash = _hash, commentId = _commentId, reason, details };
+            await TimingZoneService.CommunityAsync(request, CancellationToken.None);
             Feedback.Text = I18nService.Instance["Report_Sent"];
             Reasons.IsEnabled = Details.IsEnabled = false;
         }

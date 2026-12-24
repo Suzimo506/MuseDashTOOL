@@ -21,36 +21,50 @@ public sealed partial class ReplayHubViewModel : ViewModelBase, IDisposable
     public bool CanPrevious => _page > 1;
     public bool CanNext => _page < _pages;
     public bool HasPages => _pages > 1;
-    private int _page = 1, _pages = 1, _revision;
-    private bool _reload;
+    private int _page = 1, _pages = 1;
+    private string _appliedSearch = "";
     private readonly CancellationTokenSource _lifetime = new();
     private bool _disposed;
 
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private int _sortIndex;
+    [ObservableProperty] private ReplayBadgeFilter _badgeFilter = ReplayBadgeFilter.Choices[0];
     [ObservableProperty] private bool _busy;
     [ObservableProperty] private string _status = "";
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RemoveCommand))] private IReadOnlyList<ReplayInfo> _entries = [];
     [ObservableProperty] private string _summary = "";
     [ObservableProperty] private bool _isEmpty;
-    public string EmptyLabel => L(SearchText.Trim().Length == 0 ? "Empty" : "NoResults");
+    public string EmptyLabel => L(_appliedSearch.Length == 0 && !BadgeFilter.Active ? "Empty" : "NoResults");
     public string[] Options { get; } = [L("Recent"), L("Accuracy"), L("Score")];
     private static string L(string key) => I18nService.Instance["HubX_" + key];
 
-    partial void OnSearchTextChanged(string value) => _ = DebounceAsync(++_revision);
-    partial void OnSortIndexChanged(int value) => _ = DebounceAsync(++_revision);
-
-    private async Task DebounceAsync(int revision)
+    partial void OnSortIndexChanged(int value)
     {
-        await Task.Delay(330);
-        if (_disposed || revision != _revision) return;
-        if (Busy) _reload = true;
-        else await RefreshAsync();
+        if (value >= 0 && !Busy) _ = RefreshAsync();
     }
 
-    private async Task LoadAsync(int page, CancellationToken ct)
+    partial void OnBadgeFilterChanged(ReplayBadgeFilter? oldValue, ReplayBadgeFilter newValue)
     {
-        var result = await ReplayHubService.ListAsync(page, SearchText.Trim(), SortIndex, Author, Mine, ct);
+        if (Busy || _disposed) return;
+        _ = RunAsync(async ct =>
+        {
+            try { await LoadAsync(1, ct, SearchText.Trim()); }
+            catch
+            {
+                BadgeFilter = oldValue ?? ReplayBadgeFilter.Choices[0];
+                throw;
+            }
+        });
+    }
+
+    [RelayCommand]
+    private Task SearchAsync() => RunAsync(ct => LoadAsync(1, ct, SearchText.Trim()));
+
+    private async Task LoadAsync(int page, CancellationToken ct, string? query = null)
+    {
+        query ??= _appliedSearch;
+        var result = await ReplayHubService.ListAsync(page, query, SortIndex, BadgeFilter.Badge, Author, Mine, ct);
+        _appliedSearch = query;
         Entries = result.Entries;
         _page = result.Page;
         _pages = result.Pages;
@@ -77,7 +91,6 @@ public sealed partial class ReplayHubViewModel : ViewModelBase, IDisposable
         finally
         {
             Busy = false;
-            if (_reload) { _reload = false; await RefreshAsync(); }
         }
     }
 
@@ -87,6 +100,7 @@ public sealed partial class ReplayHubViewModel : ViewModelBase, IDisposable
     [RelayCommand] private Task LastAsync() => RunAsync(ct => LoadAsync(_pages, ct));
     [RelayCommand] private Task PreviousAsync() => RunAsync(ct => LoadAsync(_page - 1, ct));
     [RelayCommand] private Task NextAsync() => RunAsync(ct => LoadAsync(_page + 1, ct));
+    [RelayCommand] private Task JumpPageAsync(int page) => RunAsync(ct => LoadAsync(page, ct));
 
     [RelayCommand]
     private Task DownloadAsync(ReplayInfo entry) => RunAsync(async ct =>

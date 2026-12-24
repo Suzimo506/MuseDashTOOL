@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace MdModManager.Models;
 
@@ -18,6 +19,7 @@ public partial class CfgEntry : ObservableObject
 
     /// <summary>配置项的当前值（可编辑）</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SwitchValue))]
     private string _value = string.Empty;
 
     /// <summary>该配置项所属的 Section 名称（如果没有则为空），例如 "Bnfour_SongInfo"</summary>
@@ -35,14 +37,38 @@ public partial class CfgEntry : ObservableObject
 
     /// <summary>该配置项是否有预定义的可选值</summary>
     public bool HasOptions => AvailableOptions.Count > 0;
+    public bool IsSwitch { get; init; }
+    public bool SwitchValue
+    {
+        get => string.Equals(Value.Trim('"'), "true", StringComparison.OrdinalIgnoreCase);
+        set
+        {
+            if (!IsSwitch || value == SwitchValue) return;
+            var current = Value.Trim('"');
+            var next = value ? "true" : "false";
+            if (current.All(char.IsUpper)) next = next.ToUpperInvariant();
+            else if (char.IsUpper(current[0])) next = value ? "True" : "False";
+            Value = Value.StartsWith('"') ? $"\"{next}\"" : next;
+        }
+    }
 
     /// <summary>标记该配置项是否已被用户修改（用于高亮显示）</summary>
     [ObservableProperty]
     private bool _isModified;
 
-    partial void OnValueChanged(string value)
+    private string _saved = string.Empty;
+    public string SavedValue => _saved;
+    public string RestoreHint => string.Format(Services.I18nService.Instance["Config_RestoreHint"], SavedValue);
+
+    [RelayCommand]
+    private void Restore() => Value = SavedValue;
+
+    internal void MarkSaved(string value)
     {
-        // 当值改变时标记为已修改
-        IsModified = true;
+        _saved = value;
+        OnPropertyChanged(nameof(RestoreHint));
+        IsModified = Value != _saved;
     }
+
+    partial void OnValueChanged(string value) => IsModified = value != _saved;
 }

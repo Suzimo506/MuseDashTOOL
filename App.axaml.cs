@@ -37,16 +37,10 @@ public partial class App : Application
                 
                 // 初始化多语言
                 I18nService.Instance.LoadLanguage(configService.Config.Language);
-
-                // 主窗口创建前只使用本地日志目录。Steam 库可能含失效盘符，路径探测必须等窗口显示后进行。
-                RuntimeLog.Configure(null);
-            }
-            else
-            {
-                RuntimeLog.Configure(null);
             }
 
             RuntimeLog.Reset();
+            LocalAccountPreferences.RemoveLegacyPasswords(System.IO.Path.Combine(RuntimeLog.DefaultLogDirectory, "Timing"));
             RuntimeLog.Write("App", "基础启动配置完成，准备创建主窗口。");
 
             var mainWindow = new MainWindow();
@@ -59,9 +53,16 @@ public partial class App : Application
             desktop.MainWindow = mainWindow;
 
             // 所有网络、注册表和磁盘扫描都等窗口打开后执行，避免其中任一项卡住首帧。
-            mainWindow.Opened += (s, e) =>
+            mainWindow.Opened += async (s, e) =>
             {
                 Avalonia.Threading.Dispatcher.UIThread.Post(Program.RendererReady, Avalonia.Threading.DispatcherPriority.Background);
+                if (configService != null && !await FirstLaunchDialog.ConfirmAsync(mainWindow, configService))
+                {
+                    if (mainWindow.IsVisible) mainWindow.Close();
+                    return;
+                }
+                if (!mainWindow.IsVisible) return;
+
                 RuntimeLog.Write("App", "主窗口已打开，开始后台初始化。");
                 TimingUploadPage.StartSharing();
                 usage = new EditorUsage(editor: false);
@@ -78,9 +79,7 @@ public partial class App : Application
         }
         else
         {
-            RuntimeLog.Configure(null);
             RuntimeLog.Reset();
-            MuseDashAccountService.StartPrefetch();
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -90,14 +89,13 @@ public partial class App : Application
     {
         try
         {
+            ZoneDiskBudget.Check();
             var mirrorDomainService = Ioc.Default.GetService<IMirrorDomainService>();
             if (mirrorDomainService != null)
             {
                 await System.Threading.Tasks.Task.Run(mirrorDomainService.Initialize);
                 _ = mirrorDomainService.RefreshFromRemoteIfNeededAsync();
             }
-
-            MuseDashAccountService.StartPrefetch();
 
             var deepLinkService = Ioc.Default.GetRequiredService<DeepLinkService>();
             await System.Threading.Tasks.Task.Run(deepLinkService.SetupAsync);
@@ -148,7 +146,6 @@ public partial class App : Application
         services.AddTransient<ChartManagerViewModel>();
         services.AddTransient<ReplayManagerViewModel>();
         services.AddSingleton<ReplayService>();
-        services.AddTransient<ChartUploadViewModel>();
         services.AddSingleton<ChartDownloadViewModel>();
         services.AddSingleton<TimingZoneViewModel>();
         services.AddTransient<GlobalChartSearchViewModel>();
@@ -171,10 +168,7 @@ public partial class App : Application
         services.AddSingleton<IConfigFileService, ConfigFileService>();
         services.AddSingleton<IChartService, ChartService>();
         services.AddSingleton<IChartIndexService, ChartIndexService>();
-        services.AddSingleton<IChartPackageProcessor, ChartPackageProcessor>();
         services.AddSingleton<IChartDownloadService, ChartDownloadService>();
-        services.AddSingleton<IChartUploadConfigService, ChartUploadConfigService>();
-        services.AddSingleton<IChartUploadService, ChartUploadService>();
         services.AddSingleton<IDownloadManagerService, DownloadManagerService>();
         services.AddSingleton<INavigationService, NavigationService>();
         services.AddSingleton<ModStagingService>();

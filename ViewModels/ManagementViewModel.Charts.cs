@@ -45,26 +45,78 @@ public sealed class ManagedChartDetails
     }
 }
 
+public sealed record ManagedPackTrack(long Uid, string Title, string Charter, bool Visible);
+
+public sealed record ManagedPackDetails(long PackUid, string Title, string? Description, string? Series,
+    string Maintainer, bool Visible, long Size, ManagedPackTrack[] Tracks, string? Artwork = null,
+    string? SeriesArtwork = null, string? CoverId = null)
+{
+    public string? CoverUrl => Artwork ?? SeriesArtwork ??
+        (CoverId is { Length: 64 } id && id.All(char.IsAsciiHexDigit) ? TimingZoneService.CoverUrl(id) : null);
+    public string Number => PackUid > 0 ? $"#{PackUid}" : ManagementViewModel.L("packNew");
+    public Bitmap? ReviewCover { get; init; }
+    public string? ReviewList { get; init; }
+    public string Stats => ReviewList != null ? ManagementViewModel.L("pending") :
+        string.Format(I18nService.Instance["Zone_TrackCount"], Tracks.Length) + $"  ·  {Size / 1048576d:0.##} MiB";
+}
+
 public sealed partial class ManagementViewModel
 {
     [ObservableProperty] private ManagementRow? _chartRow;
-    [ObservableProperty] private ManagedChartDetails? _chartDetails;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(WaitingDetails))] private ManagedChartDetails? _chartDetails;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(WaitingDetails))] private ManagedPackDetails? _packDetails;
+    public bool WaitingDetails => ChartDetails == null && PackDetails == null;
     [ObservableProperty] private bool _chartFailed;
+
+    internal Task ViewReportAsync(ManagementRow row, Action<TimingZoneChart> show)
+    {
+        if (!Reports || !CanModerate || row.Ref <= 0 || !Items.Any(item => item.Row == row))
+            return Task.CompletedTask;
+        if (row.State == "hidden") return ShowChartCommand.ExecuteAsync(row);
+        return RunAsync(async ct =>
+        {
+            var chart = await TimingZoneService.MessageChartAsync(row.Id, ct);
+            ct.ThrowIfCancellationRequested();
+            CheckSession();
+            if (Reports && chart.Id == row.Id && Items.Any(item => item.Row == row)) show(chart);
+        });
+    }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task ShowChartAsync(ManagementRow row, CancellationToken ct)
     {
-        if (_disposed || Busy || !Charts || !CanAudit || ChartDetails != null || !Items.Any(entry => entry.Row == row)) return;
+        var hiddenReport = Reports && CanModerate && row.Ref > 0 && row.State == "hidden";
+        if (_disposed || Busy || !(CanShowDetails || hiddenReport) || !WaitingDetails ||
+            (ChartRow != null && !ChartFailed) || !Items.Any(entry => entry.Row == row)) return;
         ChartRow = row;
         ChartFailed = false;
         try
         {
             CheckSession();
+            if (PackReviews)
+            {
+                PackDetails = new ManagedPackDetails(row.PackId, row.Title, row.PackDescription, null,
+                    row.PackSubmitter ?? "", false, 0, []) { ReviewCover = row.Cover, ReviewList = row.Detail };
+                return;
+            }
+            if (LivePacks || HiddenPacks)
+            {
+                var data = await TimingZoneService.CommunityAsync(new { manage = "packDetails", id = row.Id }, ct);
+                ct.ThrowIfCancellationRequested();
+                CheckSession();
+                var pack = data.Deserialize<ManagedPackDetails>(JsonSerializerOptions.Web);
+                if (pack?.Tracks == null || pack.PackUid.ToString() != row.Id || pack.Visible != LivePacks)
+                    throw new InvalidDataException();
+                PackDetails = pack;
+                return;
+            }
             TimingZoneChart chart;
             byte[]? cover = null;
             if (row.State == "hidden")
             {
-                var result = await TimingZoneService.CommunityAsync(new { manage = "hiddenChart", id = row.Id }, ct);
+                var result = await TimingZoneService.CommunityAsync(new {
+                    manage = hiddenReport ? "reportedHiddenChart" : "hiddenChart", id = row.Id, @ref = row.Ref
+                }, ct);
                 chart = result.GetProperty("chart").Deserialize<TimingZoneChart>(JsonSerializerOptions.Web)
                     ?? throw new InvalidDataException();
                 if (result.TryGetProperty("cover", out var image) && image.ValueKind == JsonValueKind.String)
@@ -90,6 +142,7 @@ public sealed partial class ManagementViewModel
         ChartRow = null;
         var details = ChartDetails;
         ChartDetails = null;
+        PackDetails = null;
         details?.Cover?.Dispose();
         ChartFailed = false;
     }

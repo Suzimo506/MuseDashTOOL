@@ -17,7 +17,8 @@ internal sealed partial class ZoneDetailsViewModel : ObservableObject, IAsyncDis
 {
     private readonly CancellationTokenSource _life = new();
     private CancellationTokenSource? _load;
-    private readonly Dictionary<int, string> _drafts = new();
+    private readonly Dictionary<string, TimingZoneService.CommunityPage> _pages = new(StringComparer.OrdinalIgnoreCase);
+    private MdmcSheet? DiscussionSheet => ReplyTo?.Origin ?? Levels.FirstOrDefault(l => l.HasCommunity)?.Sheet;
     private static string L(string key) => I18nService.Instance["Detail_" + key];
     public TimingZoneChart Chart { get; }
     public ZoneLevel[] Levels { get; }
@@ -26,6 +27,7 @@ internal sealed partial class ZoneDetailsViewModel : ObservableObject, IAsyncDis
     public bool HasRhythmInfo => !string.IsNullOrWhiteSpace(Chart.Bpm) || Chart.DisplayFeatures.HasTalk || Chart.DisplayFeatures.HasVideo;
     public ChartTag[] Tags { get; }
     public bool HasUploader => !string.IsNullOrWhiteSpace(Chart.Uploader);
+    [ObservableProperty] private AvatarRef? _uploaderPortrait;
     public string UploaderInitial => !HasUploader ? "" :
         System.Globalization.StringInfo.GetNextTextElement(Chart.Uploader.Trim());
     public bool CanListen => Chart.HasPreview && Chart.TransfersEnabled;
@@ -36,7 +38,7 @@ internal sealed partial class ZoneDetailsViewModel : ObservableObject, IAsyncDis
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSend))] private bool _sending;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ReplyLabel))] private TimingZoneService.CommunityComment? _replyTo;
     public string ReplyLabel => ReplyTo == null ? "" : string.Format(L("ReplyTo"), ReplyTo.Author);
-    public bool CanSend => !Sending && _load == null && Level?.HasCommunity == true && Chart.CommunityEnabled && !string.IsNullOrWhiteSpace(Draft);
+    public bool CanSend => !Sending && _load == null && DiscussionSheet != null && Chart.CanInteract && Chart.CommunityEnabled && !string.IsNullOrWhiteSpace(Draft);
     [ObservableProperty] private string _rankStatus = "";
     [ObservableProperty] private string _commentStatus = "";
     [ObservableProperty] private string _transferError = "";
@@ -65,33 +67,28 @@ internal sealed partial class ZoneDetailsViewModel : ObservableObject, IAsyncDis
     public void Start(int slot = 0)
     {
         Level = Levels.FirstOrDefault(l => l.Sheet.Slot == slot) ?? Levels.FirstOrDefault(l => l.HasCommunity) ?? Levels.FirstOrDefault();
-        if (Level == null) CommentStatus = RankStatus = L("Missing");
+        _ = LoadCommunityAsync();
+        if (HasUploader && !Chart.IsLobby) _ = LoadUploaderAsync(_life.Token);
     }
 
-    public string Draft
+    private async Task LoadUploaderAsync(CancellationToken ct)
     {
-        get => _drafts.GetValueOrDefault(Level?.Sheet.Slot ?? 0, "");
-        set
+        try
         {
-            if (Draft == value) return;
-            _drafts[Level?.Sheet.Slot ?? 0] = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(CanSend));
-            SendStatus = "";
+            var portrait = await TimingZoneService.UploaderPortraitAsync(Chart.Id, ct);
+            if (!ct.IsCancellationRequested) UploaderPortrait = portrait;
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception e) { RuntimeLog.Write("UploaderPortrait", e.GetType().Name); }
     }
 
-    partial void OnLevelChanged(ZoneLevel? value)
-    {
-        OnPropertyChanged(nameof(Draft));
-        OnPropertyChanged(nameof(CanSend));
-        ReplyTo = null;
-        SendStatus = "";
-        _ = LoadCommunityAsync(value);
-    }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSend))] private string _draft = "";
+    partial void OnDraftChanged(string value) => SendStatus = "";
+
+    partial void OnLevelChanged(ZoneLevel? value) => ShowRanking();
 
     [RelayCommand]
-    private Task RefreshAsync() => LoadCommunityAsync(Level);
+    private Task RefreshAsync() => LoadCommunityAsync();
 
     [RelayCommand]
     private void CancelReply() => ReplyTo = null;
@@ -99,14 +96,14 @@ internal sealed partial class ZoneDetailsViewModel : ObservableObject, IAsyncDis
     [RelayCommand]
     private async Task SendAsync()
     {
-        if (!CanSend || Level is not { } level) return;
+        if (!CanSend || DiscussionSheet is not { } sheet) return;
         var game = MuseDashAccountService.ReadRegistryAccountInfo()?.Uid?.ToLowerInvariant();
         if (!TimingUploadPage.GameBound || game is not { Length: 32 })
         {
             SendStatus = I18nService.Instance["Social_Login"];
             return;
         }
-        var slot = level.Sheet.Slot;
+        var slot = sheet.Slot;
         var draft = Draft;
         var parent = ReplyTo?.Id ?? 0;
         Sending = true;
@@ -115,21 +112,14 @@ internal sealed partial class ZoneDetailsViewModel : ObservableObject, IAsyncDis
         {
             var saved = await TimingUploadPage.SocialAsync<TimingZoneService.CommunityComment>(new
             {
-                social = "comment", game, chart = Chart.Id, slot, hash = level.Sheet.ChartHash!.ToLowerInvariant(),
+                social = "comment", game, chart = Chart.Id, slot, hash = sheet.ChartHash!.ToLowerInvariant(),
                 utf8 = System.Text.Encoding.UTF8.GetBytes(draft.Trim()), parent
             }, _life.Token);
             if (_life.IsCancellationRequested) return;
             if (saved.Id == 0) throw new InvalidDataException();
-            if (_drafts.GetValueOrDefault(slot) == draft) _drafts.Remove(slot);
-            if (level != Level) return;
-            OnPropertyChanged(nameof(Draft));
+            if (Draft == draft) Draft = "";
             ReplyTo = null;
-            if (_load != null)
-            {
-                await LoadCommunityAsync(level);
-                return;
-            }
-            saved.SetPortrait(Chart.Id, slot);
+            saved.Attach(Chart, sheet);
             var rows = Comments.Where(c => c.Id != saved.Id).ToList();
             rows.Insert(parent == 0 ? 0 : rows.FindIndex(c => c.Id == parent) + 1, saved);
             Comments = rows.ToArray();
@@ -137,57 +127,88 @@ internal sealed partial class ZoneDetailsViewModel : ObservableObject, IAsyncDis
         }
         catch (Exception ex)
         {
-            if (!_life.IsCancellationRequested && level == Level)
+            if (!_life.IsCancellationRequested)
                 SendStatus = ex is InvalidOperationException ? ex.Message : L("SendFailed");
         }
         finally { Sending = false; }
     }
 
-    private async Task LoadCommunityAsync(ZoneLevel? level)
+    private void ShowRanking()
     {
-        if (_life.IsCancellationRequested) return;
-        _load?.Cancel();
-        _load = null;
         Scores = [];
-        Comments = [];
-        if (level is not { HasCommunity: true } || !Chart.CommunityEnabled)
+        if (Level is not { HasCommunity: true } level) RankStatus = L("Missing");
+        else if (!Chart.CommunityEnabled) RankStatus = L("Unavailable");
+        else if (!_pages.TryGetValue(level.Sheet.ChartHash!, out var page))
+            RankStatus = L(_load == null ? "Offline" : "Loading");
+        else
         {
-            CommentStatus = RankStatus = L(level is { HasCommunity: true } ? "Unavailable" : "Missing");
+            Scores = page.Scores.Select((r, i) => new RankLine(i + 1, r.PlayerName,
+                r.Score.ToString("N0"), $"{r.Accuracy / 100.0:F2}%",
+                new AvatarRef(Chart.Id, level.Sheet.Slot, r.Avatar))).ToArray();
+            RankStatus = page.ScoresPending ? L("Offline") : Scores.Length == 0 ? L("NoRank") : "";
+        }
+    }
+
+    private async Task LoadCommunityAsync()
+    {
+        if (_life.IsCancellationRequested || Sending || _load != null) return;
+        var sheets = Levels.Where(l => l.HasCommunity).Select(l => l.Sheet)
+            .DistinctBy(s => s.ChartHash, StringComparer.OrdinalIgnoreCase).ToArray();
+        if (sheets.Length == 0 || !Chart.CommunityEnabled)
+        {
+            ShowRanking();
+            CommentStatus = L(sheets.Length == 0 ? "NoDiscussion" : "Unavailable");
             return;
         }
-
         using var request = CancellationTokenSource.CreateLinkedTokenSource(_life.Token);
         _load = request;
+        _pages.Clear();
+        ShowRanking();
         OnPropertyChanged(nameof(CanSend));
-        CommentStatus = RankStatus = L("Loading");
+        if (Comments.Length == 0) CommentStatus = L("Loading");
         try
         {
             await Task.Delay(120, request.Token);
             request.CancelAfter(TimeSpan.FromSeconds(10));
-            var data = await TimingZoneService.FetchCommunityAsync(Chart.Id, level.Sheet, request.Token);
-            if (_load != request || _life.IsCancellationRequested) return;
-            Scores = data.Scores.Select((r, i) => new RankLine(i + 1, r.PlayerName,
-                r.Score.ToString("N0"), $"{r.Accuracy / 100.0:F2}%",
-                Chart.UseLocalAvatars ? null : new AvatarRef(Chart.Id, level.Sheet.Slot, r.Avatar))).ToArray();
+            await Task.WhenAll(sheets.Select(async sheet =>
+            {
+                try
+                {
+                    var page = await TimingZoneService.FetchCommunityAsync(Chart, sheet, request.Token);
+                    if (_life.IsCancellationRequested) return;
+                    _pages[page.ChartHash] = page;
+                    if (Level?.Sheet == sheet) ShowRanking();
+                }
+                catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+                catch (Exception ex) { RuntimeLog.Write("ChartCommunity", ex.GetType().Name); }
+            }));
+            if (_life.IsCancellationRequested) return;
+            // 按原帖合并各难度的历史评论，回复紧随原帖，保留来源供举报和回复使用
+            var threads = new List<List<TimingZoneService.CommunityComment>>();
+            var seen = new HashSet<uint>();
+            foreach (var sheet in sheets)
+            {
+                if (!_pages.TryGetValue(sheet.ChartHash!, out var page)) continue;
+                List<TimingZoneService.CommunityComment>? thread = null;
+                foreach (var comment in page.Comments)
+                {
+                    if (comment.Id != 0 && !seen.Add(comment.Id)) continue;
+                    if (!comment.Reply || thread == null) threads.Add(thread = []);
+                    thread.Add(comment);
+                }
+            }
+            var merged = threads.OrderByDescending(t => t[0].Created).SelectMany(t => t).ToArray();
             if (Chart.UseLocalAvatars)
-                foreach (var comment in data.Comments.Where(c => !c.Linked)) comment.Portrait = null;
-            Comments = data.Comments;
-            RankStatus = data.ScoresPending ? L("Offline") : Scores.Length == 0 ? L("NoRank") : "";
-            CommentStatus = Comments.Length == 0 ? L("NoComment") : "";
+                foreach (var comment in merged.Where(c => !c.Linked)) comment.Portrait = null;
+            Comments = merged;
+            CommentStatus = Comments.Length > 0 ? "" : L(_pages.Count == sheets.Length ? "NoComment" : "CommentFailed");
         }
-        catch (Exception)
-        {
-            if (_load != request || _life.IsCancellationRequested) return;
-            RankStatus = L("Offline");
-            CommentStatus = L("CommentFailed");
-        }
+        catch (OperationCanceledException) when (_life.IsCancellationRequested) { }
         finally
         {
-            if (_load == request)
-            {
-                _load = null;
-                OnPropertyChanged(nameof(CanSend));
-            }
+            _load = null;
+            if (!_life.IsCancellationRequested) ShowRanking();
+            OnPropertyChanged(nameof(CanSend));
         }
     }
 

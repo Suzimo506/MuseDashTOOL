@@ -1,11 +1,23 @@
 using System.Collections.Generic;
 using System.Linq;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace MdModManager.Models;
 
 /// <summary>表示一个解析后的 .cfg 配置文件</summary>
-public class CfgFile
+public partial class CfgFile : ObservableObject
 {
+    [ObservableProperty] private bool _isSelected;
+    [ObservableProperty] private bool _hasChanges;
+    [ObservableProperty] private string _usageLabel = "";
+    [ObservableProperty] private string _usageDetail = "";
+    [ObservableProperty] private string _usageHint = "";
+    [ObservableProperty] private bool _readConfirmed;
+    public string ModName { get; internal set; } = "";
+    internal DateTime LastWriteUtc { get; set; }
+    public string Location => Path.Combine("UserData", RelativePath);
+    public string? ParentFolder => Path.GetDirectoryName(RelativePath);
+
     /// <summary>磁盘上的完整路径</summary>
     public string FilePath { get; set; } = string.Empty;
 

@@ -219,6 +219,8 @@ public partial class EnsembleLobbyRoom : ObservableObject
     }
 }
 
+internal sealed record LobbyAvatarSource(string NodeId, int RoomId, string Uid);
+
 public partial class EnsembleLobbyPlayer : ObservableObject
 {
     private static readonly IBrush ReadyTextBrush = new SolidColorBrush(Avalonia.Media.Color.Parse("#66E38E"));
@@ -227,6 +229,7 @@ public partial class EnsembleLobbyPlayer : ObservableObject
     private static readonly IBrush NotReadyBackgroundBrush = new SolidColorBrush(Avalonia.Media.Color.Parse("#1CA894A4"));
 
     [ObservableProperty] private string _uid = "";
+    [ObservableProperty] private AvatarRef? _playerAvatar;
     [ObservableProperty] private string _name = "";
     [ObservableProperty] private string _chatColor = "";
     [ObservableProperty] private ushort _pingMS;

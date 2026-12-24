@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Animation;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -17,6 +18,23 @@ using MdModManager.ViewModels;
 
 namespace MdModManager.Views;
 
+// Keep the selected template attached while a search replaces the list of rows.
+public sealed class ConfigTemplate : IDataTemplate
+{
+    public IDataTemplate Default { get; set; } = null!;
+    public IDataTemplate? Header { get; set; }
+    public IDataTemplate? Toggle { get; set; }
+    public IDataTemplate? Choice { get; set; }
+
+    public bool Match(object? data) => data is CfgEntry;
+    public Control? Build(object? data)
+    {
+        if (data is not CfgEntry entry) return null;
+        var template = entry.IsSectionHeader ? Header : entry.IsSwitch ? Toggle : entry.HasOptions ? Choice : null;
+        return (template ?? Default).Build(entry);
+    }
+}
+
 public partial class ConfigManagerView : UserControl
 {
     public ConfigManagerView()
@@ -24,6 +42,31 @@ public partial class ConfigManagerView : UserControl
         InitializeComponent();
         AddHandler(DragDrop.DragOverEvent, DragOver);
         AddHandler(DragDrop.DropEvent, Drop);
+        Loaded += (_, _) =>
+        {
+            _window = TopLevel.GetTopLevel(this) as Window;
+            if (_window != null) _window.Activated += OnWindowActivated;
+        };
+        Unloaded += (_, _) =>
+        {
+            if (_window != null) _window.Activated -= OnWindowActivated;
+            _window = null;
+        };
+    }
+
+    private Window? _window;
+    private async void OnWindowActivated(object? sender, EventArgs e)
+    {
+        if (DataContext is ConfigManagerViewModel vm) await vm.CheckLogOnReturnAsync();
+    }
+
+    private void OnFileLoaded(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: CfgFolderNode { FileItem.IsSelected: true } } button)
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (button.IsEffectivelyVisible && button.Classes.Contains("current")) button.BringIntoView();
+            }, Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
     private void DragOver(object? sender, DragEventArgs e)
@@ -176,7 +219,7 @@ public partial class ConfigManagerView : UserControl
                 // ScrollViewer 的 Delta 是 Y 轴方向，左右滚动我们需要增减 HorizontalOffset
                 double scrollAmount = e.Delta.Y * 30; // 滚动速度倍率
                 scrollViewer.Offset = new Avalonia.Vector(
-                    Math.Clamp(scrollViewer.Offset.X - scrollAmount, 0, scrollViewer.Extent.Width - scrollViewer.Viewport.Width),
+                    Math.Clamp(scrollViewer.Offset.X - scrollAmount, 0, Math.Max(0, scrollViewer.Extent.Width - scrollViewer.Viewport.Width)),
                     scrollViewer.Offset.Y);
                 
                 e.Handled = true;

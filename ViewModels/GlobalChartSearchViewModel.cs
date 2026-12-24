@@ -47,9 +47,9 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
     public ObservableCollection<GlobalChartSearchResult> Results { get; } = new();
     public ObservableCollection<GlobalChartSearchSourceState> SourceStates { get; } = new()
     {
-        new(GlobalChartSource.Lobby, I18nService.Instance["Explore_Lobby"]),
-        new(GlobalChartSource.QQGroup, I18nService.Instance["Search_QQ"]),
-        new(GlobalChartSource.Mdmc, "MDMC")
+        new(GlobalChartSource.Zone, I18nService.Instance["Zone_Title"]),
+        new(GlobalChartSource.Mdmc, "MDMC"),
+        new(GlobalChartSource.Lobby, I18nService.Instance["Explore_Lobby"])
     };
 
     [ObservableProperty]
@@ -87,15 +87,8 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
     private int _totalPages = 1;
 
     [ObservableProperty]
-    private string _jumpPageText = "1";
-
-    [ObservableProperty]
-    private bool _isEditingPageNumber;
-
-    [ObservableProperty]
     private double? _requestedScrollY;
 
-    [ObservableProperty] private bool _needsIndex;
     [ObservableProperty] private int _sortIndex;
     public bool ShowPageBar => TotalPages > 1;
     public string[] SortOptions { get; } = [Tr("Chart_SortDefault"), Tr("Chart_SortTitle"), Tr("Chart_SortArtist"), Tr("Chart_SortLikes")];
@@ -127,11 +120,6 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
         _configService = configService;
         _notificationService = notificationService;
         _downloadManagerService = downloadManagerService;
-    }
-
-    partial void OnCurrentPageChanged(int value)
-    {
-        JumpPageText = value.ToString();
     }
 
     public Task InitializeAsync(CancellationToken ct = default)
@@ -191,7 +179,6 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
         Results.Clear();
         _allResults.Clear();
         _filteredResults.Clear();
-        NeedsIndex = false;
         SetAllSourcesSearching();
         UpdateStatusMessage();
 
@@ -202,13 +189,11 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
 
             foreach (var sourceResult in sourceResults)
                 UpdateSourceState(sourceResult);
-            NeedsIndex = sourceResults.Any(r => r.Source == GlobalChartSource.QQGroup && r.Status == GlobalChartSourceStatus.Warning);
 
             _allResults.Clear();
             _allResults.AddRange(sourceResults
                 .SelectMany(r => r.Results)
-                .OrderBy(r => SourceOrder(r.Source))
-                .ThenBy(r => r.SourceDetail, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(r => GlobalChartSearchService.Priority(r.Source))
                 .ThenByDescending(r => r.LikesCount)
                 .ThenBy(r => r.Title, StringComparer.OrdinalIgnoreCase));
 
@@ -252,20 +237,6 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
     }
 
     [RelayCommand]
-    private void StartEditPage()
-    {
-        JumpPageText = CurrentPage.ToString();
-        IsEditingPageNumber = true;
-    }
-
-    [RelayCommand]
-    private void CancelEditPage()
-    {
-        JumpPageText = CurrentPage.ToString();
-        IsEditingPageNumber = false;
-    }
-
-    [RelayCommand]
     private void LoadFirstPage()
     {
         if (!CanLoadPrev)
@@ -306,16 +277,9 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
     }
 
     [RelayCommand]
-    private void JumpPage()
+    private void JumpPage(int page)
     {
-        if (!IsEditingPageNumber)
-            return;
-
-        IsEditingPageNumber = false;
-        if (!int.TryParse(JumpPageText, out var page))
-            return;
-
-        CurrentPage = Math.Clamp(page, 1, TotalPages);
+        CurrentPage = page;
         ApplyCurrentPage();
     }
 
@@ -353,10 +317,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
     private async Task ExecuteDownloadAsync(GlobalChartSearchResult result)
     {
         var chart = BuildDownloadChart(result);
-        if (chart != null && await _downloadManagerService.EnqueueDownloadAsync(chart))
-        {
-            _notificationService.ShowSuccess(string.Format(I18nService.Instance["Search_Queued"], chart.Title));
-        }
+        if (chart != null) await _downloadManagerService.EnqueueDownloadAsync(chart);
     }
 
     private MdmcChart? BuildDownloadChart(GlobalChartSearchResult result)
@@ -522,8 +483,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
     private static GlobalChartSearchResult? SelectPreferredMdenCandidate(MdenCandidateGroup group)
     {
         return group.Results
-            .OrderBy(result => SourceOrder(result.Source))
-            .ThenBy(result => result.SourceDetail, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(result => result.Source)
             .FirstOrDefault();
     }
 
@@ -838,7 +798,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
             if (item.MdmcChart != null)
             {
                 item.MdmcChart.SearchText = SearchText;
-                item.MdmcChart.IsAnimatedCoverPlaybackEnabled = false;
+                if (item.Source == GlobalChartSource.Mdmc) item.MdmcChart.IsAnimatedCoverPlaybackEnabled = true;
             }
 
             Results.Add(item);
@@ -889,8 +849,6 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
         HasSearched = false;
         IsLoading = false;
         IsEmpty = true;
-        NeedsIndex = false;
-        IsEditingPageNumber = false;
         CurrentPage = 1;
         TotalPages = 1;
         foreach (var state in SourceStates)
@@ -936,7 +894,6 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
         _filteredResults.AddRange(ordered);
         TotalPages = Math.Max(1, (int)Math.Ceiling((double)_filteredResults.Count / PageSize));
         CurrentPage = 1;
-        IsEditingPageNumber = false;
     }
 
     private void UpdateStatusMessage()
@@ -1036,14 +993,6 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
             });
         }
     }
-
-    private static int SourceOrder(GlobalChartSource source) => source switch
-    {
-        GlobalChartSource.Lobby => 0,
-        GlobalChartSource.QQGroup => 1,
-        GlobalChartSource.Mdmc => 2,
-        _ => 9
-    };
 
     private sealed record MdenCandidateDecision(
         IReadOnlyList<GlobalChartSearchResult> StrongMatches,

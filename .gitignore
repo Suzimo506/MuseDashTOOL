@@ -455,7 +455,14 @@ publish_output/
 
 # Local runtime configuration
 /config.json
-/chart-upload-config.json
+chart-upload-config.json
+/worker-scripts/
+*.bak
+*.credentials
+*.credentials.tmp
+**/server.py
+**/badge_push.py
+**/management.py
 /appsettings.Local.json
 /appsettings.*.local.json
 

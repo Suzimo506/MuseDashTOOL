@@ -44,6 +44,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     /// <summary>全量谱面列表（原始数据）</summary>
     private ObservableCollection<ChartInfo> _allCharts = new();
     private readonly List<ChartInfo> _filteredCharts = new();
+    private bool _deferFiltering;
 
     /// <summary>搜索过滤后展示的列表</summary>
     public ObservableCollection<ChartInfo> Charts { get; } = new();
@@ -72,6 +73,18 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _searchText = string.Empty;
 
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(FilterLabel))]
+    private ZoneFilter _filter = ZoneFilter.Empty;
+    public string FilterLabel => I18nService.Instance[Filter.Active ? "Zone_Filtered" : "Zone_Filter"];
+
+    partial void OnFilterChanged(ZoneFilter value)
+    {
+        CurrentPage = 1;
+        ApplyFilter();
+    }
+
+    [RelayCommand] private void ResetFilters() => Filter = ZoneFilter.Empty;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanLoadNext))]
     [NotifyPropertyChangedFor(nameof(CanLoadPrev))]
@@ -80,13 +93,9 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanLoadNext))]
     [NotifyPropertyChangedFor(nameof(CanLoadPrev))]
+    [NotifyPropertyChangedFor(nameof(ShowPageBar))]
     private int _totalPages = 1;
-
-    [ObservableProperty]
-    private string _jumpPageText = "1";
-
-    [ObservableProperty]
-    private bool _isEditingPageNumber;
+    public bool ShowPageBar => TotalPages > 1;
 
     [ObservableProperty]
     private double? _requestedScrollY;
@@ -99,8 +108,9 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     public bool NotIsBatchMode => !IsBatchMode;
 
     // 当前选中数量
-    [ObservableProperty]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SelectionLabel))]
     private int _selectedCount;
+    public string SelectionLabel => $"{I18nService.Instance["Str_351"]} {SelectedCount}";
 
     // 当前页是否全选
     [ObservableProperty]
@@ -131,6 +141,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     partial void OnCategoryQueryChanged(string value) => FilterCategories();
     partial void OnIsCategoryDeleteModeChanged(bool value) => FilterCategories();
 
+    [RelayCommand]
     private void FilterCategories()
     {
         var query = CategoryQuery?.Trim() ?? "";
@@ -237,11 +248,6 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     }
 
 
-    partial void OnCurrentPageChanged(int value)
-    {
-        JumpPageText = value.ToString();
-    }
-
     public bool EnableMarquee => _configService.Config.EnableChartNameMarquee;
 
     public bool CanLoadNext => CurrentPage < TotalPages && !IsLoading;
@@ -268,7 +274,9 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<DuplicateCheckItem> LocalDuplicatesList { get; } = new();
 
-    public ObservableCollection<DuplicateGroupItem> DuplicateGroups { get; } = new();
+    [ObservableProperty] private IReadOnlyList<DuplicateGroupItem> _duplicateGroups = [];
+    private int _scanVersion;
+    private CancellationTokenSource? _duplicateScan;
 
 
     // 工具箱底部状态信息仅显示总数
@@ -298,6 +306,8 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
 
     private void OnLanguageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        OnPropertyChanged(nameof(FilterLabel));
+        OnPropertyChanged(nameof(SelectionLabel));
         UpdateSortOptions();
         OnPropertyChanged(nameof(MoveCategories));
         OnPropertyChanged(nameof(DeleteCategoriesLabel));
@@ -472,6 +482,8 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
         var targetPage = requestedPage.GetValueOrDefault(1);
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
+            GoBackToToolbox();
+            DuplicateGroups = [];
             _allCharts.Clear();
             _filteredCharts.Clear();
             Charts.Clear();
@@ -481,7 +493,6 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
             IsCustomAlbumsMissing = false;
             CurrentPage = Math.Max(1, targetPage);
             TotalPages = 1;
-            IsEditingPageNumber = false;
             IsBatchMode = false;
             SelectedCount = 0;
             IsAllSelected = false;
@@ -588,8 +599,26 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
         });
     }
 
+    internal static bool MatchesFilter(ChartInfo chart, ZoneFilter filter)
+    {
+        var wanted = filter.Features;
+        if ((wanted.HasVideo && !chart.Features.HasVideo) ||
+            (wanted.HasTalk && !chart.Features.HasTalk) ||
+            (wanted.HasTiming && !chart.Features.HasTiming)) return false;
+        if (filter.Scenes.Length > 0 && !chart.Scenes.Any(filter.Scenes.Contains)) return false;
+        if (filter.Levels.Length == 0) return true;
+        foreach (var label in chart.Difficulties)
+        {
+            if (string.IsNullOrWhiteSpace(label) || label is "0" or "-" or "—") continue;
+            int level = TryParseDifficulty(label, out var n) ? Math.Clamp(n, 0, 12) : 0;
+            if (filter.Levels.Contains(level)) return true;
+        }
+        return false;
+    }
+
     private void ApplyFilter()
     {
+        if (_deferFiltering) return;
         var search = SearchText?.Trim();
         _filteredCharts.Clear();
 
@@ -599,7 +628,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
         {
 
             // 分类过滤
-            if (!IsChartInSelectedCategory(chart))
+            if (!IsChartInSelectedCategory(chart) || !MatchesFilter(chart, Filter))
                 continue;
 
             // 搜索过滤
@@ -727,6 +756,11 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
             return;
         }
 
+        if (Filter.Active)
+        {
+            StatusMessage = string.Format(I18nService.Instance["Str_344"], CurrentPage, TotalPages, _filteredCharts.Count);
+            return;
+        }
         int categoryTotal = _allCharts.Count(IsChartInSelectedCategory);
 
         if (SelectedCategory == "全部")
@@ -969,6 +1003,8 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        ++_scanVersion;
+        _duplicateScan?.Cancel();
         I18nService.Instance.PropertyChanged -= OnLanguageChanged;
         StopCurrentPlayback();
         foreach (var c in _allCharts)
@@ -996,34 +1032,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     private void LoadLastPage() => ChangePage(TotalPages);
 
     [RelayCommand]
-    private void StartEditPage()
-    {
-        JumpPageText = CurrentPage.ToString();
-        IsEditingPageNumber = true;
-    }
-
-    [RelayCommand]
-    private void CancelEditPage()
-    {
-        JumpPageText = CurrentPage.ToString();
-        IsEditingPageNumber = false;
-    }
-
-    [RelayCommand]
-    private void JumpPage()
-    {
-        if (!IsEditingPageNumber)
-            return;
-
-        IsEditingPageNumber = false;
-        if (int.TryParse(JumpPageText.Trim(), out int page))
-        {
-            ChangePage(Math.Clamp(page, 1, TotalPages));
-            return;
-        }
-
-        JumpPageText = CurrentPage.ToString();
-    }
+    private void JumpPage(int page) => ChangePage(page);
 
     private void ChangePage(int page)
     {
@@ -1777,12 +1786,13 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ToggleToolbox()
     {
-        IsToolboxPanelOpen = !IsToolboxPanelOpen;
         if (IsToolboxPanelOpen)
         {
-            IsToolboxMinimized = false;
-            IsShowingDeduplication = false;
+            CloseToolbox();
+            return;
         }
+        if (!IsToolboxMinimized) GoBackToToolbox();
+        RestoreToolbox();
     }
 
     [RelayCommand]
@@ -1797,6 +1807,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     {
         IsToolboxPanelOpen = false;
         IsToolboxMinimized = false;
+        GoBackToToolbox();
     }
 
     [RelayCommand]
@@ -1809,129 +1820,93 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void GoBackToToolbox()
     {
+        ++_scanVersion;
+        _duplicateScan?.Cancel();
         IsShowingDeduplication = false;
+        IsDeduplicationRunning = false;
     }
 
     [RelayCommand]
     private void ClickDuplicateGroup(DuplicateGroupItem item)
     {
         if (item == null) return;
-        SearchText = item.Name;
-        IsToolboxPanelOpen = false;
-        IsToolboxMinimized = true;
+        MinimizeToolbox();
+        // The toolbox scans the entire library. Reveal its results in a single list update.
+        _deferFiltering = true;
+        try
+        {
+            ResetFilters();
+            SelectedCategory = "全部";
+            SearchText = item.Name;
+            CurrentPage = 1;
+        }
+        finally { _deferFiltering = false; }
+        ApplyFilter();
     }
 
 
     [RelayCommand]
-    private async Task RunDeduplicationAsync()
-    {
-        IsDeduplicationRunning = true;
-        StatusMessage = $"{Services.I18nService.Instance["Str_420"] ?? "正在扫描重复谱面..."}";
-        IsShowingDeduplication = true;
-
-        var scanCharts = _allCharts.ToList();
-        await Task.Run(() =>
-        {
-            var groups = new Dictionary<string, List<ChartInfo>>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var chart in scanCharts)
-            {
-                if (chart == null || string.IsNullOrEmpty(chart.Name)) continue;
-
-                var normTitle = NormalizeText(chart.Name);
-                if (!groups.TryGetValue(normTitle, out var list))
-                {
-                    list = new List<ChartInfo>();
-                    groups[normTitle] = list;
-                }
-                list.Add(chart);
-            }
-
-            var duplicateGroupItems = new List<DuplicateGroupItem>();
-            foreach (var kvp in groups)
-            {
-                if (kvp.Value.Count > 1)
-                {
-                    var displayName = kvp.Value[0].Name;
-                    duplicateGroupItems.Add(new DuplicateGroupItem
-                    {
-                        Name = displayName,
-                        Charts = kvp.Value
-                    });
-                }
-            }
-
-            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-            {
-                DuplicateGroups.Clear();
-                foreach (var item in duplicateGroupItems)
-                {
-                    DuplicateGroups.Add(item);
-                }
-
-                IsDeduplicationRunning = false;
-
-                string resultPattern = Services.I18nService.Instance["Str_416"] ?? "扫描完成，发现 {0} 组共 {1} 个重复谱面。";
-                int totalDupFiles = duplicateGroupItems.Sum(g => g.Charts.Count);
-                StatusMessage = string.Format(resultPattern, duplicateGroupItems.Count, totalDupFiles);
-            });
-        });
-    }
+    private Task RunDeduplicationAsync() => ScanDuplicatesAsync(showResults: true);
 
     private void RefreshDuplicateGroupsIfNecessary()
     {
-        if (DuplicateGroups.Count == 0 && !IsShowingDeduplication) return;
+        if (DuplicateGroups.Count > 0 || IsShowingDeduplication || IsDeduplicationRunning)
+            _ = ScanDuplicatesAsync(showResults: IsShowingDeduplication || IsDeduplicationRunning);
+    }
 
-        var scanCharts = _allCharts.ToList();
-        System.Threading.Tasks.Task.Run(() =>
+    private async Task ScanDuplicatesAsync(bool showResults)
+    {
+        var version = ++_scanVersion;
+        _duplicateScan?.Cancel();
+        using var source = new CancellationTokenSource();
+        _duplicateScan = source;
+        var root = Path.Combine(_configService.Config.GamePath, "Custom_Albums");
+        var charts = _allCharts.DistinctBy(c => c.FilePath, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(c => c.FilePath, StringComparer.OrdinalIgnoreCase);
+        var scan = Task.Run(async () =>
         {
-            var groups = new Dictionary<string, List<ChartInfo>>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var chart in scanCharts)
+            var matches = await ChartDuplicateService.FindExactCopiesAsync(root,
+                charts.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase), source.Token);
+            return matches.Select(group =>
             {
-                if (chart == null || string.IsNullOrEmpty(chart.Name)) continue;
-
-                var normTitle = NormalizeText(chart.Name);
-                if (!groups.TryGetValue(normTitle, out var list))
+                var copies = group.OrderBy(c => string.Equals(Path.GetDirectoryName(c.Path), root, StringComparison.OrdinalIgnoreCase))
+                    .ThenBy(c => c.Path, StringComparer.OrdinalIgnoreCase).ToList();
+                return new DuplicateGroupItem
                 {
-                    list = new List<ChartInfo>();
-                    groups[normTitle] = list;
-                }
-                list.Add(chart);
-            }
-
-            var duplicateGroupItems = new List<DuplicateGroupItem>();
-            foreach (var kvp in groups)
-            {
-                if (kvp.Value.Count > 1)
-                {
-                    var displayName = kvp.Value[0].Name;
-                    duplicateGroupItems.Add(new DuplicateGroupItem
-                    {
-                        Name = displayName,
-                        Charts = kvp.Value
-                    });
-                }
-            }
-
-            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-            {
-                DuplicateGroups.Clear();
-                foreach (var item in duplicateGroupItems)
-                {
-                    DuplicateGroups.Add(item);
-                }
-
-                if (IsShowingDeduplication)
-                {
-                    string resultPattern = Services.I18nService.Instance["Str_416"] ?? "扫描完成，发现 {0} 组共 {1} 个重复谱面。";
-                    int totalDupFiles = duplicateGroupItems.Sum(g => g.Charts.Count);
-                    StatusMessage = string.Format(resultPattern, duplicateGroupItems.Count, totalDupFiles);
-                }
-                
-                OnPropertyChanged(nameof(ToolboxStatusString));
-            });
+                    Name = charts[copies[0].Path].Name, Copies = copies,
+                    Charts = copies.Select(copy => charts[copy.Path]).ToList()
+                };
+            }).OrderBy(g => g.Name).ToArray();
         });
+
+        // Keep the current pane painted for short scans and replace the rows in one notification.
+        if (showResults && await Task.WhenAny(scan, Task.Delay(150)) != scan && version == _scanVersion)
+        {
+            IsDeduplicationRunning = true;
+            IsShowingDeduplication = true;
+        }
+        DuplicateGroupItem[] groups;
+        try { groups = await scan; }
+        catch (OperationCanceledException) when (source.IsCancellationRequested) { return; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (version == _scanVersion)
+            {
+                IsDeduplicationRunning = false;
+                StatusMessage = I18nService.Instance["Duplicate_Failed"];
+            }
+            return;
+        }
+        finally { if (_duplicateScan == source) _duplicateScan = null; }
+        if (version != _scanVersion) return;
+        DuplicateGroups = groups;
+        IsDeduplicationRunning = false;
+        if (showResults)
+        {
+            IsShowingDeduplication = true;
+            StatusMessage = string.Format(I18nService.Instance["Str_416"], groups.Length, groups.Sum(g => g.Charts.Count));
+        }
+        OnPropertyChanged(nameof(ToolboxStatusString));
     }
 
     [RelayCommand]
@@ -1939,33 +1914,19 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     {
         if (DuplicateGroups.Count == 0 && !IsShowingDeduplication) return;
 
-        var toDelete = new List<ChartInfo>();
-
-        foreach (var group in DuplicateGroups)
-        {
-            var authorGroups = group.Charts.GroupBy(c => NormalizeText(c.ChartAuthor));
-            
-            foreach (var authorGroup in authorGroups)
-            {
-                var list = authorGroup.ToList();
-                if (list.Count > 1)
-                {
-                    for (int i = 1; i < list.Count; i++)
-                    {
-                        toDelete.Add(list[i]);
-                    }
-                }
-            }
-        }
+        var root = Path.Combine(_configService.Config.GamePath, "Custom_Albums");
+        var version = _scanVersion;
+        var toDelete = DuplicateGroups.SelectMany(g => g.Copies.Skip(1)
+            .Select((copy, i) => (Keep: g.Copies[0], Copy: copy, Chart: g.Charts[i + 1]))).ToList();
 
         if (toDelete.Count == 0)
         {
-            StatusMessage = Services.I18nService.Instance["Str_444"] ?? "没有发现谱师和谱名完全相同的重复谱面。";
+            StatusMessage = I18nService.Instance["Str_444"];
             return;
         }
 
         // 游戏运行时限制非未分类的重复谱面删除
-        if (IsGameRunning() && toDelete.Any(c => System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(c.FilePath)) != "Custom_Albums"))
+        if (IsGameRunning() && toDelete.Any(c => !string.Equals(Path.GetDirectoryName(c.Copy.Path), root, StringComparison.OrdinalIgnoreCase)))
         {
             var curApp = Avalonia.Application.Current;
             var curWindow = (curApp?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
@@ -1980,21 +1941,23 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
         var mainWindow = (app?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
         if (mainWindow == null) return;
 
-        string confirmMsg = string.Format(Services.I18nService.Instance["Str_445"] ?? "是否确认自动删除 {0} 个谱名和谱师完全相同的重复谱面？\n此操作不可撤销！", toDelete.Count);
+        string confirmMsg = string.Format(I18nService.Instance["Str_445"], toDelete.Count);
             
         var confirmed = await MessageBox.ShowDialogAsync(mainWindow, confirmMsg, true);
         if (!confirmed) return;
 
         int deletedCount = 0;
-        foreach (var chart in toDelete)
+        foreach (var (keep, copy, chart) in toDelete)
         {
             try
             {
-                if (System.IO.File.Exists(chart.FilePath))
-                {
-                    System.IO.File.Delete(chart.FilePath);
-                    deletedCount++;
-                }
+                if (version != _scanVersion) return;
+                if (await ChartDuplicateService.TryLocalDigestAsync(root, keep.Path, CancellationToken.None) != keep.Digest ||
+                    await ChartDuplicateService.TryLocalDigestAsync(root, copy.Path, CancellationToken.None) != copy.Digest)
+                    continue;
+                if (version != _scanVersion || chart.FilePath != copy.Path) return;
+                File.Delete(copy.Path);
+                deletedCount++;
 
                 _chartIndexService.RemoveFromIndex(chart.FilePath);
                 _allCharts.Remove(chart);
@@ -2014,15 +1977,6 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     }
 
 
-
-    private string NormalizeText(string? s)
-    {
-        if (string.IsNullOrWhiteSpace(s)) return string.Empty;
-        var chars = s.ToLowerInvariant()
-                     .Where(c => char.IsLetterOrDigit(c))
-                     .ToArray();
-        return new string(chars);
-    }
 
     [RelayCommand]
     private void AutoSelectDuplicates(string strategy)
@@ -2194,6 +2148,7 @@ public class MoveCategoryItem
 // 重复谱面分组包装实体
 public class DuplicateGroupItem
 {
+    internal List<LocalChartCopy> Copies { get; init; } = [];
     // 分组名称歌曲名
     public string Name { get; set; } = string.Empty;
 

@@ -60,7 +60,7 @@
     </UserControl.Styles>
 
     <Grid RowDefinitions="0.78*,1.72*,Auto" RowSpacing="16" Margin="3,3,5,3">
-        <Border CornerRadius="22" ClipToBounds="True" BorderThickness="1" BorderBrush="#45FF9BBF">
+        <Border CornerRadius="22" ClipToBounds="True" BorderThickness="1" BorderBrush="{DynamicResource AccentBorderBrush}">
             <Border.Background>
                 <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,30%">
                     <GradientStop Color="#302235" Offset="0"/>
@@ -93,9 +93,9 @@
                 <StackPanel VerticalAlignment="Center" Margin="32,0,0,0">
                     <StackPanel Orientation="Horizontal" Spacing="9">
                         <PathIcon Data="M0 7H2V15H0ZM5 2H7V20H5ZM10 5H12V17H10ZM15 0H17V22H15ZM20 8H22V14H20Z"
-                                  Foreground="#FF89B8" Width="18" Height="18"/>
+                                  Foreground="{DynamicResource ThemeAccentBrush}" Width="18" Height="18"/>
                         <TextBlock Text="{Binding [Str_397], Source={x:Static i18n:I18nService.Instance}}"
-                                   Foreground="#FFA2C9" FontSize="14" LetterSpacing="1.2" FontWeight="Bold"/>
+                                   Foreground="{DynamicResource ThemeAccentBrush}" FontSize="14" LetterSpacing="1.2" FontWeight="Bold"/>
                     </StackPanel>
                     <TextBlock Text="{Binding GreetingText}" ToolTip.Tip="{Binding GreetingText}" Foreground="#FFFAFE"
                                FontSize="31" FontWeight="Bold" Margin="0,6,0,3" TextTrimming="CharacterEllipsis"/>
@@ -149,11 +149,11 @@
                     </TransitioningContentControl>
                     <Button x:Name="PreviousStory" Classes="storyArrow" HorizontalAlignment="Left" Click="TurnStory"
                             IsVisible="{Binding CanRotate}" AutomationProperties.Name="{Binding [Assets_Prev], Source={x:Static i18n:I18nService.Instance}}">
-                        <Path Data="M9 2L3 8L9 14" Stroke="White" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round" Width="12" Height="16"/>
+                        <Path Data="M9 2L3 8L9 14" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round" Width="12" Height="16"/>
                     </Button>
                     <Button x:Name="NextStory" Classes="storyArrow" HorizontalAlignment="Right" Click="TurnStory"
                             IsVisible="{Binding CanRotate}" AutomationProperties.Name="{Binding [Assets_Next], Source={x:Static i18n:I18nService.Instance}}">
-                        <Path Data="M3 2L9 8L3 14" Stroke="White" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round" Width="12" Height="16"/>
+                        <Path Data="M3 2L9 8L3 14" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round" Width="12" Height="16"/>
                     </Button>
                 </Panel>
             </Border>
@@ -206,7 +206,7 @@
             </Border>
         </Grid>
         <Border Grid.Row="2" BorderBrush="{DynamicResource ShellOutlineBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
-            <Grid ColumnDefinitions="1.06*,1.03*,1.06*,0.88*,1.05*" ColumnSpacing="6">
+            <Grid ColumnDefinitions="1.06*,1.03*,0.88*,1.05*,Auto" ColumnSpacing="6">
                 <Button Grid.Column="0" Classes="FooterLink"
                         Click="OpenFooterLink"
                         Tag="https://github.com/Suzimo506/MuseDashTOOL">
@@ -242,25 +242,7 @@
                         </StackPanel>
                     </Grid>
                 </Button>
-                <Button Grid.Column="2" Classes="FooterLink"
-                        Click="OpenFooterLink"
-                        Tag="https://space.bilibili.com/289883561?spm_id_from=333.1007.0.0">
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
-                        <Border Width="32" Height="32" CornerRadius="10"
-                                Background="{DynamicResource AccentSoftBrush}" VerticalAlignment="Center">
-                            <Image Source="/Assets/MuseDashTOOL.ico"
-                                   Width="16" Height="16"
-                                   RenderOptions.BitmapInterpolationMode="HighQuality"/>
-                        </Border>
-                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                            <TextBlock ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}" TextTrimming="CharacterEllipsis" Text="MuseDashTOOL" FontSize="13" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                            <TextBlock ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}" TextTrimming="CharacterEllipsis" Text="{Binding [Str_337], Source={x:Static i18n:I18nService.Instance}}" FontSize="12"
-                                       Foreground="{DynamicResource ThemeTextSubBrush}"/>
-                        </StackPanel>
-                    </Grid>
-                </Button>
-                <Button x:Name="SupportLink" Grid.Column="3" Classes="FooterLink"
+                <Button x:Name="SupportLink" Foreground="{DynamicResource ThemeAccentBrush}" Grid.Column="2" Classes="FooterLink"
                         Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).NavigateToSponsorCommand}"
                         VerticalAlignment="Center"
                         HorizontalAlignment="Stretch">
@@ -278,7 +260,7 @@
                         </StackPanel>
                     </Grid>
                 </Button>
-                <Button Grid.Column="4" Classes="FooterLink"
+                <Button Grid.Column="3" Classes="FooterLink"
                         Click="OpenFooterLink"
                         Tag="https://qun.qq.com/universal-share/share?ac=1&amp;authKey=YhHRlhAB7QZyQ3FcX4Sy2QOD1XdUyMu26%2FRGmr8IBvYxvSv5hnl7YKB%2FjQ0Z5l2K&amp;busi_data=eyJncm91cENvZGUiOiIzMzE1Njg3ODMiLCJ0b2tlbiI6IlMyUktWUXFJU1lVelZaUENLYktvWWtvY2FyRVZnK1ZRMW14amRGRlFyMndKS2JpcFIyRFlMd1hkSHh4WDNWSU0iLCJ1aW4iOiIxOTc1ODM4NjAyIn0%3D&amp;data=nL9sb2jFJvI5JGoPB-pW8rqOIE09UChRBB6KDjicxobhAjZhLFkuz1FK-iqA5CEEiPM-jVsvOCYbH1hnJ_9o-Q&amp;svctype=4&amp;tempid=h5_group_info">
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
@@ -295,6 +277,12 @@
                         </StackPanel>
                     </Grid>
                 </Button>
+                <Button x:Name="HomeLaunch" Grid.Column="4" Classes="NavBtn launch"
+                        DataContext="{Binding $parent[Window].DataContext}" x:DataType="vm:MainWindowViewModel"
+                        Command="{Binding LaunchGameCommand}" Content="{Binding}" VerticalAlignment="Center"
+                        Padding="24,0" MinWidth="152" Margin="12,0,0,0"
+                        ToolTip.ServiceEnabled="True" ToolTip.Placement="Top"
+                        ToolTip.Tip="{Binding [Str_152], Source={x:Static i18n:I18nService.Instance}}"/>
             </Grid>
         </Border>
     </Grid>

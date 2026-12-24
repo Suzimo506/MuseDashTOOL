@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
-using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.DependencyInjection;
@@ -18,24 +17,117 @@ public partial class ConfigManagerViewModel : ObservableObject
     private readonly IConfigService? _configService;
     private readonly Services.ILocalModService? _localModService;
 
-    private ObservableCollection<CfgFolderNode> _allCfgNodes = new();
     private System.Threading.CancellationTokenSource? _statusCts;
     private string _baselineStatus = Services.I18nService.Instance["Str_359"];
+    [ObservableProperty] private string _logSummary = "";
+    [ObservableProperty] private string _logHint = "";
+    [ObservableProperty] private string _saveLabel = I18nService.Instance["Config_Save"];
+    private DateTime _logWriteTime;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VisibleNodes), nameof(NoSearchMatches))]
     private ObservableCollection<CfgFolderNode> _cfgNodes = new();
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelectedFile))]
+    [NotifyPropertyChangedFor(nameof(VisibleNodes), nameof(NoSearchMatches), nameof(SearchingFiles))]
+    private string _searchText = string.Empty;
+    [RelayCommand] private void FilterFiles() => OnPropertyChanged(nameof(VisibleNodes));
+    public bool SearchingFiles => !string.IsNullOrWhiteSpace(SearchText);
+
+    // Only show matching files during search. Keep the original tree, expansion and edits intact.
+    public System.Collections.Generic.IEnumerable<CfgFolderNode> VisibleNodes =>
+        string.IsNullOrWhiteSpace(SearchText) ? CfgNodes : MatchingFiles(CfgNodes, SearchText.Trim());
+
+    public bool NoSearchMatches => !IsUserDataMissing && !IsLoading && !string.IsNullOrWhiteSpace(SearchText) && !VisibleNodes.Any();
+
+    private static System.Collections.Generic.IEnumerable<CfgFolderNode> MatchingFiles(
+        ObservableCollection<CfgFolderNode> nodes, string query)
+    {
+        foreach (var node in nodes)
+        {
+            if (node.FileItem is { } file)
+            {
+                if (file.RelativePath.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    file.ModName.Contains(query, StringComparison.OrdinalIgnoreCase))
+                    yield return node;
+            }
+            else
+                foreach (var child in MatchingFiles(node.Children, query))
+                    yield return child;
+        }
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedFile), nameof(VisibleEntries), nameof(EmptyEditor))]
     private CfgFile? _selectedFile;
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(VisibleEntries), nameof(EmptyEditor), nameof(FilteringEntries))]
+    private string _entrySearch = "";
+    [RelayCommand] private void FilterEntries() => OnPropertyChanged(nameof(VisibleEntries));
+    public bool FilteringEntries => !string.IsNullOrWhiteSpace(EntrySearch);
+
+    public IEnumerable<CfgEntry> VisibleEntries
+    {
+        get
+        {
+            if (SelectedFile == null) return [];
+            if (!FilteringEntries) return SelectedFile.Entries;
+            var query = EntrySearch.Trim();
+            bool Match(string text) => text.Contains(query, StringComparison.OrdinalIgnoreCase);
+            var rows = new List<CfgEntry>();
+            CfgEntry? header = null;
+            foreach (var entry in SelectedFile.Entries)
+            {
+                if (entry.IsSectionHeader) { header = entry; continue; }
+                if (!Match(entry.Key) && !Match(entry.SectionName) && !Match(entry.DisplayComment) && !Match(entry.RawComment)) continue;
+                if (header != null) rows.Add(header);
+                header = null;
+                rows.Add(entry);
+            }
+            return rows;
+        }
+    }
+
+    public string EmptyEditor => SelectedFile == null || VisibleEntries.Any() ? "" :
+        I18nService.Instance[FilteringEntries ? "Config_NoEntry" : "Str_113"];
+
+    partial void OnSelectedFileChanged(CfgFile? oldValue, CfgFile? newValue)
+    {
+        if (oldValue != null)
+        {
+            oldValue.IsSelected = false;
+            foreach (var item in oldValue.Entries) item.PropertyChanged -= EntryChanged;
+        }
+        EntrySearch = "";
+        if (newValue == null) return;
+        newValue.IsSelected = true;
+        foreach (var item in newValue.Entries) item.PropertyChanged += EntryChanged;
+        UpdateChanges();
+    }
+
+    private void EntryChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(CfgEntry.IsModified)) UpdateChanges();
+    }
+
+    private void UpdateChanges()
+    {
+        if (SelectedFile == null) return;
+        var count = SelectedFile.Entries.Count(e => e.IsModified);
+        SelectedFile.HasChanges = count > 0;
+        SaveLabel = count == 0 ? I18nService.Instance["Config_Save"]
+            : string.Format(I18nService.Instance["Config_SaveCount"], count);
+    }
 
     [ObservableProperty]
     private string _statusMessage = Services.I18nService.Instance["Str_359"];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NoSearchMatches))]
     private bool _isLoading;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NoSearchMatches))]
     private bool _isUserDataMissing = false;
 
     /// <summary>导航进入时预选的文件路径</summary>
@@ -55,6 +147,12 @@ public partial class ConfigManagerViewModel : ObservableObject
                 await TranslateSingleFileAsync(file);
             }
             file.HasBeenTranslated = true;
+            if (SelectedFile != file) return;
+            if (FilteringEntries)
+            {
+                OnPropertyChanged(nameof(VisibleEntries));
+                OnPropertyChanged(nameof(EmptyEditor));
+            }
             StatusMessage = string.Format(Services.I18nService.Instance["Str_361"], file.DisplayName);
         }
     }
@@ -78,14 +176,33 @@ public partial class ConfigManagerViewModel : ObservableObject
         await RefreshAsync(cancellationToken);
     }
 
-    [RelayCommand]
-    private async Task RefreshAsync(CancellationToken cancellationToken = default)
+    public async Task CheckLogOnReturnAsync()
     {
-        if (_configFileService == null || _configService == null) return;
+        if (IsLoading || _configService?.Config.GamePath is not { Length: > 0 } path) return;
+        try
+        {
+            if (File.GetLastWriteTimeUtc(ConfigUsageService.LogPath(path)) != _logWriteTime)
+                await RefreshCoreAsync(automatic: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    [RelayCommand]
+    private Task RefreshAsync(CancellationToken cancellationToken = default) =>
+        RefreshCoreAsync(automatic: false, cancellationToken);
+
+    private async Task RefreshCoreAsync(bool automatic, CancellationToken cancellationToken = default)
+    {
+        if (_configFileService == null || _configService == null || IsLoading) return;
 
         var gamePath = _configService.Config.GamePath;
         if (string.IsNullOrWhiteSpace(gamePath))
         {
+            LogSummary = I18nService.Instance["Config_NoLog"];
+            LogHint = I18nService.Instance["Config_StartOnce"];
+            IsUserDataMissing = true;
+            CfgNodes = new();
+            SelectedFile = null;
             StatusMessage = Services.I18nService.Instance["Str_362"];
             return;
         }
@@ -93,24 +210,44 @@ public partial class ConfigManagerViewModel : ObservableObject
         var userDataPath = System.IO.Path.Combine(gamePath, "UserData");
         if (!System.IO.Directory.Exists(userDataPath))
         {
+            if (automatic) return;
             IsUserDataMissing = true;
+            LogSummary = I18nService.Instance["Config_NoLog"];
+            LogHint = I18nService.Instance["Config_StartOnce"];
             StatusMessage = Services.I18nService.Instance["Str_363"];
-            CfgNodes.Clear();
+            CfgNodes = new();
             SelectedFile = null;
             return;
         }
         IsUserDataMissing = false;
 
         IsLoading = true;
+        _statusCts?.Cancel();
         StatusMessage = Services.I18nService.Instance["Str_364"];
-        CfgNodes.Clear();
-        SelectedFile = null;
 
         try
         {
-            // 获取所有配置文件
-            var files = await _configFileService.ScanUserDataAsync(gamePath);
+            var logTime = File.GetLastWriteTimeUtc(ConfigUsageService.LogPath(gamePath));
+            var usageTask = Task.Run(() => ConfigUsageService.Scan(gamePath, _localModService), cancellationToken);
+            var scanTask = _configFileService.ScanUserDataAsync(gamePath);
+            await Task.WhenAll(usageTask, scanTask);
+            var files = await scanTask;
+            var usage = await usageTask;
             cancellationToken.ThrowIfCancellationRequested();
+            _logWriteTime = logTime;
+            LogSummary = usage.Summary;
+            LogHint = usage.Hint;
+
+            // Keep edits made while the game was loading, including in other files.
+            var previous = SelectedFile;
+            var edits = MatchingFiles(CfgNodes, "").Select(n => n.FileItem!)
+                .Where(f => f.HasChanges || (automatic && f == previous))
+                .ToDictionary(f => f.FilePath, StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < files.Count; i++)
+                if (edits.Remove(files[i].FilePath, out var edited) &&
+                    (edited.HasChanges || files[i].LastWriteUtc == edited.LastWriteUtc)) files[i] = edited;
+            if (automatic) files.AddRange(edits.Values.Where(f => f.HasChanges));
+            foreach (var file in files) usage.Apply(file);
 
             var rootNodes = new ObservableCollection<CfgFolderNode>();
 
@@ -167,7 +304,7 @@ public partial class ConfigManagerViewModel : ObservableObject
                 SortChildrenRecursive(node);
 
             CfgNodes = new ObservableCollection<CfgFolderNode>(
-                rootNodes.OrderBy(n => n.SortOrder).ThenBy(n => n.FolderName)
+                rootNodes.OrderBy(n => n.SortOrder).ThenBy(n => n.FileItem?.FileName ?? n.FolderName, StringComparer.OrdinalIgnoreCase)
             );
 
             _baselineStatus = CfgNodes.Count == 0
@@ -178,6 +315,7 @@ public partial class ConfigManagerViewModel : ObservableObject
             // 处理预选文件/文件夹逻辑
             if (!string.IsNullOrEmpty(PreSelectedFilePath))
             {
+                SearchText = string.Empty;
                 var targetFile = files.FirstOrDefault(f => f.FilePath.Equals(PreSelectedFilePath, System.StringComparison.OrdinalIgnoreCase));
                 if (targetFile != null)
                 {
@@ -192,6 +330,24 @@ public partial class ConfigManagerViewModel : ObservableObject
                 }
                 PreSelectedFilePath = null; // 处理完即清空
             }
+            else if (previous != null && files.FirstOrDefault(f => f.FilePath == previous.FilePath) is { } current)
+            {
+                ExpandParentsRecursive(CfgNodes, current.FilePath);
+                if (previous != current)
+                {
+                    var query = EntrySearch;
+                    await SelectFileAsync(current);
+                    EntrySearch = query;
+                }
+            }
+            else if (string.IsNullOrWhiteSpace(SearchText) && files.Count != 0)
+            {
+                var initial = files.FirstOrDefault(f => f.RelativePath.Equals("Loader.cfg", StringComparison.OrdinalIgnoreCase))
+                    ?? CfgNodes.FirstOrDefault(n => n.IsFileNode)?.FileItem ?? files[0];
+                ExpandParentsRecursive(CfgNodes, initial.FilePath);
+                await SelectFileAsync(initial);
+            }
+            else SelectedFile = null;
         }
         catch (System.Exception ex)
         {
@@ -280,7 +436,7 @@ public partial class ConfigManagerViewModel : ObservableObject
     {
         if (node.Children.Count > 0)
         {
-            var sorted = node.Children.OrderBy(n => n.SortOrder).ThenBy(n => n.FolderName).ToList();
+            var sorted = node.Children.OrderBy(n => n.SortOrder).ThenBy(n => n.FileItem?.FileName ?? n.FolderName, StringComparer.OrdinalIgnoreCase).ToList();
             node.Children.Clear();
             foreach (var child in sorted)
             {
@@ -376,14 +532,22 @@ public partial class ConfigManagerViewModel : ObservableObject
         // 获取原文件中所有拥有相同 SectionName 的记录（包括标题本身和所有具体配置项）
         var entriesToDelete = SelectedFile.Entries.Where(e => e.SectionName == sectionNameToDelete).ToList();
 
-        // 将这些记录从本地集合中移除
+        var file = SelectedFile;
+        try { await _configFileService.DeleteSectionAsync(file, sectionNameToDelete); }
+        catch (Exception ex)
+        {
+            await ShowStatusMessageAsync(string.Format(I18nService.Instance["Str_379"], ex.Message));
+            return;
+        }
         foreach (var e in entriesToDelete)
         {
-            SelectedFile.Entries.Remove(e);
+            e.PropertyChanged -= EntryChanged;
+            file.Entries.Remove(e);
         }
-
-        // 调用服务将对应的行从物理文件中擦除
-        await _configFileService.DeleteSectionAsync(SelectedFile, sectionNameToDelete);
+        file.HasChanges = file.Entries.Any(e => e.IsModified);
+        if (file == SelectedFile) UpdateChanges();
+        OnPropertyChanged(nameof(VisibleEntries));
+        OnPropertyChanged(nameof(EmptyEditor));
 
         await ShowStatusMessageAsync(string.Format(Services.I18nService.Instance["Str_370"], sectionNameToDelete));
     }
@@ -391,10 +555,17 @@ public partial class ConfigManagerViewModel : ObservableObject
     [RelayCommand]
     private async Task SaveAllAsync()
     {
-        if (SelectedFile == null || _configFileService == null) return;
-
-        await _configFileService.SaveCfgFileAsync(SelectedFile);
-        await ShowStatusMessageAsync(string.Format(Services.I18nService.Instance["Str_371"], SelectedFile.FileName));
+        if (SelectedFile is not { HasChanges: true } file || _configFileService == null) return;
+        try
+        {
+            await _configFileService.SaveCfgFileAsync(file);
+            file.HasChanges = file.Entries.Any(e => e.IsModified);
+            await ShowStatusMessageAsync(string.Format(I18nService.Instance["Str_371"], file.FileName));
+        }
+        catch (Exception ex)
+        {
+            await ShowStatusMessageAsync(string.Format(I18nService.Instance["Config_SaveFailed"], ex.Message), 4000);
+        }
     }
 
     [RelayCommand]

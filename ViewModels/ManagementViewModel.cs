@@ -29,45 +29,15 @@ public partial class MainWindowViewModel
     [ObservableProperty] private ManagementBadges _managementDots = new();
     public bool IsManagement => CurrentPage is ManagementViewModel;
     public ManagementViewModel? ManagementPage => CurrentPage as ManagementViewModel;
-    private readonly DispatcherTimer _managementTimer = new() { Interval = TimeSpan.FromMinutes(2) };
     private CancellationTokenSource? _roleCheck;
     private string[] _staffRoles = [];
 
-    internal void StartManagementChecks()
-    {
-        TimingUploadPage.AccountChanged += AccountRoleChanged;
-        _managementTimer.Tick += CheckManagement;
-        _managementTimer.Start();
-        AccountRoleChanged();
-    }
-
-    internal void StopManagementChecks()
-    {
-        TimingUploadPage.AccountChanged -= AccountRoleChanged;
-        _managementTimer.Stop();
-        _managementTimer.Tick -= CheckManagement;
-        _roleCheck?.Cancel();
-        ManagementPage?.Dispose();
-    }
-
-    private void AccountRoleChanged() => Dispatcher.UIThread.Post(() =>
-    {
-        if (!_managementTimer.IsEnabled) return;
-        _roleCheck?.Cancel();
-        ApplyManagementState([], []);
-        _ = RefreshManagementAsync();
-    });
-
-    private void CheckManagement(object? sender, EventArgs e)
-    {
-        if (_roleCheck == null) _ = RefreshManagementAsync();
-    }
-
-    private async Task RefreshManagementAsync()
+    private async Task RefreshManagementAsync(CancellationToken ct)
     {
         if (TimingUploadPage.Username == null) return;
         var session = TimingUploadPage.SessionVersion;
-        using var check = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var check = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        check.CancelAfter(TimeSpan.FromSeconds(15));
         _roleCheck = check;
         string[] roles;
         string[]? pending;
@@ -114,10 +84,15 @@ public partial class MainWindowViewModel
     }
 }
 
-public sealed record ManagementRow(string Id, string Title, string Detail, string State, string Owner, int Ref,
+public sealed partial record ManagementRow(string Id, string Title, string Detail, string State, string Owner, int Ref,
     byte[]? PackCover = null, string? PackSubmitter = null, string? PackDescription = null,
-    long PackId = 0, bool SeriesCover = false, LoginStatus? Login = null, string[]? Roles = null)
+    long PackId = 0, bool SeriesCover = false, LoginStatus? Login = null, string[]? Roles = null,
+    string? Source = null, uint CommentId = 0, int Slot = 0, string? Body = null,
+    string? BanVersion = null, long BanUntil = 0, long BanNow = 0, string[]? BanKinds = null)
 {
+    public bool IsComment => Source == "comment" && CommentId > 0;
+    public bool HasReportChart => !IsComment || Id.Length == 64;
+    public string ReportSource => ManagementViewModel.L(IsComment ? "reportComment" : "reportChart");
     public Avalonia.Media.Imaging.Bitmap? Cover { get; } = PackCover is { Length: > 0 and <= 300000 }
         ? new Avalonia.Media.Imaging.Bitmap(new MemoryStream(PackCover)) : null;
     public string Submission => PackSubmitter == null ? "" : string.Join("  ·  ",
@@ -135,8 +110,8 @@ public sealed record ManagementRow(string Id, string Title, string Detail, strin
 public sealed record ManagementAction(string Key, ManagementRow Row)
 {
     public string Label => ManagementViewModel.L(Key);
-    public bool Danger => Key is "delete" or "ban" or "reject" or "packReject" or "deprecate" or "grantSuper" or "revokeAdmin" or "revokeReviewer";
-    public bool Primary => Key is "review" or "approve" or "restore" or "packApprove";
+    public bool Danger => Key is "hideComment" or "packDelete" or "delete" or "ban" or "reject" or "packReject" or "deprecate" or "grantSuper" or "revokeAdmin" or "revokeReviewer";
+    public bool Primary => Key is "review" or "approve" or "restore" or "packRestore" or "packApprove";
 }
 public sealed partial class ManagementEntry(ManagementRow row, ManagementAction[] actions) : ObservableObject
 {
@@ -145,7 +120,8 @@ public sealed partial class ManagementEntry(ManagementRow row, ManagementAction[
     [ObservableProperty] private bool _rolesOpen;
     [ObservableProperty] private bool _selected;
 }
-internal sealed record ManagementPageData(ManagementRow[] Items, bool More, string[]? Pending);
+internal sealed record ManagementPageData(ManagementRow[] Items, bool More, string[]? Pending, int TotalPages = 0,
+    int TransferBatchSize = 1, string? Category = null);
 
 public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
 {
@@ -166,47 +142,68 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
     }
     private bool Allowed(string group) => group switch
     {
-        "users" or "reports" => CanModerate,
+        "users" or "reports" or "gameBans" => CanModerate,
         "charts" or "packReviews" => CanAudit,
-        "reviews" or "packs" or "mods" or "replays" or "history" or "news" => Super,
+        "reviews" or "packs" or "hiddenPacks" or "mods" or "replays" or "history" or "news" => Super,
         _ => false
     };
     internal static string L(string key) => I18nService.Instance["Manage_" + key];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Title), nameof(Prompt), nameof(Placeholder), nameof(Reports),
-        nameof(Reviews), nameof(Users), nameof(Charts), nameof(Packs), nameof(PackReviews),
+        nameof(Reviews), nameof(Users), nameof(GameBans), nameof(Charts), nameof(Packs), nameof(PackReviews), nameof(LivePacks), nameof(HiddenPacks), nameof(CanShowDetails),
         nameof(Mods), nameof(Replays), nameof(History), nameof(News), nameof(CanTransfer))]
     private string _group = "reports";
     [ObservableProperty] private string _query = "";
+    private string _appliedQuery = "";
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private bool _busy;
     [ObservableProperty] private int _page = 1;
+    [ObservableProperty] private int _totalPages;
     [ObservableProperty] private bool _next;
-    [ObservableProperty] private ManagementEntry[] _items = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Empty))] private ManagementEntry[] _items = [];
     [ObservableProperty] private ManagementRow? _roleTarget;
     [ObservableProperty] private ManagementAction[] _roleActions = [];
     [ObservableProperty] private string _recipientQuery = "";
     [ObservableProperty] private ManagementRow[] _recipients = [];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanAssign))] private ManagementRow? _recipient;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanAssign), nameof(SelectionLabel))] private ManagementRow? _recipient;
     public bool Previous => Page > 1;
     public bool HasPages => Previous || Next;
     public bool Empty => Items.Length == 0 && !Busy && Status.Length == 0;
-    public string Title => L(Group);
+    public string Title => L(HiddenPacks ? "packs" : Group);
     public string Prompt => L(Charts && !Super ? "chartReview_hint" : Group + "_hint");
-    public string Placeholder => L(Group == "users" ? "userSearch" : "search");
+    public string Placeholder => L(GameBans ? "gameSearch" : Users ? "userSearch" : "search");
     public bool Reports => Group == "reports";
     public bool Reviews => Group == "reviews";
     public bool Users => Group == "users";
     [ObservableProperty] private bool _alertsOnly;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AllSelected), nameof(MembersSelected), nameof(ReviewersSelected),
+        nameof(AdminsSelected), nameof(SuperSelected), nameof(VisibleSelected), nameof(HiddenSelected))]
+    private string _category = "all";
+    public bool AllSelected => Category == "all";
+    public bool MembersSelected => Category == "member";
+    public bool ReviewersSelected => Category == "reviewer";
+    public bool AdminsSelected => Category == "admin";
+    public bool SuperSelected => Category == "super";
+    public bool VisibleSelected => Category == "visible";
+    public bool HiddenSelected => Category == "hidden";
+    public object ListPositionKey => (Group, _appliedQuery, Category, AlertsOnly, Page);
+
+    [RelayCommand] private Task FilterAsync(string category) => RunAsync(async ct =>
+    {
+        if ((!Users && !Charts) || category == Category) return;
+        await LoadAsync(1, ct, search: Query.Trim(), category: category);
+    });
     [RelayCommand] private Task ToggleAlertsAsync() => RunAsync(async ct =>
     {
-        if (!Users) return;
-        AlertsOnly = !AlertsOnly;
-        await LoadAsync(1,ct);
+        if (Users) await LoadAsync(1, ct, search: Query.Trim(), alertsOnly: !AlertsOnly);
     });
     public bool Charts => Group == "charts";
-    public bool Packs => Group is "packs" or "packReviews";
+    public bool LivePacks => Group == "packs";
+    public bool HiddenPacks => Group == "hiddenPacks";
+    public bool Packs => LivePacks || HiddenPacks || PackReviews;
+    public bool CanShowDetails => (Charts || Packs) && Allowed(Group);
     public bool PackReviews => Group == "packReviews";
     public bool Mods => Group == "mods";
     public bool Replays => Group == "replays";
@@ -215,9 +212,11 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
 
     private string[] Actions(ManagementRow row) => Group switch
     {
+        "reports" when row.IsComment => ["dismissComment","hideComment"],
         "reports" => row.State == "open" ? ["dismiss","hide","delete"] : ["dismiss","delete"],
         "packReviews" => ["packReject","packApprove"],
         "reviews" => ["review","reject","approve"],
+        "gameBans" when CanModerate && row.IsGameBan => ["gameUnban"],
         "users" when row.Roles?.Contains("super") == true => [],
         "users" when row.State == "banned" => ["unban"],
         "users" when row.State == "admin" => Super ? ["permissions"] : [],
@@ -225,7 +224,9 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
         "charts" => Super ? [row.State == "visible" ? "hide" : "restore","transfer","delete"] :
             [row.State == "visible" ? "hide" : "restore","delete"],
         "mods" => [row.State == "deprecated" ? "unDeprecate" : "deprecate", "transfer"],
-        "replays" or "packs" => ["transfer"],
+        "packs" when Super => ["packHide","transfer","packDelete"],
+        "hiddenPacks" when Super => ["packRestore","packDelete"],
+        "replays" => ["transfer"],
         _ => []
     };
 
@@ -250,33 +251,105 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
         if (_disposed || _session != TimingUploadPage.SessionVersion) throw new InvalidOperationException(L("failed"));
     }
 
-    private async Task<ManagementPageData> FetchAsync(string group, string q, int page, CancellationToken ct, bool alertsOnly = false)
+    private async Task<ManagementPageData> FetchAsync(string group, string q, int page, CancellationToken ct,
+        bool alertsOnly = false, string category = "all")
     {
-        var result = await TimingZoneService.CommunityAsync(new { manage = "list", group, q = q.Trim(), page, alertsOnly }, ct);
+        var result = await TimingZoneService.CommunityAsync(new { manage = "list", group, q = q.Trim(), page, alertsOnly, category }, ct);
         CheckSession();
-        return result.Deserialize<ManagementPageData>(JsonSerializerOptions.Web) ?? throw new InvalidDataException();
+        var data = result.Deserialize<ManagementPageData>(JsonSerializerOptions.Web) ?? throw new InvalidDataException();
+        if (category != "all" && data.Category != category) throw new InvalidOperationException(L("failed"));
+        return data;
     }
 
-    private async Task LoadAsync(int page, CancellationToken ct, string? keepRoleId = null)
+    private async Task LoadAsync(int page, CancellationToken ct, string? keepRoleId = null, string? search = null,
+        string? category = null, bool? alertsOnly = null)
     {
         if (!Allowed(Group)) return;
         if (News) { await LoadNewsAsync(ct); return; }
-        if (keepRoleId == null) ClearRows();
-        var data = await FetchAsync(Group, Query, page, ct, Users && AlertsOnly);
+        var query = search ?? _appliedQuery;
+        var filter = category ?? Category;
+        var alerts = Users && (alertsOnly ?? AlertsOnly);
+        var data = await FetchAsync(Group, query, page, ct, alerts, filter);
         if (data.Items.Length == 0 && page > 1)
-            data = await FetchAsync(Group, Query, --page, ct, Users && AlertsOnly);
-        ApplyPage(data, page, keepRoleId);
+        {
+            page = data.TotalPages > 0 ? data.TotalPages : page - 1;
+            data = await FetchAsync(Group, query, page, ct, alerts, filter);
+        }
+        Category = filter;
+        AlertsOnly = alerts;
+        if (keepRoleId == null) ClearRows();
+        ApplyPage(data, page, query, keepRoleId);
     }
 
-    private void ApplyPage(ManagementPageData data, int page, string? keepRoleId = null)
+    private void ApplyPage(ManagementPageData data, int page, string query, string? keepRoleId = null)
     {
+        _appliedQuery = query;
         if (data.Pending != null) PendingChanged?.Invoke(data.Pending);
         UpdateRows(data.Items, keepRoleId);
+        UpdateBanTimer();
         UpdateSelection();
         Next = data.More;
         Page = page;
+        UpdatePageCount(data, page, query.Trim());
+        OnPropertyChanged(nameof(ListPositionKey));
         OnPropertyChanged(nameof(Previous));
         OnPropertyChanged(nameof(HasPages));
+    }
+
+    private readonly Dictionary<(string Group, string Query, bool Alerts, string Category), (int Pages, long Until)> _pageCounts = [];
+    private CancellationTokenSource? _countRequest;
+    private (string Group, string Query, bool Alerts, string Category) _countKey;
+    private Task? _countTask;
+
+    private void UpdatePageCount(ManagementPageData data, int page, string query)
+    {
+        var key = (Group, query, Users && AlertsOnly, Category);
+        int total = data.TotalPages > 0 ? data.TotalPages : data.More ? 0 : page;
+        if (total == 0 && _pageCounts.TryGetValue(key, out var cached) &&
+            cached.Until > Environment.TickCount64 && cached.Pages > page)
+            total = cached.Pages;
+        TotalPages = total;
+        if (_countKey == key && total == 0 && _countRequest != null) return;
+        _countRequest?.Cancel();
+        _countRequest = null;
+        _countTask = null;
+        _countKey = key;
+        if (total == 0)
+        {
+            _countRequest = CancellationTokenSource.CreateLinkedTokenSource(_life.Token);
+            _countTask = CountLegacyPagesAsync(key, page, _countRequest);
+        }
+        else if (data.TotalPages > 0 || !data.More) RememberCount(key, total);
+    }
+
+    private void RememberCount((string Group, string Query, bool Alerts, string Category) key, int pages)
+    {
+        if (_pageCounts.Count >= 32) _pageCounts.Clear();
+        _pageCounts[key] = (pages, Environment.TickCount64 + 60_000);
+    }
+
+    // Older servers only send "more". Keep page one interactive while locating
+    // the end; a quick tab switch cancels the probe before any extra requests.
+    private async Task CountLegacyPagesAsync((string Group, string Query, bool Alerts, string Category) key,
+        int start, CancellationTokenSource request)
+    {
+        using (request)
+        try
+        {
+            var ct = request.Token;
+            await Task.Delay(300, ct);
+            var (last, result) = await FindLastPageAsync(start, 0, p =>
+                FetchAsync(key.Group, key.Query, p, ct, key.Alerts, key.Category));
+            foreach (var row in result.Items) row.Cover?.Dispose();
+            if (request == _countRequest && !ct.IsCancellationRequested && last > Page)
+            {
+                RememberCount(key, last);
+                TotalPages = last;
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { RuntimeLog.Write("ManagementPages", ex.GetType().Name); }
+        finally { if (_countRequest == request) _countRequest = null; }
     }
 
     private void UpdateRows(ManagementRow[] rows, string? keepRoleId)
@@ -301,8 +374,45 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
         else CloseRoles();
     }
 
-    [RelayCommand] private Task SearchAsync() => RunAsync(ct => LoadAsync(1,ct));
+    [RelayCommand] private Task SearchAsync() => RunAsync(ct => LoadAsync(1, ct, search: Query.Trim()));
+    [RelayCommand] private Task JumpPageAsync(int page) => RunAsync(ct => LoadAsync(page, ct));
     [RelayCommand] private Task FirstAsync() => RunAsync(ct => LoadAsync(1,ct));
+    [RelayCommand] private Task LastAsync() => RunAsync(async ct =>
+    {
+        if (!Next || !Allowed(Group) || News) return;
+        var query = _appliedQuery;
+        if (_countTask != null) await _countTask;
+        ct.ThrowIfCancellationRequested();
+        var (page, data) = await FindLastPageAsync(Page, _countKey.Query == query.Trim() ? TotalPages : 0,
+            p => FetchAsync(Group, query, p, ct, Users && AlertsOnly, Category));
+        ClearRows();
+        ApplyPage(data, page, query);
+    });
+
+    // New servers return the filtered count. Older ones only expose "more":
+    // bound the end exponentially, then bisect without downloading every page.
+    internal static async Task<(int, ManagementPageData)> FindLastPageAsync(
+        int current, int total, Func<int, Task<ManagementPageData>> fetch)
+    {
+        const int limit = 99999;
+        int low = 1, high = limit, page = Math.Min(limit, total > 0 ? total : current + 1);
+        while (true)
+        {
+            var data = await fetch(page);
+            if ((!data.More && (page == 1 || data.Items.Length != 0)) || low == high)
+                return (page, data);
+            foreach (var row in data.Items) row.Cover?.Dispose();
+            if (data.TotalPages > 0)
+            {
+                // The number of matches can change between requests.
+                page = Math.Clamp(data.TotalPages, 1, limit);
+                return (page, await fetch(page));
+            }
+            if (data.More) low = Math.Min(limit, page + 1);
+            else high = page - 1;
+            page = high == limit ? Math.Min(limit, page * 2) : low + (high - low) / 2;
+        }
+    }
     [RelayCommand] private Task BackAsync() => RunAsync(ct => LoadAsync(Math.Max(1,Page-1),ct));
     [RelayCommand] private Task ForwardAsync() => RunAsync(ct => LoadAsync(Page+1,ct));
     [RelayCommand] private Task SelectAsync(string group) => RunAsync(async ct =>
@@ -322,9 +432,11 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
         CloseChart();
         CloseRoles();
         AlertsOnly = false;
+        Category = "all";
+        ClearBanForm();
         Group = group;
         Query = "";
-        ApplyPage(data, 1);
+        ApplyPage(data, 1, "");
         foreach (var entry in previous) entry.Row.Cover?.Dispose();
     });
 
@@ -335,6 +447,11 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
         var entry = Items.FirstOrDefault(x => x.Row == row);
         var changingRole = Super && Users && RoleTarget == row && RoleActions.Contains(action);
         if (entry == null || (!entry.Actions.Contains(action) && !changingRole)) return;
+        if (action.Key == "gameUnban")
+        {
+            await ReleaseGameBanAsync(row, ct);
+            return;
+        }
         if (action.Key == "permissions")
         {
             if (RoleTarget == row) { CloseRoles(); return; }
@@ -373,12 +490,30 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
             return;
         }
         var warn = action.Key switch { "approve" => L("verify"), "delete" => L("permanent"),
+            "packHide" => L("packHideWarning"), "packDelete" => L("packDeleteWarning"),
             "grantSuper" => L("superWarning"), _ => "" };
-        var target = Users ? $"{row.Title} · UID {row.Id}" : row.Title;
+        var target = row.IsComment ? $"{row.Title} · #{row.CommentId}\n{row.Body}" :
+            Users ? $"{row.Title} · UID {row.Id}" : row.Title;
         if (action.Key is not ("deprecate" or "unDeprecate") &&
             !await window.ShowConfirmMessageBoxAsync($"{action.Label} · {target}？\n{warn}")) return;
         CheckSession();
-        var result = await TimingZoneService.CommunityAsync(new { manage = action.Key, id = row.Id, @ref = row.Ref }, ct);
+        bool packAction = action.Key is "packHide" or "packRestore" or "packDelete";
+        if (packAction && (!Super || !(LivePacks || HiddenPacks))) return;
+        object payload = packAction
+            ? new { manage = action.Key, id = row.Id, state = row.State, owner = row.Owner }
+            : new { manage = action.Key, id = row.Id, @ref = row.Ref };
+        var result = await TimingZoneService.CommunityAsync(payload, ct);
+        CheckSession();
+        while (action.Key == "packApprove" && result.TryGetProperty("remaining",out var remaining)
+               && remaining.GetInt32() is > 0 and <= 200)
+        {
+            Status = string.Format(I18nService.Instance["Pack_Sync"],remaining.GetInt32());
+            CheckSession();
+            result = await TimingZoneService.CommunityAsync(payload,ct);
+            CheckSession();
+        }
+        if (packAction || action.Key is "packApprove" or "hide" or "restore" or "delete")
+            TimingZoneService.InvalidatePackCatalog();
         if (!changingRole) Status = result.GetProperty("result").GetString() ?? "";
         if (action.Key is "deprecate" or "unDeprecate")
         {
@@ -420,6 +555,7 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _banTimer?.Stop();
         _life.Cancel();
         _life.Dispose();
         DraftImage?.Dispose();

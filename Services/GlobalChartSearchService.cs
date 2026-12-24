@@ -18,14 +18,10 @@ public sealed class GlobalChartSearchService : IGlobalChartSearchService
     private const int RemoteFetchPages = 3;
     private const int MdmcPageSize = 15;
     private readonly IChartDownloadService _chartDownloadService;
-    private readonly IAlbumCollectionService _albumCollectionService;
 
-    public GlobalChartSearchService(
-        IChartDownloadService chartDownloadService,
-        IAlbumCollectionService albumCollectionService)
+    public GlobalChartSearchService(IChartDownloadService chartDownloadService)
     {
         _chartDownloadService = chartDownloadService;
-        _albumCollectionService = albumCollectionService;
     }
 
     public async Task<IReadOnlyList<GlobalChartSearchServiceResult>> SearchAsync(string query, CancellationToken ct = default)
@@ -34,13 +30,71 @@ public sealed class GlobalChartSearchService : IGlobalChartSearchService
         if (string.IsNullOrWhiteSpace(trimmedQuery))
             return Array.Empty<GlobalChartSearchServiceResult>();
 
-        return await Task.WhenAll(SearchMdmcAsync(trimmedQuery, ct),
-            SearchQqGroupAsync(trimmedQuery, ct), SearchLobbyAsync(trimmedQuery, ct));
+        var sources = await Task.WhenAll(SearchSourceAsync(trimmedQuery, GlobalChartSource.Zone, ct),
+            SearchSourceAsync(trimmedQuery, GlobalChartSource.Mdmc, ct),
+            SearchSourceAsync(trimmedQuery, GlobalChartSource.Lobby, ct));
+        ct.ThrowIfCancellationRequested();
+        return Merge(sources);
     }
 
-    private static async Task<GlobalChartSearchServiceResult> SearchLobbyAsync(string query, CancellationToken ct)
+    internal static int Priority(GlobalChartSource source) => source switch
     {
-        var name = I18nService.Instance["Explore_Lobby"];
+        GlobalChartSource.Zone => 0,
+        GlobalChartSource.Mdmc => 1,
+        _ => 2
+    };
+
+    // Keep the preferred source before sorting or paging. A shared title alone is not a match.
+    internal static IReadOnlyList<GlobalChartSearchServiceResult> Merge(IEnumerable<GlobalChartSearchServiceResult> sources)
+    {
+        var merged = new List<GlobalChartSearchServiceResult>();
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var hashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var metadata = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var withoutHash = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var source in sources.OrderBy(s => Priority(s.Source)))
+        {
+            var keep = new List<GlobalChartSearchResult>();
+            var keys = new List<(string? Hash, string? Info)>();
+            foreach (var item in source.Results)
+            {
+                if (item.MdmcChart is not { } chart) continue;
+                if (chart is TimingZoneChart && chart.Id.Length == 64 && !ids.Add(chart.Id)) continue;
+                var sheets = chart.Sheets.Where(s => s.HasDifficulty).ToArray();
+                string? hash = sheets.Length > 0 && sheets.All(s => s.ChartHash is { Length: 32 })
+                    ? string.Join(",", sheets.Select(s => s.ChartHash).Order(StringComparer.OrdinalIgnoreCase)) : null;
+                var levels = chart.DifficultyLabels.Select(d => d.Trim()).Order(StringComparer.OrdinalIgnoreCase);
+                string? info = !string.IsNullOrWhiteSpace(item.Title) && !string.IsNullOrWhiteSpace(item.Artist)
+                    && !string.IsNullOrWhiteSpace(item.Charter) && levels.Any()
+                    ? ExploreRanking.Key(item.Title, item.Artist, item.Charter) + "\n" + string.Join(",", levels) : null;
+                // MDMC can lack sheet hashes. Avoid merging two distinct hashed charts on metadata alone.
+                var duplicate = hash != null && hashes.Contains(hash)
+                    || info != null && (hash == null ? metadata : withoutHash).Contains(info);
+                keys.Add((hash, info));
+                if (!duplicate) keep.Add(item);
+            }
+            foreach (var (hash, info) in keys)
+            {
+                if (hash != null) hashes.Add(hash);
+                if (info != null) (hash == null ? withoutHash : metadata).Add(info);
+            }
+            merged.Add(source.Status == GlobalChartSourceStatus.Ready
+                ? BuildResult(source.Source, source.SourceName, keep) : source with { Results = keep });
+        }
+        return merged;
+    }
+
+    private async Task<GlobalChartSearchServiceResult> SearchSourceAsync(
+        string query, GlobalChartSource source, CancellationToken ct)
+    {
+        var i18n = I18nService.Instance;
+        var (name, error) = source switch
+        {
+            GlobalChartSource.Mdmc => ("MDMC", i18n["Search_MdmcIncomplete"]),
+            GlobalChartSource.Zone => (i18n["Zone_Title"], i18n["Search_ZoneError"]),
+            GlobalChartSource.Lobby => (i18n["Explore_Lobby"], i18n["Search_LobbyError"]),
+            _ => throw new ArgumentOutOfRangeException(nameof(source))
+        };
         var results = new List<GlobalChartSearchResult>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -49,154 +103,40 @@ public sealed class GlobalChartSearchService : IGlobalChartSearchService
         {
             for (var page = 1; page <= RemoteFetchPages; page++)
             {
-                var listing = await TimingZoneService.FetchLobbyAsync(page, query, budget.Token);
-                foreach (var chart in listing.Charts)
+                IEnumerable<MdmcChart> charts;
+                int pages;
+                if (source == GlobalChartSource.Mdmc)
                 {
-                    if (!seen.Add(chart.Id)) continue;
-                    results.Add(new GlobalChartSearchResult
-                    {
-                        Source = GlobalChartSource.Lobby,
-                        SourceName = name,
-                        MdmcChart = chart
-                    });
+                    var listing = await _chartDownloadService.FetchChartsAsync(
+                        page, "likes", "desc", query, false, budget.Token, MdmcPageSize);
+                    charts = listing.charts;
+                    pages = listing.charts.Count < MdmcPageSize ? page : listing.totalPages;
                 }
-                if (page >= listing.TotalPages || listing.Charts.Count == 0) break;
+                else
+                {
+                    var listing = source == GlobalChartSource.Lobby
+                        ? await TimingZoneService.FetchLobbyAsync(page, query, budget.Token)
+                        : await TimingZoneService.FetchAsync(page, query, budget.Token);
+                    charts = listing.Charts;
+                    pages = listing.TotalPages;
+                }
+
+                var previous = results.Count;
+                foreach (var chart in charts)
+                {
+                    if (!string.IsNullOrWhiteSpace(chart.Id) && !seen.Add(chart.Id)) continue;
+                    results.Add(new GlobalChartSearchResult { Source = source, SourceName = name, MdmcChart = chart });
+                }
+                if (page >= pages || results.Count == previous) break;
             }
-            return BuildResult(GlobalChartSource.Lobby, name, results);
+            return BuildResult(source, name, results);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
-            RuntimeLog.Write("GlobalChartSearchService", $"Lobby search failed: {ex.GetType().Name}");
-            return new(GlobalChartSource.Lobby, name, results,
-                results.Count == 0 ? GlobalChartSourceStatus.Error : GlobalChartSourceStatus.Warning,
-                I18nService.Instance["Search_LobbyError"]);
-        }
-    }
-
-    private async Task<GlobalChartSearchServiceResult> SearchMdmcAsync(string query, CancellationToken ct)
-    {
-        const string sourceName = "MDMC";
-        try
-        {
-            var all = new List<MdmcChart>();
-            var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            for (var page = 1; page <= RemoteFetchPages; page++)
-            {
-                var (charts, totalPages) = await _chartDownloadService.FetchChartsAsync(
-                    page, "likes", "desc", query, false, ct);
-
-                foreach (var chart in charts)
-                {
-                    if (string.IsNullOrWhiteSpace(chart.Id) || seenIds.Add(chart.Id))
-                        all.Add(chart);
-                }
-
-                if (page >= totalPages || charts.Count < MdmcPageSize)
-                    break;
-            }
-
-            var results = all
-                .Select(chart => new GlobalChartSearchResult
-                {
-                    Source = GlobalChartSource.Mdmc,
-                    SourceName = sourceName,
-                    MdmcChart = chart
-                })
-                .ToList();
-
-            return BuildResult(GlobalChartSource.Mdmc, sourceName, results);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            RuntimeLog.Write("GlobalChartSearchService", $"MDMC search failed: {ex}");
-            return new GlobalChartSearchServiceResult(
-                GlobalChartSource.Mdmc,
-                sourceName,
-                Array.Empty<GlobalChartSearchResult>(),
-                GlobalChartSourceStatus.Error,
-                I18nService.Instance["Search_MDMCError"] + ex.Message);
-        }
-    }
-
-    private async Task<GlobalChartSearchServiceResult> SearchQqGroupAsync(string query, CancellationToken ct)
-    {
-        var sourceName = I18nService.Instance["Search_QQ"];
-        try
-        {
-            var missingIndexes = AlbumCollectionService.CommunityConfigs
-                .Where(config => !_albumCollectionService.HasLocalCommunityIndex(config.Name))
-                .Select(config => config.Name)
-                .ToList();
-
-            var collectionResults = await _albumCollectionService.SearchChartsAsync(query);
-            var communityResults = await _albumCollectionService.SearchCommunityChartsAsync(query);
-            ct.ThrowIfCancellationRequested();
-
-            var collectionChartResults = collectionResults
-                .Select(item => new GlobalChartSearchResult
-                {
-                    Source = GlobalChartSource.QQGroup,
-                    SourceName = sourceName,
-                    SourceDetail = item.Category.Name,
-                    MdmcChart = MapDesignerChart(item.Category, item.Chart)
-                });
-
-            var communityChartResults = communityResults
-                .Select(item => new GlobalChartSearchResult
-                {
-                    Source = GlobalChartSource.QQGroup,
-                    SourceName = sourceName,
-                    SourceDetail = item.CategoryName,
-                    MdmcChart = item.Chart
-                });
-
-            var results = collectionChartResults
-                .Concat(communityChartResults)
-                .ToList();
-
-            if (missingIndexes.Count == AlbumCollectionService.CommunityConfigs.Count)
-            {
-                return new GlobalChartSearchServiceResult(
-                    GlobalChartSource.QQGroup,
-                    sourceName,
-                    results,
-                    GlobalChartSourceStatus.Warning,
-                    results.Count == 0
-                        ? I18nService.Instance["Search_IndexMissing"]
-                        : I18nService.Instance["Search_IndexPartial"]);
-            }
-
-            if (missingIndexes.Count > 0)
-            {
-                return new GlobalChartSearchServiceResult(
-                    GlobalChartSource.QQGroup,
-                    sourceName,
-                    results,
-                    GlobalChartSourceStatus.Warning,
-                    string.Format(I18nService.Instance["Search_MissingList"], string.Join(", ", missingIndexes)));
-            }
-
-            return BuildResult(GlobalChartSource.QQGroup, sourceName, results);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            RuntimeLog.Write("GlobalChartSearchService", $"QQ group search failed: {ex}");
-            return new GlobalChartSearchServiceResult(
-                GlobalChartSource.QQGroup,
-                sourceName,
-                Array.Empty<GlobalChartSearchResult>(),
-                GlobalChartSourceStatus.Error,
-                I18nService.Instance["Search_QQError"] + ex.Message);
+            RuntimeLog.Write("GlobalChartSearchService", $"{source} search failed: {ex.GetType().Name}");
+            return new(source, name, results,
+                results.Count == 0 ? GlobalChartSourceStatus.Error : GlobalChartSourceStatus.Warning, error);
         }
     }
 
@@ -207,48 +147,5 @@ public sealed class GlobalChartSearchService : IGlobalChartSearchService
     {
         var message = results.Count == 0 ? I18nService.Instance["Search_Nothing"] : string.Format(I18nService.Instance["Search_Matched"], results.Count);
         return new GlobalChartSearchServiceResult(source, sourceName, results, GlobalChartSourceStatus.Ready, message);
-    }
-
-    private static MdmcChart MapDesignerChart(DesignerCategory category, DesignerChart chart)
-    {
-        return new MdmcChart
-        {
-            Id = chart.Id,
-            Features = chart.Features,
-            Title = chart.Title,
-            Artist = chart.Artist,
-            Charter = chart.Author,
-            Bpm = chart.Bpm,
-            CustomCoverUrl = chart.CoverUrl,
-            ResolvedCoverSource = chart.CoverUrl,
-            CustomDemoUrl = chart.DemoUrl,
-            CustomDemoMp3Url = chart.DemoMp3Url,
-            CustomDownloadUrl = chart.DownloadUrl,
-            SourceCategoryName = category.Name,
-            IsCommunitySource = false,
-            Sheets = ExtractDifficultySheets(chart)
-        };
-    }
-
-    private static List<MdmcSheet> ExtractDifficultySheets(DesignerChart chart)
-    {
-        var sheets = new List<MdmcSheet>();
-        if (chart.Difficulties == null)
-            return sheets;
-
-        foreach (var difficulty in chart.Difficulties)
-        {
-            if (string.IsNullOrWhiteSpace(difficulty))
-                continue;
-
-            var parts = difficulty.Split(
-                new[] { ',', '，', ' ', '/', '、' },
-                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-            foreach (var part in parts)
-                sheets.Add(new MdmcSheet { Difficulty = part });
-        }
-
-        return sheets;
     }
 }

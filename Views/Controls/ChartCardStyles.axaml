@@ -7,6 +7,16 @@
              xmlns:animated="clr-namespace:AnimatedImage.Avalonia;assembly=AnimatedImage.Avalonia"
         xmlns:i18n="using:MdModManager.Services">
     <Styles.Resources>
+        <DataTemplate x:Key="DownloadAction" x:DataType="models:ChartDownloadFeedback">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Panel Width="16" Height="16" VerticalAlignment="Center">
+                    <PathIcon Width="15" Height="15" Data="{Binding Icon}" IsVisible="{Binding !Spinning}"/>
+                    <controls:ActivitySpinner IsVisible="{Binding Spinning}"/>
+                </Panel>
+                <TextBlock Text="{Binding Label}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                           Foreground="{Binding $parent[Button].Foreground}"/>
+            </StackPanel>
+        </DataTemplate>
         <StreamGeometry x:Key="FilmMark">M2 2H26V20H2Z M7 2V20 M21 2V20 M2 7H7 M2 12H7 M2 16H7 M21 7H26 M21 12H26 M21 16H26 M12 8L17 11L12 14Z</StreamGeometry>
         <StreamGeometry x:Key="TalkMark">M6 2H20Q24 2 24 6V13Q24 17 20 17H12L6 22V17Q2 17 2 13V6Q2 2 6 2Z M7 8H19 M7 12H14</StreamGeometry>
         <DataTemplate x:Key="ChartBackdrop" x:DataType="models:ChartFeatures">
@@ -68,6 +78,16 @@
                     </DataTemplate>
             </Setter>
         </ControlTheme>
+        <DataTemplate x:Key="ZoneChartStats" x:DataType="models:TimingZoneChart">
+            <StackPanel VerticalAlignment="Center" Spacing="4">
+                <controls:ZoneLikeButton HorizontalAlignment="Center"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6" ToolTip.Tip="{Binding [Zone_Count], Source={x:Static i18n:I18nService.Instance}}">
+                    <PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="#86CDF5"
+                        Data="F0 M6 21 A6 6 0 0 1 5 9 A7.5 7.5 0 0 1 19.5 10 A5.5 5.5 0 0 1 18.5 21 Z M11 8 H13 V14 H16.5 L12 18.5 L7.5 14 H11 Z"/>
+                    <TextBlock Text="{Binding DownloadCountText}" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource CardTextSubBrush}"/>
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
         <DataTemplate x:Key="DownloadFace" x:DataType="models:MdmcChart">
             <Grid ColumnDefinitions="104,*" ColumnSpacing="12">
                 <Panel Width="104" Height="104" VerticalAlignment="Center">
@@ -78,6 +98,7 @@
                             </Border>
                             <Image IsVisible="{Binding ShouldShowAnimatedCover}" Stretch="UniformToFill" animated:ImageBehavior.AnimatedSource="{Binding AnimatedDisplayCoverSource}"/>
                             <asyncImageLoader:AdvancedImage Loader="{Binding CoverLoader}" Source="{Binding DisplayCoverSource}" IsVisible="{Binding ShouldShowStaticCover}" Stretch="UniformToFill"/>
+                            <controls:ZoneImage MotionChart="{Binding}" Stretch="UniformToFill" IsHitTestVisible="False"/>
                             <Border IsVisible="{Binding IsPlaying}" Background="#A512101C">
                                 <TextBlock Text="{Binding [Str_030], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
@@ -147,6 +168,17 @@
             </Animation>
         </Style.Animations>
     </Style>
+    <Style Selector="Button.chartFace">
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ContentPresenter Content="{TemplateBinding Content}" Background="Transparent"
+                                  HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.chartFace.openable"><Setter Property="Cursor" Value="Hand"/></Style>
     <Style Selector="Button.listen">
         <Setter Property="Width" Value="38"/>
         <Setter Property="Height" Value="38"/>
@@ -254,5 +286,12 @@
     <Style Selector="Button.ChartAction:disabled">
         <Setter Property="Opacity" Value="0.55"/>
         <Setter Property="Cursor" Value="Arrow"/>
+    </Style>
+    <Style Selector="Button.ChartAction.download.busy:disabled">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="Button.ChartAction.download.spinning:disabled">
+        <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
     </Style>
 </Styles>

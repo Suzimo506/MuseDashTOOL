@@ -30,12 +30,14 @@ public partial class SocialPanel : UserControl
         {
             _vm.ResetDetail -= DismissDetail;
             _vm.ShowDetail -= OpenDetail;
+            _vm.ShowProfile -= OpenProfile;
             _vm.PropertyChanged -= Changed;
         }
         _vm = vm;
         if (vm == null) return;
         vm.ResetDetail += DismissDetail;
         vm.ShowDetail += OpenDetail;
+        vm.ShowProfile += OpenProfile;
         vm.PropertyChanged += Changed;
     }
 
@@ -52,12 +54,22 @@ public partial class SocialPanel : UserControl
         Details.Open(chart,ListHost,slot);
     }
 
-    private async void OpenAuthor(object? sender, RoutedEventArgs e)
+    private void OpenAuthor(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: SocialPerson { CanOpen: true } person } || Overlay.IsVisible) return;
         var vm = person.Profile is { Length: 32 }
             ? new CreatorViewModel(profile: person.Profile, name: person.Name)
             : new CreatorViewModel(new TimingZoneChart { Id = person.Chart!, Uploader = person.Name });
+        ShowAuthor(vm);
+    }
+
+    private void OpenProfile(string profile, string name)
+    {
+        if (!Overlay.IsVisible) ShowAuthor(new CreatorViewModel(profile: profile, name: name));
+    }
+
+    private async void ShowAuthor(CreatorViewModel vm)
+    {
         var view = new CreatorView { DataContext = vm };
         view.Back += ReturnToList;
         Author.Content = view;

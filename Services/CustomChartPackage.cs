@@ -6,30 +6,35 @@ internal static class CustomChartPackage
 {
     private const string Core = "MelonLoader/net6/MelonLoader.dll";
     private const string Mod = "Mods/BetterMD.dll";
-    private const string Entry = "version.dll";
+    private const string Entry = "winhttp.dll";
 
-    internal static void Install(string archive, string gamePath, CustomChartEnvironment env)
+    internal static void Install(string archive, string gamePath, CustomChartEnvironment env, string kind, string expectedHash)
     {
-        if (!env.NeedsPackage) return;
-        using var zip = new ZipFile(archive);
-        var installEntry = !env.HasEntry || env.NeedsCore;
-        if ((env.NeedsCore && !Present(Core)) || (installEntry && !Present(Entry)) ||
-            (!env.HasBetterMd && !Present(Mod)) || !zip.TestArchive(true))
+        bool mod = kind == "bettermd" && !env.HasBetterMd;
+        bool loader = kind == "melonloader" && !env.LoaderReady;
+        if (!mod && !loader) return;
+        using var inputFile=File.OpenRead(archive);
+        if (ClientRelease.Digest(inputFile)!=expectedHash) throw new InvalidDataException("组件校验失败。");
+        inputFile.Position=0;
+        using var zip = new ZipFile(inputFile);
+        if ((loader && env.NeedsCore && !Present(Core)) || (loader && !Present(Entry)) ||
+            (mod && !Present(Mod)) || !zip.TestArchive(true))
             throw new InvalidDataException("安装包缺少所需文件或校验失败，已停止安装。");
 
         bool Present(string name) => zip.GetEntry(name) is { IsFile: true, Size: > 0 };
         var root = Path.GetFullPath(gamePath);
-        var entryName = new[] { "version.dll", "winhttp.dll", "winmm.dll" }
+        // 升级时沿用原代理文件名，避免加载两份入口
+        var entryName = new[] { Entry, "version.dll", "winmm.dll" }
             .FirstOrDefault(name => File.Exists(Path.Combine(root, name))) ?? Entry;
         var plan = new Dictionary<string, ZipEntry>(StringComparer.OrdinalIgnoreCase);
         foreach (ZipEntry file in zip)
         {
             if (!file.IsFile) continue;
             var name = file.Name.Replace('\\', '/');
-            if (installEntry && name.Equals(Entry, StringComparison.OrdinalIgnoreCase))
+            if (loader && name.Equals(Entry, StringComparison.OrdinalIgnoreCase))
                 name = entryName;
-            else if (!(env.NeedsCore && name.StartsWith("MelonLoader/", StringComparison.OrdinalIgnoreCase)) &&
-                     !(!env.HasBetterMd && name.Equals(Mod, StringComparison.OrdinalIgnoreCase)))
+            else if (!(loader && env.NeedsCore && name.StartsWith("MelonLoader/", StringComparison.OrdinalIgnoreCase)) &&
+                     !(mod && name.Equals(Mod, StringComparison.OrdinalIgnoreCase)))
                 continue;
 
             var parts = name.Split('/');
@@ -57,7 +62,7 @@ internal static class CustomChartPackage
                 using (var input = zip.GetInputStream(file))
                 using (var output = new FileStream(pending, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                     input.CopyTo(output);
-                File.Move(pending, path, overwrite: env.NeedsCore);
+                File.Move(pending, path, overwrite: loader && env.NeedsCore);
             }
             finally { File.Delete(pending); }
         }

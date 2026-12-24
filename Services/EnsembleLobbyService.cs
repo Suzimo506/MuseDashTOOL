@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using MDEN.Protocol;
 using MDEN.Protocol.Envelopes;
 using MDEN.Protocol.Messages.Mdt;
+using MDEN.Protocol.Messages.Player;
 using MdModManager.Models;
 
 namespace MdModManager.Services;
@@ -20,6 +21,7 @@ public interface IEnsembleLobbyService : IDisposable
     Task<MdtChatResponse> SendPhraseAsync(string nodeId, int lobbyId, int phraseIndex, CancellationToken ct);
     Task<MdtViewerChatResponse> SendViewerChatAsync(string nodeId, int lobbyId, string message, CancellationToken ct);
     Task WatchLobbyAsync(string nodeId, int? lobbyId, CancellationToken ct);
+    Task<string?> GetAvatarAsync(string nodeId, int roomId, string uid, string name, CancellationToken ct);
     Task DisconnectAllAsync();
 }
 
@@ -78,6 +80,7 @@ public sealed class EnsembleLobbyService : IEnsembleLobbyService
                 new MdtObserveRequest
                 {
                     SupportsLobbySummaries = true,
+                    SupportsLobbyAvatars = true,
                     SupportsSnapshotDeltas = true,
                     Uid = normalizedUid,
                     ClientName = senderName,
@@ -162,6 +165,21 @@ public sealed class EnsembleLobbyService : IEnsembleLobbyService
             OpCodes.MdtWatchLobbyReq,
             new MdtWatchLobbyRequest { LobbyId = lobbyId },
             ct).ConfigureAwait(false);
+    }
+
+    public async Task<string?> GetAvatarAsync(string nodeId, int roomId, string uid, string name, CancellationToken ct)
+    {
+        if (!_connections.TryGetValue(nodeId, out var connection) || !connection.IsConnected ||
+            connection.SnapshotBaseline?.Lobbies?.FirstOrDefault(room => room.Id == roomId)?
+                .Players?.Any(p => p.Uid == uid && p.AvatarName == name) != true) return null;
+
+        var reply = await connection.SendRequestAsync<GetPlayerRequest, GetPlayerResponse>(
+            OpCodes.GetPlayerReq, new GetPlayerRequest
+            {
+                TargetUid = uid, AvatarOnly = true, IncludeAvatarData = true, IncludePrivateData = false,
+                KnownVersion = name
+            }, ct).ConfigureAwait(false);
+        return reply?.Uid == uid && reply.AvatarName == name ? reply.AvatarData : null;
     }
 
     public async Task DisconnectAllAsync()
@@ -363,8 +381,8 @@ public sealed class EnsembleLobbyService : IEnsembleLobbyService
         {
             if (_stream == null) throw new InvalidOperationException(L("OnlineLobby_NodeNotConnected"));
 
-            var reqId = unchecked(++_nextReqId);
-            if (reqId == 0) reqId = unchecked(++_nextReqId);
+            var reqId = Interlocked.Increment(ref _nextReqId);
+            if (reqId == 0) reqId = Interlocked.Increment(ref _nextReqId);
 
             var pending = new PendingRequest(typeof(TResp));
             _pendingRequests[reqId] = pending;
@@ -407,9 +425,12 @@ public sealed class EnsembleLobbyService : IEnsembleLobbyService
             await _sendLock.WaitAsync(ct).ConfigureAwait(false);
             try
             {
-                await _stream.WriteAsync(header, ct).ConfigureAwait(false);
-                await _stream.WriteAsync(payload, ct).ConfigureAwait(false);
-                await _stream.FlushAsync(ct).ConfigureAwait(false);
+                // A card leaving the viewport must not interrupt a partially written frame.
+                ct.ThrowIfCancellationRequested();
+                var lifetime = envelope.Op == OpCodes.GetPlayerReq ? _receiveCts?.Token ?? ct : ct;
+                await _stream.WriteAsync(header, lifetime).ConfigureAwait(false);
+                await _stream.WriteAsync(payload, lifetime).ConfigureAwait(false);
+                await _stream.FlushAsync(lifetime).ConfigureAwait(false);
             }
             finally
             {

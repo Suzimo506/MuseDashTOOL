@@ -144,15 +144,15 @@ internal static class ReplayHubService
         }
     }
 
-    private sealed record Row(string Id, long Size, ReplayCardInfo Card, bool Mine, string Uploader, string? Profile, string? UploaderPortrait);
+    private sealed record Row(string Id, long Size, ReplayCardInfo Card, bool Mine, string Uploader, string? Profile, string? UploaderPortrait, long DownloadCount = 0);
 
-    internal static async Task<ReplayIndex> ListAsync(int page, string q, int sort, string? author, bool mine, CancellationToken ct)
+    internal static async Task<ReplayIndex> ListAsync(int page, string q, int sort, string badge, string? author, bool mine, CancellationToken ct)
     {
-        var json = await TimingZoneService.ReplayPageAsync(page, q, sort, author, mine, ct);
+        var json = await TimingZoneService.ReplayPageAsync(page, q, sort, badge, author, mine, ct);
         var rows = json.GetProperty("replays").Deserialize<Row[]>(JsonSerializerOptions.Web) ?? throw new InvalidDataException();
         var entries = rows.Select(row => new ReplayInfo
         {
-            FilePath = row.Id + ".mdrp", FileSize = row.Size, Card = row.Card,
+            FilePath = row.Id + ".mdrp", FileSize = row.Size, Card = row.Card, DownloadCount = row.DownloadCount,
             CanWithdraw = mine && row.Mine, Uploader = row.Uploader, UploaderProfile = row.Profile,
             UploaderPortrait = row.Profile is { Length: 32 } ? new AvatarRef(row.Profile, 0, row.UploaderPortrait) : null
         }).ToArray();
@@ -176,7 +176,7 @@ internal static class ReplayHubService
             }
             return false;
         }, cancellation)) return false;
-        var bytes = await CommunityFiles.DownloadAsync(id, false, cancellation);
+        var bytes = await CommunityFiles.DownloadAsync(id, false, cancellation, count => entry.DownloadCount = count);
         var temp = Directory.CreateTempSubdirectory("mdt-replay-");
         var path = Path.Combine(temp.FullName, id + ".mdrp");
         try

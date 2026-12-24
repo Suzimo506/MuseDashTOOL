@@ -5,6 +5,8 @@
     x:Class="MdModManager.Views.CreatorView" x:DataType="vm:CreatorViewModel">
     <UserControl.Styles>
         <StyleInclude Source="/Views/Controls/UploadFormStyles.axaml"/>
+        <StyleInclude Source="/Views/Controls/ListToolbar.axaml"/>
+        <StyleInclude Source="/Views/Controls/ChartCardStyles.axaml"/>
         <Style Selector="Button.editAvatar">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -113,7 +115,22 @@
                         </Border.IsVisible>
                         <TextBlock Foreground="White" FontSize="13" Text="{Binding BannerNotice}" TextWrapping="Wrap"/>
                     </Border>
-                    <TextBlock Grid.Column="1" IsVisible="{Binding !IsOwnerProfile}" Text="{Binding Heading}" FontWeight="Bold" FontSize="24"/>
+                    <TextBlock Grid.Column="1" IsVisible="{Binding Managing}" Text="{Binding [Account_Assets], Source={x:Static i18n:I18nService.Instance}}" FontWeight="Bold" FontSize="24"/>
+                <Grid Grid.Column="2" IsVisible="{Binding Managing}" ColumnDefinitions="*,Auto" ColumnSpacing="12" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                        <SelectableTextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Registered}" MaxWidth="230" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Classes="Sub" VerticalAlignment="Center" IsVisible="{Binding ReplaysSelected}" Text="{Binding SharedReplays.Summary}"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="18" IsVisible="{Binding ModsSelected}">
+                        <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock FontFamily="Segoe UI" FontSize="16" FontWeight="Bold" Text="{Binding PublishedMods}"/><TextBlock Classes="Sub" VerticalAlignment="Center" Text="{Binding [Mod_approved], Source={x:Static i18n:I18nService.Instance}}"/></StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock FontFamily="Segoe UI" FontSize="16" FontWeight="Bold" Text="{Binding PendingMods}"/><TextBlock Classes="Sub" VerticalAlignment="Center" Text="{Binding [Mod_pending], Source={x:Static i18n:I18nService.Instance}}"/></StackPanel>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="18" IsVisible="{Binding ChartsSelected}">
+                            <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock FontSize="16" FontWeight="Bold" Text="{Binding Published}"/><TextBlock Classes="Sub" VerticalAlignment="Center" Text="{Binding [Assets_Published], Source={x:Static i18n:I18nService.Instance}}"/></StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock FontSize="16" FontWeight="Bold" Text="{Binding Downloads}"/><TextBlock Classes="Sub" VerticalAlignment="Center" Text="{Binding [Zone_Downloads], Source={x:Static i18n:I18nService.Instance}}"/></StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock FontSize="16" FontWeight="Bold" Text="{Binding Likes}"/><TextBlock Classes="Sub" VerticalAlignment="Center" Text="{Binding [Detail_Likes], Source={x:Static i18n:I18nService.Instance}}"/></StackPanel>
+                    </StackPanel>
+                </Grid>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsOwnerProfile}">
                         <Button Classes="UploadAction" Command="{Binding OpenInterestsCommand}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -309,7 +326,7 @@
                         <TextBlock Text="{Binding EditorTime}" ToolTip.Tip="{Binding EditorTime}" FontSize="13" FontWeight="SemiBold"
                                    VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
                                    IsVisible="{Binding ShowEditorTime}" Foreground="{DynamicResource SvgIconBrush}"/>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8" IsEnabled="{Binding !Busy}">
                         <Button Classes="resourceTab" Classes.selected="{Binding ChartsSelected}" Command="{Binding PickCategoryCommand}" CommandParameter="Chart"
                                 Content="{Binding [Upload_Charts], Source={x:Static i18n:I18nService.Instance}}"/>
                         <Button Classes="resourceTab" Classes.selected="{Binding PacksSelected}" Command="{Binding PickCategoryCommand}" CommandParameter="Pack" Content="{Binding [Zone_Packs], Source={x:Static i18n:I18nService.Instance}}"/>
@@ -324,45 +341,46 @@
                                              Foreground="{DynamicResource CardTextSubBrush}"/>
                     </Grid>
                 </Border>
-                <Grid Grid.Row="1" IsVisible="{Binding Managing}" ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <StackPanel Spacing="4" VerticalAlignment="Center">
-                        <SelectableTextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource SvgIconBrush}"/>
-                        <TextBlock Classes="Sub" Text="{Binding Registered}"/>
+                <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" Margin="0,-8,0,0" IsVisible="{Binding Managing}" IsEnabled="{Binding !Busy}">
+                    <Grid.Styles>
+                        <Style Selector="Button.UploadAction"><Setter Property="MinHeight" Value="42"/></Style>
+                    </Grid.Styles>
+                    <controls:ListSearchBox MaxLength="100" IsVisible="{Binding ChartsSelected}" Text="{Binding Search, Mode=TwoWay}" Watermark="{Binding [Assets_Search], Source={x:Static i18n:I18nService.Instance}}"
+                    SubmitCommand="{Binding FindCommand}"/>
+                    <controls:ListSearchBox FilterCommand="{Binding FilterModsCommand}" MaxLength="100" IsVisible="{Binding ModsSelected}" Text="{Binding ModQuery, Mode=TwoWay}" Watermark="{Binding [Assets_ModSearch], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <controls:ListSearchBox IsVisible="{Binding ReplaysSelected}" IsReadOnly="{Binding SharedReplays.Busy}" MaxLength="100"
+                        Text="{Binding SharedReplays.SearchText, Mode=TwoWay}" SubmitCommand="{Binding SharedReplays.SearchCommand}"
+                        Watermark="{Binding [Replay_Search], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <controls:ListSearchBox IsVisible="{Binding PacksSelected}" IsReadOnly="{Binding !HasPack}" MaxLength="80" Text="{Binding TrackQuery, Mode=TwoWay}" Watermark="{Binding [Pack_Find], Source={x:Static i18n:I18nService.Instance}}"
+                        SubmitCommand="{Binding SearchTrackCommand}" ResetCommand="{Binding CloseSearchCommand}"/>
+                    <Border Grid.Column="1" Margin="12,0,0,0" Classes="resourceSwitch">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Classes="resourceChoice" Classes.chosen="{Binding ChartsSelected}" Command="{Binding PickCategoryCommand}" CommandParameter="Chart" Content="{Binding [Upload_Charts], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <Button Classes="resourceChoice" Classes.chosen="{Binding PacksSelected}" Command="{Binding PickCategoryCommand}" CommandParameter="Pack" Content="{Binding [Zone_Packs], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <Button Classes="resourceChoice" Classes.chosen="{Binding ModsSelected}" Command="{Binding PickCategoryCommand}" CommandParameter="Mod" Content="{Binding [Assets_Mods], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <Button Classes="resourceChoice" Classes.chosen="{Binding ReplaysSelected}" Command="{Binding PickCategoryCommand}" CommandParameter="Replay" Content="{Binding [Upload_Replay], Source={x:Static i18n:I18nService.Instance}}"/>
+                        </StackPanel>
+                    </Border>
+                    <StackPanel Grid.Column="2" Classes="listActions" IsVisible="{Binding PacksSelected}" IsEnabled="{Binding HasPack}">
+                        <Button MinHeight="42" Classes="UploadAction tab" IsEnabled="{Binding Dirty}" Command="{Binding ResetPackCommand}" Content="{Binding [Pack_Reset], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <Button MinHeight="42" Classes="UploadAction" IsEnabled="{Binding Dirty}" Command="{Binding SavePackCommand}" Content="{Binding [Pack_Save], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <Button Classes="UploadAction Primary" Padding="14,7" MinHeight="42"
+                                ClickMode="Press" Command="{Binding UploadTrackCommand}" Content="{Binding [Pack_Upload], Source={x:Static i18n:I18nService.Instance}}"/>
                     </StackPanel>
-                    <TextBlock Grid.Column="1" Classes="Sub" IsVisible="{Binding ReplaysSelected}" Text="{Binding SharedReplays.Summary}"/>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="24" IsVisible="{Binding ModsSelected}">
-                        <StackPanel Spacing="3"><TextBlock FontFamily="Segoe UI" FontSize="20" FontWeight="Bold" Text="{Binding PublishedMods}"/><TextBlock Classes="Sub" Text="{Binding [Mod_approved], Source={x:Static i18n:I18nService.Instance}}"/></StackPanel>
-                        <StackPanel Spacing="3"><TextBlock FontFamily="Segoe UI" FontSize="20" FontWeight="Bold" Text="{Binding PendingMods}"/><TextBlock Classes="Sub" Text="{Binding [Mod_pending], Source={x:Static i18n:I18nService.Instance}}"/></StackPanel>
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="24" IsVisible="{Binding ChartsSelected}">
-                            <StackPanel Spacing="3"><TextBlock FontSize="20" FontWeight="Bold" Text="{Binding Published}"/><TextBlock Classes="Sub" Text="{Binding [Assets_Published], Source={x:Static i18n:I18nService.Instance}}"/></StackPanel>
-                            <StackPanel Spacing="3"><TextBlock FontSize="20" FontWeight="Bold" Text="{Binding Downloads}"/><TextBlock Classes="Sub" Text="{Binding [Zone_Downloads], Source={x:Static i18n:I18nService.Instance}}"/></StackPanel>
-                            <StackPanel Spacing="3"><TextBlock FontSize="20" FontWeight="Bold" Text="{Binding Likes}"/><TextBlock Classes="Sub" Text="{Binding [Detail_Likes], Source={x:Static i18n:I18nService.Instance}}"/></StackPanel>
-                    </StackPanel>
-                </Grid>
-                <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" IsVisible="{Binding Managing}" IsEnabled="{Binding !Busy}">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <Button Classes="UploadAction tab" Classes.selected="{Binding ChartsSelected}" Command="{Binding PickCategoryCommand}" CommandParameter="Chart" Content="{Binding [Upload_Charts], Source={x:Static i18n:I18nService.Instance}}"/>
-                        <Button Classes="UploadAction tab" Classes.selected="{Binding PacksSelected}" Command="{Binding PickCategoryCommand}" CommandParameter="Pack" Content="{Binding [Zone_Packs], Source={x:Static i18n:I18nService.Instance}}"/>
-                        <Button Classes="UploadAction tab" Classes.selected="{Binding ModsSelected}" Command="{Binding PickCategoryCommand}" CommandParameter="Mod" Content="{Binding [Assets_Mods], Source={x:Static i18n:I18nService.Instance}}"/>
-                        <Button Classes="UploadAction tab" Classes.selected="{Binding ReplaysSelected}" Command="{Binding PickCategoryCommand}" CommandParameter="Replay" Content="{Binding [Upload_Replay], Source={x:Static i18n:I18nService.Instance}}"/>
-                    </StackPanel>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" IsVisible="{Binding ModsSelected}">
-                        <Button Theme="{StaticResource RefreshButton}" Width="34" Height="34" Command="{Binding RefreshModsCommand}" ToolTip.Tip="{Binding [Str_108], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <ComboBox Grid.Column="2" Margin="12,0,0,0" Classes="chartSort" IsVisible="{Binding ReplaysSelected}" IsEnabled="{Binding !SharedReplays.Busy}"
+                              ItemsSource="{Binding SharedReplays.Options}" SelectedIndex="{Binding SharedReplays.SortIndex, Mode=TwoWay}"
+                              AutomationProperties.Name="{Binding [Chart_Sort], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <StackPanel Grid.Column="2" Margin="12,0,0,0" Orientation="Horizontal" Spacing="8" IsVisible="{Binding ModsSelected}">
                         <Button Classes="UploadAction" Content="{Binding [Mod_AssetUpload], Source={x:Static i18n:I18nService.Instance}}"
                                 Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).UploadFromSidebarCommand}" CommandParameter="Mod"/>
                     </StackPanel>
-                    <TextBox Grid.Column="1" MaxWidth="300" MinHeight="34" HorizontalAlignment="Stretch" Text="{Binding Search}" MaxLength="100" Watermark="{Binding [Assets_Search], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding ChartsSelected}">
-                        <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding FindCommand}"/></TextBox.KeyBindings>
-                        <TextBox.InnerRightContent><Button Classes="UploadAction name" Command="{Binding FindCommand}" ToolTip.Tip="{Binding [Assets_Search], Source={x:Static i18n:I18nService.Instance}}"><PathIcon Data="M10 2 A8 8 0 1 0 10 18 A8 8 0 1 0 10 2 M10 4 A6 6 0 1 1 10 16 A6 6 0 1 1 10 4 M15 17 L21 23 23 21 17 15Z" Width="16" Height="16"/></Button></TextBox.InnerRightContent>
-                    </TextBox>
-                    <Button Grid.Column="2" Classes="UploadAction tab" Command="{Binding SortCommand}" ToolTip.Tip="{Binding [Assets_Sort], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding ChartsSelected}">
+                    <Button Grid.Column="2" Margin="12,0,0,0" Classes="UploadAction tab" Command="{Binding SortCommand}" ToolTip.Tip="{Binding [Assets_Sort], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding ChartsSelected}">
                         <StackPanel Orientation="Horizontal" Spacing="7"><PathIcon Data="M2 5H22V7H2ZM2 11H16V13H2ZM2 17H10V19H2Z" Width="15" Height="12"/><TextBlock Text="{Binding SortLabel}"/></StackPanel>
                     </Button>
                 </Grid>
                 <TextBlock Grid.Row="3" Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Foreground="{DynamicResource SvgIconBrush}" TextWrapping="Wrap"/>
                 <Panel Grid.Row="4" IsVisible="{Binding !Managing}">
-                    <ScrollViewer IsVisible="{Binding ChartsSelected}" HorizontalScrollBarVisibility="Disabled">
+                    <ScrollViewer controls:ListPosition.ResetOn="{Binding Page}" IsVisible="{Binding ChartsSelected}" HorizontalScrollBarVisibility="Disabled">
                         <controls:ZoneChartList ItemsSource="{Binding PublicWorks}" ChartSelected="OpenPublicChart" VerticalAlignment="Top" IsEnabled="{Binding !Busy}"/>
                     </ScrollViewer>
 
@@ -378,37 +396,38 @@
                     <Panel>
 
                         <Grid RowDefinitions="Auto,*" IsVisible="{Binding ChartsSelected}">
-                            <Grid ColumnDefinitions="*,76,62,112,Auto" ColumnSpacing="10" Margin="6,12,16,10">
+                            <Grid ColumnDefinitions="*,84,68,280" ColumnSpacing="10" Margin="6,12,16,10">
                                 <TextBlock Classes="Sub" Text="{Binding [Assets_Title], Source={x:Static i18n:I18nService.Instance}}"/>
                                 <TextBlock Grid.Column="1" Classes="Sub" TextAlignment="Right" Text="{Binding [Zone_Downloads], Source={x:Static i18n:I18nService.Instance}}"/>
                                 <TextBlock Grid.Column="2" Classes="Sub" TextAlignment="Right" Text="{Binding [Detail_Likes], Source={x:Static i18n:I18nService.Instance}}"/>
-                                <TextBlock Grid.Column="3" Classes="Sub" TextAlignment="Center" Text="{Binding [Zone_Time], Source={x:Static i18n:I18nService.Instance}}"/>
-                                <Grid Grid.Column="4" ColumnDefinitions="68,Auto"><Border Grid.Column="1" Width="212" IsVisible="{Binding Managing}"/><TextBlock Grid.ColumnSpan="2" Classes="Sub" TextAlignment="Center" Text="{Binding [Assets_ManageActions], Source={x:Static i18n:I18nService.Instance}}"/></Grid>
-                            </Grid>
-                            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                            <TextBlock Grid.Column="3" Classes="Sub" TextAlignment="Center" Text="{Binding [Assets_ManageActions], Source={x:Static i18n:I18nService.Instance}}"/>
+                        </Grid>
+                        <ScrollViewer Grid.Row="1" controls:ListPosition.ResetOn="{Binding Page}" HorizontalScrollBarVisibility="Disabled">
                                 <ItemsControl ItemsSource="{Binding OwnerWorks}" IsEnabled="{Binding !Busy}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="models:TimingZoneChart">
                                             <Border Classes="work" Padding="2,9,16,9">
-                                                <Grid ColumnDefinitions="*,76,62,112,Auto" ColumnSpacing="10">
+                                                <Grid ColumnDefinitions="*,84,68,280" ColumnSpacing="10">
                                                     <Button Classes="UploadAction name" Click="OpenChart" ToolTip.Tip="{Binding [Assets_View], Source={x:Static i18n:I18nService.Instance}}">
                                                         <Grid ColumnDefinitions="46,*" ColumnSpacing="12">
                                                             <Border Width="46" Height="46" CornerRadius="9" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
                                                                 <Grid>
                                                                 <PathIcon Width="19" Height="19" Foreground="{DynamicResource SvgIconBrush}" Data="M9 3L21 1V16A4 4 0 1 1 19 12.54V6L9 8V19A4 4 0 1 1 7 15.54V3.4Z"/>
-                                                                    <controls:ZoneImage Url="{Binding DisplayCoverSource}" Stretch="UniformToFill"/>
+                                                                    <controls:ZoneImage MotionChart="{Binding}" Url="{Binding DisplayCoverSource}" Stretch="UniformToFill"/>
                                                                 </Grid>
                                                             </Border>
                                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                                                                <TextBlock Classes="workTitle" Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" ToolTip.Tip="{Binding Title}"/>
-                                                                <TextBlock Classes="Sub" Text="{Binding VersionText}"/>
+                                                                <TextBlock Classes="workTitle" TextTrimming="CharacterEllipsis" Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" ToolTip.Tip="{Binding Title}"/>
+                                                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                                    <TextBlock Classes="Sub" Text="{Binding VersionText}"/>
+                                                    <TextBlock Classes="Sub" Text="{Binding UploadedAt, StringFormat='{}{0:yyyy-MM-dd}'}" ToolTip.Tip="{Binding UploadedText}"/>
+                                                </StackPanel>
                                                             </StackPanel>
                                                         </Grid>
                                                     </Button>
                                                     <TextBlock Grid.Column="1" TextAlignment="Right" Text="{Binding DownloadCountText}"/>
                                                     <TextBlock Grid.Column="2" TextAlignment="Right" Text="{Binding LikesCount}"/>
-                                                    <TextBlock Grid.Column="3" TextAlignment="Center" Classes="Sub" Text="{Binding UploadedAt, StringFormat='{}{0:yyyy-MM-dd}'}"/>
-                                                    <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                                                         <Button Classes="UploadAction" Width="68" Padding="4" Content="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).DownloadChartCommand}" CommandParameter="{Binding}"/>
                                                         <StackPanel Orientation="Horizontal" Width="212" IsVisible="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).Managing}">
                                                             <Button Classes="UploadAction tab" Width="56" Margin="6,0,0,0" Padding="2"
@@ -440,8 +459,9 @@
                             <TextBlock Classes="Sub" TextWrapping="Wrap" TextAlignment="Center" Text="{Binding [Mod_AssetGuide], Source={x:Static i18n:I18nService.Instance}}"/>
                         </StackPanel>
                     </StackPanel>
-                    <ScrollViewer HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,4">
-                        <ItemsControl ItemsSource="{Binding SharedMods}" Margin="0,0,10,0">
+                    <TextBlock Classes="Sub" Text="{Binding [Assets_NoMatch], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding NoModMatches}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,4" controls:ListPosition.ResetOn="{Binding ModQuery}">
+                        <ItemsControl ItemsSource="{Binding VisibleMods}" Margin="0,0,10,0">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:ModAsset">
                                     <Border Classes="UploadPanel" BorderThickness="1" BorderBrush="{DynamicResource ShellOutlineBrush}" Padding="20,16" Margin="0,0,0,12">
@@ -463,6 +483,16 @@
                                                 <TextBlock FontSize="13" Foreground="{DynamicResource SvgIconBrush}" Text="{Binding RevisionLabel}"
                                                            IsVisible="{Binding RevisionLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                             </StackPanel>
+                                            <Button Grid.Column="2" Classes="ChartAction download" VerticalAlignment="Center"
+                                                    IsVisible="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).Public}"
+                                                    IsEnabled="{Binding Published}" CommandParameter="{Binding}"
+                                                    Command="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).DownloadProfileModCommand}"
+                                                    AutomationProperties.Name="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}">
+                                                <StackPanel Orientation="Horizontal" Spacing="7" Margin="14,0">
+                                                    <PathIcon Data="{DynamicResource NavDownloads}" Width="15" Height="15"/>
+                                                    <TextBlock Text="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Button>
                                             <Panel Grid.Column="2" VerticalAlignment="Center" IsVisible="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).Managing}">
                                                 <Button Classes="UploadAction" Padding="17,9" IsVisible="{Binding CanUpdate}" Content="{Binding [Assets_Update], Source={x:Static i18n:I18nService.Instance}}"
                                                         Command="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).EditModCommand}" CommandParameter="{Binding}"/>
@@ -475,7 +505,7 @@
                     </ScrollViewer>
                 </Grid>
                 <views:CreatorPacksView Grid.Row="4" IsVisible="{Binding PacksSelected}" IsEnabled="{Binding !Busy}" ChartSelected="OpenPublicChart"/>
-                <controls:PageNavigator Grid.Row="5" IsVisible="{Binding HasPages}" IsEnabled="{Binding !Busy}"
+                <controls:PageNavigator JumpCommand="{Binding JumpPageCommand}" Grid.Row="5" IsVisible="{Binding HasPages}" IsEnabled="{Binding !Busy}"
                     Page="{Binding Page}" TotalPages="{Binding TotalPages}"
                     CanPrevious="{Binding HasPrev}" CanNext="{Binding HasNext}"
                     FirstCommand="{Binding FirstCommand}" PreviousCommand="{Binding PreviousCommand}"

@@ -48,11 +48,7 @@ internal static partial class TimingZoneService
         if (!valid || !name[7..].All(char.IsAsciiHexDigit)) return null;
         // 头像名包含版本，换头像自动切换缓存
         var path = Path.Combine(CacheDir, name + ".img");
-        static Bitmap Decode(byte[] bytes)
-        {
-            using var stream = new MemoryStream(bytes, false);
-            return new Bitmap(stream);
-        }
+        static Bitmap Decode(byte[] bytes) => ZoneImageLoader.DecodeThumbnail(bytes, 160);
         try
         {
             if (new FileInfo(path) is { Exists: true, Length: > 0 and <= 49152 })
@@ -62,7 +58,9 @@ internal static partial class TimingZoneService
             }
         }
         catch (Exception) when (!ct.IsCancellationRequested) { }
-        var data = await FetchAvatarAsync(avatar, name, ct).ConfigureAwait(false);
+        var data = avatar.LocalOnly || avatar.Lobby != null
+            ? await LobbyAvatarLoader.FetchAsync(avatar.Lobby, name, ct).ConfigureAwait(false)
+            : await FetchAvatarAsync(avatar, name, ct).ConfigureAwait(false);
         if (data == null) return null;
         return await Task.Run(() =>
         {
@@ -73,20 +71,26 @@ internal static partial class TimingZoneService
     }
 
     internal static string CoverUrl(string id) => Api + "cover/" + id + "?v=2";
-    internal static string CacheDir => Path.Combine(Environment.GetFolderPath(
-        Environment.SpecialFolder.LocalApplicationData), "MuseDashTOOL", "Cache", "Zone-v1",
+    internal static string CacheDir => Path.Combine(DiskCache.Local.Zone,
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Root)))[..12]);
 
-    internal static void CacheWrite(string path, byte[] data)
+    internal static string CacheWrite(string path, byte[] data)
     {
-        var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
+        lock (DiskCache.Location.Gate)
         {
-            Directory.CreateDirectory(CacheDir);
-            File.WriteAllBytes(tmp, data);
-            File.Move(tmp, path, true);
+            // A download may have started before the user moved the cache.
+            path = Path.Combine(CacheDir, Path.GetFileName(path));
+            var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                Directory.CreateDirectory(CacheDir);
+                File.WriteAllBytes(tmp, data);
+                File.Move(tmp, path, true);
+                ZoneDiskBudget.Check(data.Length);
+            }
+            catch (Exception) { try { File.Delete(tmp); } catch (Exception) { } }
+            return path;
         }
-        catch (Exception) { try { File.Delete(tmp); } catch (Exception) { } }
     }
 
     // Public preview data only. Recreate UI models on every read to isolate playback,
@@ -107,7 +111,7 @@ internal static partial class TimingZoneService
 
     internal static async Task<ChartListing> PreviewAsync(bool lobby, Action<ChartListing> show, CancellationToken ct)
     {
-        string path = Path.Combine(CacheDir, lobby ? "lobby.json" : "zone.json");
+        string path = Path.Combine(CacheDir, lobby ? "lobby-v2.json" : "zone.json");
         ChartListing? cached = null;
         try
         {
@@ -162,10 +166,24 @@ internal sealed class ZoneImageLoader : AsyncImageLoader.IAsyncImageLoader
     private static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 1024 * 1024 };
     private readonly ConcurrentDictionary<string, Lazy<Task<Bitmap>>> _pending = new();
-    private readonly Dictionary<string, Bitmap> _images = new();
-    private static int _writes;
+    private readonly ZoneBitmapCache _images = new(48, 32L * 1024 * 1024);
 
-    public void Dispose() { lock (_images) _images.Clear(); }
+    public void Dispose() => _images.Clear();
+
+    // Only reuse decoded chart covers for the reel. Pack artwork has a separate cache key.
+    internal Bitmap[] CachedCovers() => _images.Snapshot("v2-");
+
+    internal static Bitmap DecodeThumbnail(byte[] data, int maxEdge)
+    {
+        using var stream = new MemoryStream(data, false);
+        using var input = new SkiaSharp.SKMemoryStream(data);
+        using var codec = SkiaSharp.SKCodec.Create(input);
+        if (codec == null || codec.Info.Width < 1 || codec.Info.Height < 1 ||
+            (long)codec.Info.Width * codec.Info.Height > 16_000_000) throw new InvalidDataException();
+        if (Math.Max(codec.Info.Width, codec.Info.Height) <= maxEdge) return new Bitmap(stream);
+        return codec.Info.Width >= codec.Info.Height ? Bitmap.DecodeToWidth(stream, maxEdge)
+            : Bitmap.DecodeToHeight(stream, maxEdge);
+    }
 
     public async Task<Bitmap?> ProvideImageAsync(string url)
     {
@@ -181,7 +199,7 @@ internal sealed class ZoneImageLoader : AsyncImageLoader.IAsyncImageLoader
         bool art = uri.GetLeftPart(UriPartial.Path) == $"https://charts.jiazuidi.com/charts/pack-art/{hash}.jpg";
         if (!art && url != TimingZoneService.CoverUrl(hash)) throw new InvalidDataException();
         var key = (art ? "pack-" : "v2-") + hash;
-        lock (_images) if (_images.TryGetValue(key, out var image)) return Task.FromResult(image);
+        if (_images.Find(key) is { } image) return Task.FromResult(image);
         return _pending.GetOrAdd(key, _ => new(() => Task.Run(() => ReadAsync(key, uri, art ? hash : null)))).Value;
     }
 
@@ -191,8 +209,7 @@ internal sealed class ZoneImageLoader : AsyncImageLoader.IAsyncImageLoader
         {
             if (hash != null && !Convert.ToHexString(SHA256.HashData(data)).Equals(hash, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException();
-            using var stream = new MemoryStream(data);
-            return hash != null ? new Bitmap(stream) : Bitmap.DecodeToWidth(stream, 320);
+            return DecodeThumbnail(data, hash != null ? 640 : 320);
         }
         await Slots.WaitAsync();
         try
@@ -212,11 +229,7 @@ internal sealed class ZoneImageLoader : AsyncImageLoader.IAsyncImageLoader
                 bitmap = Decode(data);
                 SaveImage(path, data);
             }
-            lock (_images)
-            {
-                if (_images.Count >= 48) _images.Remove(_images.Keys.First());
-                _images[key] = bitmap;
-            }
+            _images.Store(key, bitmap);
             return bitmap;
         }
         finally
@@ -226,17 +239,5 @@ internal sealed class ZoneImageLoader : AsyncImageLoader.IAsyncImageLoader
         }
     }
 
-    internal static void SaveImage(string path, byte[] data)
-    {
-        TimingZoneService.CacheWrite(path, data);
-        if (Interlocked.Increment(ref _writes) % 32 != 1) return;
-        try
-        {
-            long bytes = 0;
-            foreach (var f in new DirectoryInfo(TimingZoneService.CacheDir).EnumerateFiles("*.img")
-                         .OrderByDescending(f => f.LastWriteTimeUtc))
-                if ((bytes += f.Length) > 96 * 1024 * 1024) f.Delete();
-        }
-        catch (Exception) { }
-    }
+    internal static void SaveImage(string path, byte[] data) => TimingZoneService.CacheWrite(path, data);
 }

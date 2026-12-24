@@ -16,11 +16,7 @@ public partial class AlbumCollectionView : UserControl
 
         DataContextChanged += (_, _) => Observe(DataContext as AlbumCollectionViewModel);
         Loaded += (_, _) => Observe(DataContext as AlbumCollectionViewModel);
-        Unloaded += (_, _) =>
-        {
-            Observe(null);
-            CloseBlindBox();
-        };
+        Unloaded += (_, _) => Observe(null);
 
         var scrollViewer = this.FindControl<ScrollViewer>("AlbumScrollViewer");
         if (scrollViewer != null)
@@ -122,21 +118,6 @@ public partial class AlbumCollectionView : UserControl
             }, Avalonia.Threading.DispatcherPriority.Background);
         }
 
-        if (args.PropertyName == nameof(AlbumCollectionViewModel.IsEditingPageNumber)
-            && vm.IsEditingPageNumber)
-        {
-            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-            {
-                var tb = this.FindControl<TextBox>("PageJumpTextBox_Top")
-                    ?? this.FindControl<TextBox>("PageJumpTextBox_Bottom");
-                if (tb != null)
-                {
-                    tb.Focus();
-                    tb.SelectAll();
-                }
-            }, Avalonia.Threading.DispatcherPriority.Loaded);
-        }
-
         if (args.PropertyName == nameof(AlbumCollectionViewModel.IsListMode)
             && !vm.IsListMode)
         {
@@ -161,58 +142,6 @@ public partial class AlbumCollectionView : UserControl
     {
         var topLevel = TopLevel.GetTopLevel(this);
         topLevel?.FocusManager?.ClearFocus();
-    }
-
-    private void OnPageNumberClick(object? sender, Avalonia.Input.PointerPressedEventArgs e)
-    {
-        if (DataContext is AlbumCollectionViewModel vm)
-        {
-            vm.StartEditPageCommand.Execute(null);
-        }
-    }
-
-    private void OnPageJumpLostFocus(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        if (DataContext is AlbumCollectionViewModel vm)
-        {
-            vm.JumpPageCommand.Execute(null);
-        }
-    }
-
-    private void OnPageJumpKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (DataContext is not AlbumCollectionViewModel vm)
-            return;
-
-        if (e.Key == Key.Enter)
-        {
-            e.Handled = true;
-            vm.JumpPageCommand.Execute(null);
-            return;
-        }
-
-        if (e.Key == Key.Escape)
-        {
-            e.Handled = true;
-            vm.CancelEditPageCommand.Execute(null);
-        }
-    }
-
-    private void OnSearchBoxLostFocus(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        if (DataContext is AlbumCollectionViewModel vm)
-        {
-            vm.ApplySearch();
-        }
-    }
-
-    private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter && DataContext is AlbumCollectionViewModel vm)
-        {
-            e.Handled = true;
-            vm.ApplySearch();
-        }
     }
 
     private async Task LoadVisibleCategoryCoversAsync(ScrollViewer scrollViewer, AlbumCollectionViewModel vm)
@@ -251,46 +180,5 @@ public partial class AlbumCollectionView : UserControl
             await vm.EnsureCategoryCoversLoadedAsync(designerItems);
         if (communityItems.Count > 0)
             await vm.EnsureCommunityCoversLoadedAsync(communityItems);
-    }
-
-    private TopLevel? _blindBoxRoot;
-
-    private void OnBlindBoxKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Escape || !BlindBoxHost.IsEnabled) return;
-        CloseBlindBox();
-        BlindBoxButton.Focus();
-        e.Handled = true;
-    }
-
-    private async void OnBlindBoxClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        if (BlindBoxHost.IsVisible || DataContext is not AlbumCollectionViewModel album) return;
-        album.ChartDownload.StopPlayback();
-        var vm = new ChartBlindBoxViewModel();
-        var view = new ChartBlindBoxView { DataContext = vm };
-        view.BackButton.Click += (_, _) =>
-        {
-            CloseBlindBox();
-            BlindBoxButton.Focus();
-        };
-        BlindBoxHost.Children.Add(view);
-        BlindBoxHost.IsVisible = true;
-        _blindBoxRoot = TopLevel.GetTopLevel(this);
-        if (_blindBoxRoot != null) _blindBoxRoot.KeyDown += OnBlindBoxKeyDown;
-        view.BackButton.Focus();
-        await vm.InitializeAsync();
-    }
-
-    private void CloseBlindBox()
-    {
-        if (BlindBoxHost.Children.Count == 0) return;
-        if (_blindBoxRoot != null) _blindBoxRoot.KeyDown -= OnBlindBoxKeyDown;
-        _blindBoxRoot = null;
-        var vm = (ChartBlindBoxViewModel)BlindBoxHost.Children[0].DataContext!;
-
-        BlindBoxHost.Children.Clear();
-        BlindBoxHost.IsVisible = false;
-        vm.Dispose();
     }
 }

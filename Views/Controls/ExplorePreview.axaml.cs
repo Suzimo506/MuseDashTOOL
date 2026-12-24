@@ -12,16 +12,27 @@ public partial class ExplorePreview : UserControl
 {
     private readonly DispatcherTimer _rotation = new() { Interval = TimeSpan.FromSeconds(4) };
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMinutes(15) };
+    private long _weeklyNext;
+
+    private void ScheduleRefresh()
+    {
+        var remaining = _weeklyNext - DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        _refresh.Interval = TimeSpan.FromSeconds(_weeklyNext == 0 ? 900 : remaining <= 0 ? 60 : Math.Min(900, remaining + 1));
+    }
+
     private int _index;
-    private ExploreEntry[] Picks = [];
+    private ExploreRanking.Pick[] Picks = [];
+    private long _wheelReady;
     private CancellationTokenSource? _load;
     public event Action<TimingZoneChart>? ChartSelected;
     public event Action? LobbyRequested;
+
     internal Task<TimingZoneService.ChartListing>? FirstPage { get; private set; }
 
     public ExplorePreview()
     {
         InitializeComponent();
+        Weekly.SizeChanged += (_, e) => Weekly.Classes.Set("compact", e.NewSize.Height < 310);
         _hoverTimer.Tick += UpdateHover;
         Slide.PageTransition = SponsorMotion.MotionEnabled ? new CrossFade(TimeSpan.FromMilliseconds(280)) : null;
         _rotation.Tick += (_, _) =>
@@ -31,6 +42,7 @@ public partial class ExplorePreview : UserControl
         };
         _refresh.Tick += (_, _) =>
         {
+            ScheduleRefresh();
             if (_load != null && IsEffectivelyVisible && TopLevel.GetTopLevel(this) is Window { IsActive: true })
                 _ = LoadZoneAsync(_load.Token);
         };
@@ -70,6 +82,17 @@ public partial class ExplorePreview : UserControl
         };
         Recommendations.PointerEntered += (_, _) => _rotation.Stop();
         Recommendations.PointerExited += (_, _) => UpdateRotation();
+        Recommendations.PointerWheelChanged += (_, e) =>
+        {
+            if (Picks.Length < 2) return;
+            var delta = Math.Abs(e.Delta.Y) >= Math.Abs(e.Delta.X) ? e.Delta.Y : e.Delta.X;
+            if (delta == 0) return;
+            e.Handled = true;
+            var now = Environment.TickCount64;
+            if (now < _wheelReady) return;
+            _wheelReady = now + 220;
+            MovePick(delta < 0 ? 1 : -1);
+        };
     }
 
     private void UpdateRotation()
@@ -79,10 +102,11 @@ public partial class ExplorePreview : UserControl
             _rotation.Start();
     }
 
-    private void TurnPick(object? sender, RoutedEventArgs e)
+    private void TurnPick(object? sender, RoutedEventArgs e) => MovePick(sender == PreviousPick ? -1 : 1);
+
+    private void MovePick(int step)
     {
         if (Picks.Length < 2) return;
-        int step = sender == PreviousPick ? -1 : 1;
         ShowPick((_index + step + Picks.Length) % Picks.Length);
         UpdateRotation();
     }
@@ -91,9 +115,8 @@ public partial class ExplorePreview : UserControl
     {
         if (_card?.DataContext == Slide.Content) CancelHover();
         _index = index;
-        Slide.Content = Picks.Length == 0 ? null : Picks[index];
+        Slide.Content = Picks.Length == 0 ? null : ExploreEntry.FromPick(Picks[index]);
         PreviousPick.IsVisible = NextPick.IsVisible = Picks.Length > 1;
-        Position.Text = Picks.Length > 1 ? $"{index + 1} / {Picks.Length}" : "";
     }
 
     private void BeginLoading()
@@ -135,36 +158,68 @@ public partial class ExplorePreview : UserControl
     {
         var generation = ++_generation;
         var session = TimingUploadPage.SessionVersion;
-        try
+        bool Current() => !ct.IsCancellationRequested && session == TimingUploadPage.SessionVersion && generation == _generation;
+        bool boardShown = false, picksShown = false;
+        void ShowBoard(ExploreRanking.Board board)
         {
-            ExploreRanking.Selection result;
-            try { result = await TimingZoneService.ExploreAsync(ct); }
-            catch (Exception ex) when (!ct.IsCancellationRequested)
+            if (!Current()) return;
+            boardShown = true;
+            _weeklyNext = board.NextAt;
+            ScheduleRefresh();
+            if (_card?.DataContext is WeeklyEntry)
             {
-                RuntimeLog.Write("Explore", ex.GetType().Name);
-                // Older servers have no timed events. Keep the chart preview usable without inventing ranks.
-                TimingZoneService.ChartListing? page = null;
-                await TimingZoneService.PreviewAsync(false, p => page = p, ct);
-                var charts = page?.Charts.ToList() ?? [];
-                var latest = ExploreRanking.Latest(charts, []);
-                result = new(charts.Except(latest).Concat(latest).Take(4)
-                    .Select(c => new ExploreRanking.Pick(c, "Discover")).ToArray(), [], latest);
+                _afterHover = () => ShowBoard(board);
+                return;
             }
-            if (ct.IsCancellationRequested || session != TimingUploadPage.SessionVersion || generation != _generation) return;
-            CancelHover();
-            Picks = result.Picks.Select(ExploreEntry.FromPick).ToArray();
-            var rows = result.Weekly.Select((c,i) => new WeeklyEntry(c, i+1))
-                .Concat(result.Latest.Select(c => new WeeklyEntry(c, 0))).ToArray();
+            var rows = board.Weekly.Select((c, i) => new WeeklyEntry(c, i + 1))
+                .Concat(board.Latest.Select(c => new WeeklyEntry(c, 0)))
+                .Take(ExploreRanking.BoardSize).ToArray(); // Older cached boards contain three rows.
             Weekly.ItemsSource = rows;
-            WeeklyHint.Text = I18nService.Instance[result.Latest.Length == 0 ? "Explore_Window"
-                : result.Weekly.Length == 0 ? "Explore_Latest" : "Explore_Mixed"];
             ZoneState.Text = rows.Length > 0 ? "" : I18nService.Instance["Detail_None"];
+        }
+        void ShowPicks(ExploreRanking.Pick[] picks)
+        {
+            if (!Current()) return;
+            picksShown = true;
+            if (_card?.DataContext is ExploreEntry entry && ReferenceEquals(entry, Slide.Content))
+            {
+                _afterHover = () => ShowPicks(picks);
+                return;
+            }
+            var previous = (Slide.Content as ExploreEntry)?.Chart.Id;
+            Picks = picks;
             PickState.Text = Picks.Length > 0 ? "" : I18nService.Instance["Detail_None"];
-            ShowPick(0);
+            ShowPick(Math.Max(0, Array.FindIndex(Picks, p => p.Chart.Id == previous)));
             UpdateRotation();
         }
-        catch (Exception) when (ct.IsCancellationRequested || generation != _generation) { }
-        catch (Exception) { PickState.Text = ZoneState.Text = I18nService.Instance["Detail_Failed"]; }
+        try
+        {
+            await TimingZoneService.ExploreAsync(ShowBoard, ShowPicks, ct);
+        }
+        catch (Exception ex)
+        {
+            if (!Current()) return;
+            RuntimeLog.Write("Explore", ex.GetType().Name);
+            if (boardShown && picksShown) return;
+            // Older servers have no timed events. Fill only missing sections, without inventing ranks.
+            try
+            {
+                await TimingZoneService.PreviewAsync(false, page =>
+                {
+                    if (!Current()) return;
+                    var latest = ExploreRanking.Latest(page.Charts, []);
+                    if (!boardShown) ShowBoard(new([], latest));
+                    if (!picksShown) ShowPicks(page.Charts.Except(latest).Concat(latest).DistinctBy(c => c.Id)
+                        .Select(c => new ExploreRanking.Pick(c, "Discover")).ToArray());
+                }, ct);
+            }
+            catch (Exception)
+            {
+                if (!Current()) return;
+                if (!picksShown) PickState.Text = I18nService.Instance["Detail_Failed"];
+                if (!boardShown) ZoneState.Text = I18nService.Instance["Detail_Failed"];
+            }
+        }
     }
 
     private void ShowLobby(object? sender, RoutedEventArgs e)
@@ -195,7 +250,7 @@ public sealed record ExploreEntry(TimingZoneChart Chart, string Reason = "", IBr
             "Style" => "#FFA1C5",
             "Similar" => "#C8ABFF",
             "Level" => "#84EACD",
-            "Author" or "Followed" => "#FFCB71",
+            "Artist" or "Creator" or "Author" or "Followed" => "#FFCB71",
             "Hot" => "#FFAB89",
             "Fresh" => "#7DE8BE",
             _ => "#B6C4FF"
@@ -206,6 +261,8 @@ public sealed record ExploreEntry(TimingZoneChart Chart, string Reason = "", IBr
 public sealed record WeeklyEntry(TimingZoneChart Chart, int Rank)
 {
     public bool IsLatest => Rank == 0;
+    public string? Description { get; } = string.IsNullOrWhiteSpace(Chart.Description) ? null
+        : "「" + string.Join(" ", Chart.Description.Split(['\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)) + "」";
     public string Downloads => IsLatest ? Chart.DownloadCountText : Chart.WeeklyDownloads.ToString("N0");
     public string DownloadHint => I18nService.Instance[IsLatest ? "Zone_Count" : "Explore_WeeklyDownloads"];
 }

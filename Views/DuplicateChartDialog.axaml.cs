@@ -14,7 +14,9 @@ public partial class DuplicateChartDialog : Window
     internal DuplicateChartDialog(MdmcChart chart, string relativePath, bool batch = false) : this()
     {
         var en = I18nService.Instance.CurrentLanguage == "en-US";
-        Title = Heading.Text = en ? "Possible duplicate chart" : "本地已有同名或相同谱面";
+        Title = Heading.Text = chart is TimingZoneChart
+            ? (en ? "Chart already installed" : "本地已有相同谱面")
+            : (en ? "Possible duplicate chart" : "发现可能重复的谱面");
         Song.Text = chart.Title;
         ToolTip.SetTip(Song, chart.Title);
         var credits = new List<string>();

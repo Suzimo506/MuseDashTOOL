@@ -488,6 +488,14 @@ public partial class OnlineLobbyViewModel : ViewModelBase, IDisposable
             }
 
             target.Name = player.Name ?? player.Uid ?? "";
+            var avatar = player.AvatarName == "head_0" ? "native_head_0" : player.AvatarName;
+            if (target.PlayerAvatar?.Name != avatar)
+            {
+                target.PlayerAvatar = avatar is { Length: > 0 } && room.Node != null
+                    ? new AvatarRef("", -1, avatar) { Lobby = new(room.Node.Id, room.Id, target.Uid) }
+                    : null;
+                if (target.PlayerAvatar != null) LobbyAvatarLoader.Remember(target.Uid, avatar!);
+            }
             target.ChatColor = player.ChatColor ?? "";
             target.PingMS = player.PingMS;
             target.Ready = player.Ready;

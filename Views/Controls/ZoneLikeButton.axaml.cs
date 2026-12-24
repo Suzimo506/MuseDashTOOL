@@ -10,22 +10,41 @@ public partial class ZoneLikeButton : UserControl
 {
     // Coalesce cards materialized together into one account request per server page.
     private static readonly HashSet<TimingZoneChart> Pending = [];
+    private static readonly HashSet<ZoneLikeButton> VisibleButtons = [];
+    private static readonly Dictionary<long, long> Changes = [];
+    internal static event Action? FavoritesChanged;
 
     public ZoneLikeButton()
     {
         InitializeComponent();
-        Loaded += (_, _) => { TimingUploadPage.AccountChanged += AccountChanged; Queue(); };
-        Unloaded += (_, _) => TimingUploadPage.AccountChanged -= AccountChanged;
+        Loaded += (_, _) => { VisibleButtons.Add(this); TimingUploadPage.AccountChanged += AccountChanged; Queue(); };
+        Unloaded += (_, _) => { VisibleButtons.Remove(this); TimingUploadPage.AccountChanged -= AccountChanged; };
         DataContextChanged += (_, _) => Queue();
     }
 
     private void AccountChanged() => Dispatcher.UIThread.Post(Queue);
 
+    internal static void GameLikeChanged(long number) => NotifyLikeChanged(number);
+
+    private static void NotifyLikeChanged(long number, TimingZoneChart? updated = null)
+    {
+        var revision = Changes[number] = Changes.GetValueOrDefault(number) + 1;
+        if (updated != null) updated.LikeRevision = revision;
+        foreach (var button in VisibleButtons)
+            if (button.DataContext is TimingZoneChart chart && chart.Uid == number) button.Queue();
+        ExploreRanking.NotifyChanged();
+        FavoritesChanged?.Invoke();
+    }
+
+    private static bool Changed(TimingZoneChart chart) =>
+        Changes.TryGetValue(chart.Uid, out var version) &&
+        chart.LikeRevision != version;
+
     private void Queue()
     {
         if (!IsLoaded || DataContext is not TimingZoneChart { Id.Length: 64, IsLobby: false } chart ||
-            chart.LikesSession == TimingUploadPage.SessionVersion) return;
-        chart.Liked = false;
+            chart.LikesSession == TimingUploadPage.SessionVersion && !Changed(chart)) return;
+        if (chart.LikesSession != TimingUploadPage.SessionVersion) chart.Liked = false;
         if (TimingUploadPage.Username == null || !Pending.Add(chart) || Pending.Count > 1) return;
         Dispatcher.UIThread.Post(Flush, DispatcherPriority.Background);
     }
@@ -44,12 +63,19 @@ public partial class ZoneLikeButton : UserControl
 
     private static async Task ReadAsync(TimingZoneChart[] charts, int session)
     {
+        var versions = charts.Select(c => Changes.GetValueOrDefault(c.Uid)).ToArray();
         var data = await TimingUploadPage.LikesAsync(new { ids = charts.Select(c => c.Id).Distinct() }, session);
         var liked = data.GetProperty("likedIds").EnumerateArray().Select(i => i.GetString()).ToHashSet();
-        foreach (var chart in charts.Where(c => c.LikesSession != session))
+        for (var i = 0; i < charts.Length; i++)
         {
-            chart.Liked = liked.Contains(chart.Id);
+            var chart = charts[i];
+            if (versions[i] != Changes.GetValueOrDefault(chart.Uid)) continue;
+            var current = liked.Contains(chart.Id);
+            if (Changed(chart) && chart.LikesSession == session && current != chart.Liked)
+                chart.LikesCount = Math.Max(0, chart.LikesCount + (current ? 1 : -1));
+            chart.Liked = current;
             chart.LikesSession = session;
+            chart.LikeRevision = versions[i];
         }
     }
 
@@ -61,11 +87,12 @@ public partial class ZoneLikeButton : UserControl
         chart.Liking = true;
         try
         {
-            if (chart.LikesSession != session) await ReadAsync([chart], session);
+            if (chart.LikesSession != session || Changed(chart)) await ReadAsync([chart], session);
+            if (Changed(chart)) return;
             var data = await TimingUploadPage.LikesAsync(new { id = chart.Id, liked = !chart.Liked }, session);
             chart.Liked = data.GetProperty("liked").GetBoolean();
             chart.LikesCount = data.GetProperty("likesCount").GetInt32();
-            ExploreRanking.NotifyChanged();
+            NotifyLikeChanged(chart.Uid, chart);
         }
         catch (Exception ex)
         {

@@ -20,6 +20,7 @@ public partial class ExplorePreview
     private DemoVisualizer? _visualizer;
     private RotateTransform? _spin;
     private PreviewSpectrum? _spectrum;
+    private Action? _afterHover;
     private ChartDownloadViewModel? _player;
 
     private static TimingZoneChart? TrackOf(Button card) => card.DataContext switch
@@ -118,5 +119,11 @@ public partial class ExplorePreview
         _visualizer = null;
         _card = null;
         _track = null;
+        // Apply the newest pending card refresh only after playback/dwell has ended.
+        if (_afterHover is { } refresh)
+        {
+            _afterHover = null;
+            Dispatcher.UIThread.Post(refresh);
+        }
     }
 }

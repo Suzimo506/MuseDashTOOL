@@ -151,7 +151,7 @@ public static class MuseDashAccountService
     }
 
     // ────────────────────────────────────────────────────────────
-    //  Startup prefetch — call StartPrefetch() once from App.cs
+    //  Moe profile cache — only requested from the Moe rating page.
     // ────────────────────────────────────────────────────────────
 
     /// <summary>The in-memory cached result of the background prefetch (null = not done yet or failed).</summary>
@@ -163,7 +163,7 @@ public static class MuseDashAccountService
     private static int _prefetchVersion;
 
     /// <summary>
-    /// Kick off background fetching immediately after app starts.
+    /// Fetch the profile when the player opens Moe ratings.
     /// Safe to call multiple times — extra calls are no-ops.
     /// </summary>
     public static void StartPrefetch()

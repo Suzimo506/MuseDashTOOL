@@ -112,13 +112,9 @@ public partial class CommunityCategoryDetailViewModel : ObservableObject, IDispo
     [NotifyPropertyChangedFor(nameof(CanLoadPrev))]
     [NotifyCanExecuteChangedFor(nameof(LoadNextPageCommand))]
     [NotifyCanExecuteChangedFor(nameof(LoadLastPageCommand))]
+    [NotifyPropertyChangedFor(nameof(ShowPageBar))]
     private int _totalPages = 1;
-
-    [ObservableProperty]
-    private string _jumpPageText = string.Empty;
-
-    [ObservableProperty]
-    private bool _isEditingPageNumber;
+    public bool ShowPageBar => TotalPages > 1;
 
     public bool CanLoadNext => CurrentPage < TotalPages && !IsLoading;
     public bool CanLoadPrev => CurrentPage > 1 && !IsLoading;
@@ -172,7 +168,6 @@ public partial class CommunityCategoryDetailViewModel : ObservableObject, IDispo
         Charts.Clear();
         CurrentPage = 1;
         TotalPages = 1;
-        JumpPageText = "1";
         RequestedScrollY = null;
         SearchText = string.Empty;
 
@@ -308,7 +303,6 @@ public partial class CommunityCategoryDetailViewModel : ObservableObject, IDispo
         Charts.Clear();
 
         RequestedScrollY = null;
-        IsEditingPageNumber = false;
         IsLoading = false;
         IsEmpty = false;
         StatusMessage = string.Empty;
@@ -454,17 +448,10 @@ public partial class CommunityCategoryDetailViewModel : ObservableObject, IDispo
     private async Task LoadLastPageAsync() { CurrentPage = TotalPages; await ReloadAsync(); }
 
     [RelayCommand]
-    private void StartEditPage() { JumpPageText = CurrentPage.ToString(); IsEditingPageNumber = true; }
-
-    [RelayCommand]
-    private void CancelEditPage() { JumpPageText = CurrentPage.ToString(); IsEditingPageNumber = false; }
-
-    [RelayCommand]
-    private async Task JumpPageAsync()
+    private Task JumpPageAsync(int page)
     {
-        if (!IsEditingPageNumber) return;
-        IsEditingPageNumber = false;
-        if (int.TryParse(JumpPageText, out int targetPage)) { CurrentPage = Math.Clamp(targetPage, 1, TotalPages); await ReloadAsync(); }
+        CurrentPage = page;
+        return ReloadAsync();
     }
 
     [RelayCommand]

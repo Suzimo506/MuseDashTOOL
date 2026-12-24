@@ -6,6 +6,7 @@
              xmlns:models="using:MdModManager.Models"
              xmlns:conv="using:MdModManager.Converters"
              xmlns:controls="using:MdModManager.Views.Controls"
+             xmlns:views="using:MdModManager.Views"
              mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="800"
              x:Class="MdModManager.Views.AccountView"
              x:DataType="vm:AccountViewModel">
@@ -100,6 +101,20 @@
         <Style Selector="Border.RecordRow.SearchMatch">
             <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
         </Style>
+        <Style Selector="ListBoxItem:pointerover:not(:selected) Border.Match">
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
+        </Style>
+        <Style Selector="UniformGrid.Judgements Border">
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="6,3"/>
+            <Setter Property="MinWidth" Value="54"/>
+            <Setter Property="Margin" Value="0,0,5,0"/>
+        </Style>
+        <Style Selector="UniformGrid.Judgements TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextAlignment" Value="Center"/>
+        </Style>
         <Style Selector="ListBoxItem:selected Border.Match, Button.Chosen /template/ Border#Surface">
             <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/>
@@ -133,24 +148,23 @@
                 </MultiBinding>
             </ContentControl.IsVisible>
         </ContentControl>
-        <Grid IsVisible="{Binding IsMoe}" RowDefinitions="Auto,*" RowSpacing="16">
+        <ContentControl Content="{Binding Favorites}" IsVisible="{Binding IsFavorites}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+            <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="vm:TimingZoneViewModel"><views:FavoritesView/></DataTemplate>
+            </ContentControl.ContentTemplate>
+        </ContentControl>
+        <Grid IsVisible="{Binding IsMoe}" RowDefinitions="Auto,Auto,*" RowSpacing="16">
             <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="24" RowDefinitions="Auto,Auto">
-                <StackPanel Spacing="4" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="11"><PathIcon Classes="PageMark"/><TextBlock FontSize="24" FontWeight="Bold" Text="{Binding [Account_Moe], Source={x:Static i18n:I18nService.Instance}}"/></StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <TextBlock Classes="Caption" Text="{Binding Nickname}" MaxWidth="135" ToolTip.Tip="{Binding Nickname}"/>
-                        <TextBlock Classes="Caption" Text="{Binding WebDetail}"/>
-                    </StackPanel>
-                </StackPanel>
-                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center" ToolTip.Tip="{Binding WebHint}">
+                <StackPanel Orientation="Horizontal" Spacing="11" VerticalAlignment="Center" ToolTip.Tip="{Binding WebDetail}"><PathIcon Classes="PageMark"/><TextBlock FontSize="24" FontWeight="Bold" Text="{Binding [Account_Moe], Source={x:Static i18n:I18nService.Instance}}"/></StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" ToolTip.Tip="{Binding WebHint}">
                     <TextBlock Classes="Caption" Text="Relative Level"/>
                     <TextBlock Classes="Stat Accent" Text="{Binding RelativeLevel}"/>
                 </StackPanel>
-                <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center">
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                     <TextBlock Classes="Caption" Text="{Binding [Str_001], Source={x:Static i18n:I18nService.Instance}}"/>
                     <TextBlock Classes="Stat" Text="{Binding RecordsCount}"/>
                 </StackPanel>
-                <StackPanel Grid.Column="3" Spacing="3" VerticalAlignment="Center">
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                     <TextBlock Classes="Caption" Text="{Binding [Str_004], Source={x:Static i18n:I18nService.Instance}}"/>
                     <TextBlock Classes="Stat" Text="{Binding AverageAccuracy}"/>
                 </StackPanel>
@@ -169,43 +183,31 @@
                     </Button>
                 </Grid>
             </Grid>
-            <Border Grid.Row="1" Classes="Panel" ClipToBounds="True">
-                <Grid RowDefinitions="Auto,Auto,*">
-                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10" Margin="18,13,16,12">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="12">
-                            <TextBlock Text="{Binding RecordsTitle}" FontSize="18" FontWeight="Bold"/>
-                            <TextBlock Text="musedash.moe" Classes="Caption"/>
-                        </StackPanel>
-                        <Button Grid.Column="1" Theme="{StaticResource AccountAction}" Command="{Binding CycleSortModeCommand}"
-                                IsVisible="{Binding HasRecords}" ToolTip.Tip="{Binding [Str_006], Source={x:Static i18n:I18nService.Instance}}">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <PathIcon Data="M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z"/>
-                                <TextBlock Text="{Binding SortLabel}"/>
-                            </StackPanel>
-                        </Button>
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="5" IsVisible="{Binding HasRecords}">
-                            <Button Command="{Binding SearchPrevCommand}" IsVisible="{Binding HasSearchResults}" Theme="{StaticResource AccountAction}"
-                                    ToolTip.Tip="{Binding [Str_007], Source={x:Static i18n:I18nService.Instance}}">
-                                <PathIcon Width="9" Height="13" Data="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
-                            </Button>
-                            <TextBlock Text="{Binding SearchStatus}" Classes="Caption"/>
-                            <Button Command="{Binding SearchNextCommand}" IsVisible="{Binding HasSearchResults}" Theme="{StaticResource AccountAction}"
-                                    ToolTip.Tip="{Binding [Str_008], Source={x:Static i18n:I18nService.Instance}}">
-                                <PathIcon Width="9" Height="13" Data="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>
-                            </Button>
-                        </StackPanel>
-                        <Grid Grid.Column="3" Width="200" IsVisible="{Binding HasRecords}">
-                            <TextBox Height="36" Text="{Binding SearchText, Mode=TwoWay}" Padding="12,4,42,4" VerticalContentAlignment="Center"
-                                     KeyDown="OnSearchBoxKeyDown" LostFocus="OnSearchBoxLostFocus"
-                                     Watermark="{Binding [Str_009], Source={x:Static i18n:I18nService.Instance}}"/>
-                            <Button Theme="{StaticResource AccountAction}" HorizontalAlignment="Right" Background="Transparent" BorderBrush="Transparent"
-                                    Command="{Binding SearchConfirmCommand}" PointerPressed="OnSearchButtonPointerPressed"
-                                    ToolTip.Tip="{Binding [Str_010], Source={x:Static i18n:I18nService.Instance}}">
-                                <PathIcon Data="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
-                            </Button>
-                        </Grid>
-                    </Grid>
-                    <Border Grid.Row="1" Background="{DynamicResource ControlBgBrush}" Padding="12,8,22,8" IsVisible="{Binding HasRecords}">
+            <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" IsVisible="{Binding HasRecords}">
+                    <controls:ListSearchBox ToolTip.Tip="{Binding RecordsTitle}" Text="{Binding SearchText, Mode=TwoWay}" Watermark="{Binding [Str_009], Source={x:Static i18n:I18nService.Instance}}"
+                SubmitCommand="{Binding SearchConfirmCommand}"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5" IsVisible="{Binding HasRecords}">
+                    <Button MinHeight="42" Command="{Binding SearchPrevCommand}" IsVisible="{Binding HasSearchResults}" Theme="{StaticResource AccountAction}"
+                            ToolTip.Tip="{Binding [Str_007], Source={x:Static i18n:I18nService.Instance}}">
+                        <PathIcon Width="9" Height="13" Data="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
+                    </Button>
+                    <TextBlock Text="{Binding SearchStatus}" Classes="Caption"/>
+                    <Button MinHeight="42" Command="{Binding SearchNextCommand}" IsVisible="{Binding HasSearchResults}" Theme="{StaticResource AccountAction}"
+                            ToolTip.Tip="{Binding [Str_008], Source={x:Static i18n:I18nService.Instance}}">
+                        <PathIcon Width="9" Height="13" Data="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>
+                    </Button>
+                </StackPanel>
+                <Button Grid.Column="2" MinHeight="42" Theme="{StaticResource AccountAction}" Command="{Binding CycleSortModeCommand}"
+                        IsVisible="{Binding HasRecords}" ToolTip.Tip="{Binding [Str_006], Source={x:Static i18n:I18nService.Instance}}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon Data="M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z"/>
+                        <TextBlock Text="{Binding SortLabel}"/>
+                    </StackPanel>
+                </Button>
+            </Grid>
+            <Border Grid.Row="2" Classes="Panel" ClipToBounds="True">
+                <Grid RowDefinitions="Auto,*">
+                    <Border Grid.Row="0" Background="{DynamicResource ControlBgBrush}" Padding="12,8,22,8" IsVisible="{Binding HasRecords}">
                         <Grid ColumnDefinitions="40,*,138,75,100,101">
                             <TextBlock Text="#" Classes="Caption" HorizontalAlignment="Center"/>
                             <TextBlock Grid.Column="1" Text="{Binding SongLabel}" Classes="Caption" Margin="6,0,0,0"/>
@@ -216,13 +218,13 @@
                         </Grid>
                     </Border>
 
-                    <StackPanel Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14" IsVisible="{Binding !HasRecords}">
+                    <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14" IsVisible="{Binding !HasRecords}">
                         <ProgressBar Width="220" Height="3" IsIndeterminate="{Binding IsLoading}" IsVisible="{Binding IsLoading}"
                                      Foreground="{DynamicResource SvgIconBrush}" Background="{DynamicResource ControlBgBrush}"/>
                         <TextBlock Classes="Caption" Text="{Binding StatusMessage}" IsVisible="{Binding !IsLoggedIn}"/>
                         <TextBlock Classes="Caption" Text="{Binding NoScores}" IsVisible="{Binding IsLoggedIn}"/>
                     </StackPanel>
-                    <ListBox Grid.Row="2" Name="RecordsList" ItemsSource="{Binding RecentPlays}" IsVisible="{Binding HasRecords}"
+                    <ListBox Grid.Row="1" Name="RecordsList" ItemsSource="{Binding RecentPlays}" IsVisible="{Binding HasRecords}"
                              Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="models:PlayerSongRecord">
@@ -257,29 +259,26 @@
         </Grid>
         <Grid IsVisible="{Binding IsB50}" RowDefinitions="Auto,Auto,*" RowSpacing="16">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="32">
-                <StackPanel Spacing="4">
-                    <StackPanel Orientation="Horizontal" Spacing="11"><PathIcon Classes="PageMark"/><TextBlock FontSize="24" FontWeight="Bold" Text="{Binding [Account_B50], Source={x:Static i18n:I18nService.Instance}}"/></StackPanel>
-                    <TextBlock Classes="Caption" Text="{Binding GameDetail}"/>
-                </StackPanel>
-                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center"><TextBlock Classes="Caption" Text="{Binding [Account_Total], Source={x:Static i18n:I18nService.Instance}}"/><TextBlock Classes="Stat Accent" Text="{Binding GameB50}"/></StackPanel>
-                <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center"><TextBlock Classes="Caption" Text="{Binding [Account_Gold], Source={x:Static i18n:I18nService.Instance}}"/><TextBlock Classes="Stat Gold" ToolTip.Tip="{Binding GoldSHint}" Text="{Binding PerfectsCount}"/></StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="11" VerticalAlignment="Center" ToolTip.Tip="{Binding GameDetail}"><PathIcon Classes="PageMark"/><TextBlock FontSize="24" FontWeight="Bold" Text="{Binding [Account_B50], Source={x:Static i18n:I18nService.Instance}}"/></StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"><TextBlock Classes="Caption" Text="{Binding [Account_Total], Source={x:Static i18n:I18nService.Instance}}"/><TextBlock Classes="Stat Accent" Text="{Binding GameB50}"/></StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"><TextBlock Classes="Caption" Text="{Binding [Account_Gold], Source={x:Static i18n:I18nService.Instance}}"/><TextBlock Classes="Stat Gold" ToolTip.Tip="{Binding GoldSHint}" Text="{Binding PerfectsCount}"/></StackPanel>
             </Grid>
-            <Grid Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="14">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Button Theme="{StaticResource AccountAction}" Classes.Chosen="{Binding IsMine}" Command="{Binding SelectModeCommand}" CommandParameter="Mine">
+            <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <controls:ListSearchBox FilterCommand="{Binding FilterSongsCommand}" Text="{Binding B50Search, Mode=TwoWay}" Watermark="{Binding [Account_ChartSearch], Source={x:Static i18n:I18nService.Instance}}"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                    <Button MinHeight="42" Theme="{StaticResource AccountAction}" Classes.Chosen="{Binding IsMine}" Command="{Binding SelectModeCommand}" CommandParameter="Mine">
                         <TextBlock Text="{Binding [Account_Mine], Source={x:Static i18n:I18nService.Instance}}"/>
                     </Button>
-                    <Button Theme="{StaticResource AccountAction}" Classes.Chosen="{Binding IsGain}" Command="{Binding SelectModeCommand}" CommandParameter="Gain">
+                    <Button MinHeight="42" Theme="{StaticResource AccountAction}" Classes.Chosen="{Binding IsGain}" Command="{Binding SelectModeCommand}" CommandParameter="Gain">
                         <TextBlock Text="{Binding [Account_Gain], Source={x:Static i18n:I18nService.Instance}}"/>
                     </Button>
-                    <Button Theme="{StaticResource AccountAction}" Classes.Chosen="{Binding IsProgress}" Command="{Binding SelectModeCommand}" CommandParameter="Progress">
+                    <Button MinHeight="42" Theme="{StaticResource AccountAction}" Classes.Chosen="{Binding IsProgress}" Command="{Binding SelectModeCommand}" CommandParameter="Progress">
                         <TextBlock Text="{Binding [Account_Progress], Source={x:Static i18n:I18nService.Instance}}"/>
                     </Button>
-                    <Button Theme="{StaticResource AccountAction}" Classes.Chosen="{Binding IsExcluded}" Command="{Binding SelectModeCommand}" CommandParameter="Excluded">
+                    <Button MinHeight="42" Theme="{StaticResource AccountAction}" Classes.Chosen="{Binding IsExcluded}" Command="{Binding SelectModeCommand}" CommandParameter="Excluded">
                         <TextBlock Text="{Binding [Account_Excluded], Source={x:Static i18n:I18nService.Instance}}"/>
                     </Button>
                 </StackPanel>
-                <TextBox Grid.Column="1" Classes="Filter" MaxWidth="210" HorizontalAlignment="Right" Width="200" Text="{Binding B50Search}" Watermark="{Binding [Account_ChartSearch], Source={x:Static i18n:I18nService.Instance}}"/>
             </Grid>
             <Grid Grid.Row="2" ColumnDefinitions="Auto,*">
                 <Border Classes="Panel" Padding="0,12,0,0" Margin="0,0,12,0" IsVisible="{Binding IsProgress}" Width="158">
@@ -364,20 +363,16 @@
                 </Border>
             </Grid>
         </Grid>
-        <Grid IsVisible="{Binding IsCareer}" RowDefinitions="Auto,*" RowSpacing="16">
+        <Grid IsVisible="{Binding IsCareer}" RowDefinitions="Auto,Auto,*" RowSpacing="16">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="30">
-                <StackPanel Spacing="4">
-                    <StackPanel Orientation="Horizontal" Spacing="11"><PathIcon Classes="PageMark"/><TextBlock FontSize="24" FontWeight="Bold" Text="{Binding [Account_Career], Source={x:Static i18n:I18nService.Instance}}"/></StackPanel>
-                    <TextBlock Classes="Caption" Text="{Binding [Account_Local], Source={x:Static i18n:I18nService.Instance}}"/>
-                </StackPanel>
-                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center"><TextBlock Classes="Caption" Text="{Binding [Account_Matches], Source={x:Static i18n:I18nService.Instance}}"/><TextBlock Classes="Stat" Text="{Binding Matches.Count}"/></StackPanel>
-                <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center"><TextBlock Classes="Caption" Text="{Binding [Account_Wins], Source={x:Static i18n:I18nService.Instance}}"/><TextBlock Classes="Stat" Text="{Binding Wins}"/></StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="11" VerticalAlignment="Center"><PathIcon Classes="PageMark"/><TextBlock FontSize="24" FontWeight="Bold" Text="{Binding [Account_Career], Source={x:Static i18n:I18nService.Instance}}"/></StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"><TextBlock Classes="Caption" Text="{Binding [Account_Matches], Source={x:Static i18n:I18nService.Instance}}"/><TextBlock Classes="Stat" Text="{Binding Matches.Count}"/></StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"><TextBlock Classes="Caption" Text="{Binding [Account_Wins], Source={x:Static i18n:I18nService.Instance}}"/><TextBlock Classes="Stat" Text="{Binding Wins}"/></StackPanel>
             </Grid>
-            <Grid Grid.Row="1" ColumnDefinitions="4*,6*" ColumnSpacing="14">
+            <controls:ListSearchBox FilterCommand="{Binding FilterMatchesCommand}" Grid.Row="1" Text="{Binding CareerSearch, Mode=TwoWay}" Watermark="{Binding [Account_CareerSearch], Source={x:Static i18n:I18nService.Instance}}"/>
+            <Grid Grid.Row="2" ColumnDefinitions="38*,62*" ColumnSpacing="14">
                 <Border Classes="Panel" ClipToBounds="True">
-                    <Grid RowDefinitions="Auto,*">
-                        <TextBox Margin="12" Classes="Filter" Text="{Binding CareerSearch}" Watermark="{Binding [Account_CareerSearch], Source={x:Static i18n:I18nService.Instance}}"/>
-                        <ListBox Grid.Row="1" ItemsSource="{Binding Matches}" SelectedItem="{Binding SelectedMatch, Mode=TwoWay}">
+                    <ListBox ItemsSource="{Binding Matches}" SelectedItem="{Binding SelectedMatch, Mode=TwoWay}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="i18n:LocalMatch">
                                     <Border Classes="RecordRow Match" Padding="16,14,20,14" Cursor="Hand">
@@ -390,8 +385,7 @@
                                     </Border>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
-                        </ListBox>
-                    </Grid>
+                    </ListBox>
                 </Border>
                 <Border Grid.Column="1" Classes="Panel" ClipToBounds="True">
                     <Panel>
@@ -405,7 +399,7 @@
                                     <TextBlock Grid.Column="2" Classes="Caption" Text="{Binding SelectedMatch.Date}"/>
                                 </Grid>
                             </StackPanel>
-                            <Border Grid.Row="1" Background="{DynamicResource ControlBgBrush}" Padding="14,9,22,9">
+                            <Border Grid.Row="1" Background="{DynamicResource ControlBgBrush}" Padding="18,10,22,10">
                                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="14">
                                     <TextBlock Classes="Caption" Text="{Binding [Account_YourRank], Source={x:Static i18n:I18nService.Instance}}"/>
                                     <TextBlock Grid.Column="1" Classes="Accent" Text="{Binding SelectedMatch.Rank}"/>
@@ -416,17 +410,40 @@
                             <ListBox Grid.Row="2" ItemsSource="{Binding SelectedMatch.Players}">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="i18n:MatchPlayer">
-                                        <Border Classes="RecordRow" Classes.SearchMatch="{Binding IsSelf}" Padding="14,7,22,7">
-                                            <Grid ColumnDefinitions="38,*,Auto" RowDefinitions="Auto,Auto" RowSpacing="4" ColumnSpacing="6">
-                                                <TextBlock Grid.RowSpan="2" Classes="Caption" Text="{Binding Rank, StringFormat='#{0}'}"/>
-                                                <Grid Grid.Column="1" ColumnDefinitions="Auto,*,Auto">
+                                        <Border Classes="RecordRow" Classes.SearchMatch="{Binding IsSelf}" Padding="14,12,22,12">
+                                            <Grid ColumnDefinitions="32,44,*,Auto" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="10">
+                                                <TextBlock Grid.RowSpan="2" Classes="Caption" Classes.Gold="{Binding First}"
+                                                           TextAlignment="Center" Text="{Binding Rank, StringFormat='#{0}'}"/>
+                                                <Border Grid.RowSpan="2" Grid.Column="1" Width="44" Height="44" CornerRadius="22"
+                                                        ClipToBounds="True" Background="{DynamicResource ControlBgBrush}"
+                                                        BorderThickness="1" BorderBrush="{DynamicResource ShellOutlineBrush}">
+                                                    <Panel>
+                                                        <Panel IsVisible="{Binding #CareerFace.Source, Converter={x:Static ObjectConverters.IsNull}}">
+                                                            <TextBlock Classes="Accent" FontSize="17" HorizontalAlignment="Center" Text="{Binding Initial}"
+                                                                       IsVisible="{Binding Character, Converter={x:Static ObjectConverters.IsNull}}"/>
+                                                            <Image Source="{Binding Character}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                                        </Panel>
+                                                        <controls:CommunityAvatar x:Name="CareerFace" Portrait="{Binding Portrait}" Stretch="UniformToFill"
+                                                                                  RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                                    </Panel>
+                                                </Border>
+                                                <Grid Grid.Column="2" ColumnDefinitions="Auto,*,Auto">
                                                     <TextBlock Classes="Accent" Margin="0,0,8,0" IsVisible="{Binding IsSelf}" Text="{Binding [Account_Me], Source={x:Static i18n:I18nService.Instance}}"/>
-                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" ToolTip.Tip="{Binding Name}"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" ToolTip.Tip="{Binding Name}"/>
                                                     <TextBlock Grid.Column="2" Classes="Gold" Margin="6,0" IsVisible="{Binding FC}" Text="FC"/>
                                                 </Grid>
-                                                <TextBlock Grid.Column="2" HorizontalAlignment="Right" FontWeight="Bold" Text="{Binding Accuracy}"/>
-                                                <TextBlock Grid.Row="1" Grid.Column="1" Classes="Caption" Text="{Binding Judgements}"/>
-                                                <TextBlock Grid.Row="1" Grid.Column="2" HorizontalAlignment="Right" Classes="Caption" Text="{Binding Score}"/>
+                                                <TextBlock Grid.Column="3" HorizontalAlignment="Right" FontSize="17" FontWeight="Bold" Text="{Binding Accuracy}"/>
+                                                <Viewbox Grid.Row="1" Grid.Column="2" HorizontalAlignment="Left" Stretch="Uniform" StretchDirection="DownOnly"
+                                                         ToolTip.Tip="{Binding Judgements}" AutomationProperties.Name="{Binding Judgements}">
+                                                    <UniformGrid Classes="Judgements" Columns="5">
+                                                        <Border Background="#423524"><TextBlock Foreground="#FFDA86" Text="{Binding Perfects, StringFormat='P {0}'}"/></Border>
+                                                        <Border Background="#1D3C39"><TextBlock Foreground="#83E7C6" Text="{Binding Greats, StringFormat='G {0}'}"/></Border>
+                                                        <Border Background="#233650"><TextBlock Foreground="#91C9FF" Text="{Binding Earlies, StringFormat='E {0}'}"/></Border>
+                                                        <Border Background="#392D4F"><TextBlock Foreground="#D1B3FF" Text="{Binding Lates, StringFormat='L {0}'}"/></Border>
+                                                        <Border Background="#492633"><TextBlock Foreground="#FF91A5" Text="{Binding Misses, StringFormat='M {0}'}"/></Border>
+                                                    </UniformGrid>
+                                                </Viewbox>
+                                                <TextBlock Grid.Row="1" Grid.Column="3" HorizontalAlignment="Right" Classes="Caption" Text="{Binding Score}"/>
                                             </Grid>
                                         </Border>
                                     </DataTemplate>

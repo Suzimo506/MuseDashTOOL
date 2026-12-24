@@ -197,6 +197,7 @@ namespace MdModManager.Services
     {
         // null 表示升级前的旧索引；无特殊内容的新谱面则持久化三个 false。
         public ChartFeatures? Features { get; set; }
+        public string[]? Scenes { get; set; }
         public string FilePath { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public string? MusicAuthor { get; set; }

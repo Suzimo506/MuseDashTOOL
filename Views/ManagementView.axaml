@@ -6,6 +6,7 @@
     <UserControl.Styles>
         <StyleInclude Source="/Views/Controls/UploadFormStyles.axaml"/>
         <StyleInclude Source="/Views/Controls/PromptStyles.axaml"/>
+        <StyleInclude Source="/Views/Controls/ListToolbar.axaml"/>
         <Style Selector="Button.chartDetails">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
@@ -32,8 +33,23 @@
             <Setter Property="Opacity" Value="1"/>
         </Style>
         <Style Selector="Button.UploadAction.danger">
-            <Setter Property="Background" Value="#1CFF605E"/>
-            <Setter Property="Foreground" Value="#FF636C"/>
+            <Setter Property="Background" Value="#472433"/>
+            <Setter Property="Foreground" Value="#FFA2B1"/>
+        </Style>
+        <Style Selector="Button.UploadAction.danger /template/ Border#Frame">
+            <Setter Property="Transitions" Value="{x:Null}"/>
+        </Style>
+        <Style Selector="Button.UploadAction.danger /template/ ContentPresenter TextBlock">
+            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+        </Style>
+        <Style Selector="Button.UploadAction.danger:pointerover:not(:disabled), Button.UploadAction.danger:focus-visible:not(:disabled)">
+            <Setter Property="Background" Value="#AE2342"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="Button.UploadAction.danger:pressed:not(:disabled)">
+            <Setter Property="Background" Value="#811B35"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Opacity" Value="1"/>
         </Style>
         <Style Selector="Button.UploadAction.Primary /template/ ContentPresenter TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
@@ -60,15 +76,13 @@
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
     </UserControl.Styles>
-    <Panel Margin="4,6,2,0">
+    <Panel>
+    <Panel x:Name="ManagementHost">
     <Grid Classes.switching="{Binding Busy}" IsVisible="{Binding News}" RowDefinitions="Auto,*,Auto" RowSpacing="18" Margin="0,0,10,8" IsEnabled="{Binding !Busy}">
         <Grid ColumnDefinitions="*,Auto">
             <StackPanel Spacing="6">
                 <TextBlock Text="{Binding [Manage_news], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold"/>
-                <TextBlock Classes="Sub" Text="{Binding [Manage_news_hint], Source={x:Static i18n:I18nService.Instance}}"/>
             </StackPanel>
-            <Button Grid.Column="1" Classes="UploadAction" Command="{Binding SearchCommand}" VerticalAlignment="Center"
-                    Content="{Binding [Manage_newsReload], Source={x:Static i18n:I18nService.Instance}}"/>
         </Grid>
         <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" IsEnabled="{Binding DraftReady}">
             <Grid ColumnDefinitions="11*,9*" ColumnSpacing="18" VerticalAlignment="Top">
@@ -117,10 +131,13 @@
     </Grid>
     <Grid IsVisible="{Binding !News}" RowDefinitions="Auto,Auto,Auto,*,Auto" Classes.switching="{Binding SelectCommand.IsRunning}"
           IsEnabled="{Binding ChartRow, Converter={x:Static ObjectConverters.IsNull}}">
-        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-            <StackPanel Spacing="6" Margin="0,0,16,0">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <StackPanel Spacing="4" Margin="0,0,16,0">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                    <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="24"/>
+                    <StackPanel Orientation="Horizontal" Spacing="11">
+                        <PathIcon Classes="PageMark"/>
+                        <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="24"/>
+                    </StackPanel>
                     <controls:LoadingHint Grid.Column="1" Classes="Sub" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left" VerticalAlignment="Center"
                                           Text="{Binding [Detail_Loading], Source={x:Static i18n:I18nService.Instance}}">
                         <controls:LoadingHint.IsVisible>
@@ -131,15 +148,42 @@
                         </controls:LoadingHint.IsVisible>
                     </controls:LoadingHint>
                 </Grid>
-                <TextBlock Classes="Sub" Text="{Binding Prompt}"/>
             </StackPanel>
-            <TextBox IsReadOnly="{Binding Busy}" Grid.Column="1" Width="246" Text="{Binding Query}" MaxLength="100" Watermark="{Binding Placeholder}" VerticalAlignment="Center">
-                <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding SearchCommand}"/></TextBox.KeyBindings>
-            </TextBox>
-            <Button IsEnabled="{Binding !Busy}" Grid.Column="2" Classes="UploadAction" Content="{Binding [Manage_find], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding SearchCommand}" VerticalAlignment="Center"/>
-        </Grid>
-        <Grid Grid.Row="1" Margin="0,12,10,12" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-            <Button Classes="UploadAction" Classes.Primary="{Binding AlertsOnly}" IsVisible="{Binding Users}" IsEnabled="{Binding !Busy}"
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Status}" Foreground="{DynamicResource SvgIconBrush}"
+                           MaxWidth="340" MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Status}"/>
+            </Grid>
+            <Grid Grid.Row="1" Margin="0,16,0,12" ColumnDefinitions="*,Auto,Auto">
+                <controls:ListSearchBox IsReadOnly="{Binding Busy}" MaxLength="100" Text="{Binding Query, Mode=TwoWay}" Watermark="{Binding Placeholder}"
+                    SubmitCommand="{Binding SearchCommand}"/>
+            <StackPanel Grid.Column="1" IsVisible="{Binding GameBans}" IsEnabled="{Binding !Busy}">
+                <Button Classes="UploadAction Primary" Margin="12,0,0,0" MinHeight="42" Command="{Binding ToggleBanCommand}" IsVisible="{Binding !AddingBan}"
+                        Content="{Binding [Manage_gameNew], Source={x:Static i18n:I18nService.Instance}}"/>
+            </StackPanel>
+            <Border Classes="resourceSwitch" Grid.Column="1" Margin="12,0,0,0" IsVisible="{Binding Users}" IsEnabled="{Binding !Busy}">
+                <StackPanel Orientation="Horizontal">
+                    <Button Classes="resourceChoice" Classes.chosen="{Binding AllSelected}" Command="{Binding FilterCommand}" CommandParameter="all"
+                            Content="{Binding [Manage_all], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <Button Classes="resourceChoice" Classes.chosen="{Binding MembersSelected}" Command="{Binding FilterCommand}" CommandParameter="member"
+                            Content="{Binding [Manage_member], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <Button Classes="resourceChoice" Classes.chosen="{Binding ReviewersSelected}" Command="{Binding FilterCommand}" CommandParameter="reviewer"
+                            Content="{Binding [Manage_reviewer], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <Button Classes="resourceChoice" Classes.chosen="{Binding AdminsSelected}" Command="{Binding FilterCommand}" CommandParameter="admin"
+                            Content="{Binding [Manage_admin], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <Button Classes="resourceChoice" Classes.chosen="{Binding SuperSelected}" Command="{Binding FilterCommand}" CommandParameter="super"
+                            Content="{Binding [Manage_super], Source={x:Static i18n:I18nService.Instance}}"/>
+                </StackPanel>
+            </Border>
+            <Border Classes="resourceSwitch" Grid.Column="1" Margin="12,0,0,0" IsVisible="{Binding Charts}" IsEnabled="{Binding !Busy}">
+                <StackPanel Orientation="Horizontal">
+                    <Button Classes="resourceChoice" Classes.chosen="{Binding AllSelected}" Command="{Binding FilterCommand}" CommandParameter="all"
+                            Content="{Binding [Manage_all], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <Button Classes="resourceChoice" Classes.chosen="{Binding VisibleSelected}" Command="{Binding FilterCommand}" CommandParameter="visible"
+                            Content="{Binding [Manage_visible], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <Button Classes="resourceChoice" Classes.chosen="{Binding HiddenSelected}" Command="{Binding FilterCommand}" CommandParameter="hidden"
+                            Content="{Binding [Manage_unlisted], Source={x:Static i18n:I18nService.Instance}}"/>
+                </StackPanel>
+            </Border>
+            <Button Classes="UploadAction" MinHeight="42" Grid.Column="2" Margin="12,0,0,0" Classes.Primary="{Binding AlertsOnly}" IsVisible="{Binding Users}" IsEnabled="{Binding !Busy}"
                     Command="{Binding ToggleAlertsCommand}">
                 <Panel>
                     <StackPanel Orientation="Horizontal" Spacing="7" IsVisible="{Binding !AlertsOnly}">
@@ -149,25 +193,47 @@
                     <TextBlock IsVisible="{Binding AlertsOnly}" Text="{Binding [Manage_showAll], Source={x:Static i18n:I18nService.Instance}}"/>
                 </Panel>
             </Button>
-            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Packs}" IsEnabled="{Binding !Busy}">
-                <Button Classes="UploadAction" IsVisible="{Binding Super}" Classes.Primary="{Binding !PackReviews}" Command="{Binding SelectCommand}" CommandParameter="packs"
-                        Content="{Binding [Manage_packLive], Source={x:Static i18n:I18nService.Instance}}"/>
-                <Button Classes="UploadAction" Classes.Primary="{Binding PackReviews}" Command="{Binding SelectCommand}" CommandParameter="packReviews">
-                    <StackPanel Orientation="Horizontal" Spacing="7">
-                        <TextBlock Text="{Binding [Manage_packReviews], Source={x:Static i18n:I18nService.Instance}}"/>
-                        <Ellipse Classes="managementDot" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ManagementDots.Packs, FallbackValue=False}"/>
-                    </StackPanel>
+            <Border Classes="resourceSwitch" Grid.Column="1" Margin="12,0,0,0" IsVisible="{Binding Packs}" IsEnabled="{Binding !Busy}">
+                <StackPanel Orientation="Horizontal">
+                    <Button Classes="resourceChoice" IsVisible="{Binding Super}" Classes.chosen="{Binding LivePacks}" Command="{Binding SelectCommand}" CommandParameter="packs"
+                            Content="{Binding [Manage_packLive], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <Button Classes="resourceChoice" IsVisible="{Binding Super}" Classes.chosen="{Binding HiddenPacks}" Command="{Binding SelectCommand}" CommandParameter="hiddenPacks"
+                            Content="{Binding [Manage_hidden], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <Button Classes="resourceChoice" Classes.chosen="{Binding PackReviews}" Command="{Binding SelectCommand}" CommandParameter="packReviews">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                            <TextBlock Text="{Binding [Manage_packReviews], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <Ellipse Classes="managementDot" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ManagementDots.Packs, FallbackValue=False}"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
+            <StackPanel Grid.Column="2" Classes="listActions" IsVisible="{Binding CanTransfer}" IsEnabled="{Binding !Busy}">
+                <Button Classes="UploadAction" MinHeight="42" IsVisible="{Binding !BatchTransfer}" Command="{Binding BeginTransferCommand}"
+                        Content="{Binding [Manage_batchTransfer], Source={x:Static i18n:I18nService.Instance}}"/>
+                <Button Classes="resourceChoice filter" Classes.chosen="{Binding PageSelected}" MinHeight="42"
+                        IsVisible="{Binding BatchTransfer}" Command="{Binding TogglePageCommand}" IsEnabled="{Binding !!Items.Length}">
+                    <Panel>
+                        <TextBlock IsVisible="{Binding !PageSelected}" Text="{Binding [Manage_selectPage], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <TextBlock IsVisible="{Binding PageSelected}" Text="{Binding [Manage_deselectPage], Source={x:Static i18n:I18nService.Instance}}"/>
+                    </Panel>
                 </Button>
             </StackPanel>
-            <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Status}" Foreground="{DynamicResource SvgIconBrush}"
-                       TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Status}"/>
-            <Panel Grid.Column="2" IsVisible="{Binding CanTransfer}" IsEnabled="{Binding !Busy}">
-                <Button Classes="UploadAction" IsVisible="{Binding !Selecting}" Command="{Binding BeginTransferCommand}"
-                        Content="{Binding [Manage_batchTransfer], Source={x:Static i18n:I18nService.Instance}}"/>
-                <CheckBox Classes="remember" IsVisible="{Binding Selecting}" IsEnabled="{Binding !!Items.Length}" Command="{Binding TogglePageCommand}"
-                          IsChecked="{Binding PageSelected, Mode=OneWay}" Content="{Binding [Manage_selectPage], Source={x:Static i18n:I18nService.Instance}}"/>
-            </Panel>
         </Grid>
+        <Border Grid.Row="2" Classes="line" IsVisible="{Binding AddingBan}" IsEnabled="{Binding !Busy}">
+            <StackPanel Spacing="10">
+                <TextBlock Classes="Sub" Text="{Binding Prompt}" TextWrapping="Wrap"/>
+                <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="9">
+                    <controls:ListSearchBox Grid.ColumnSpan="3" Text="{Binding GameUid, Mode=TwoWay}"
+                            FilterCommand="{Binding LookupGameUidCommand}" IsReadOnly="{Binding Busy}"
+                            Watermark="{Binding [Manage_gameUid], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <TextBox Grid.Row="1" MaxLength="100" Text="{Binding GameReason, Mode=TwoWay}" Watermark="{Binding [Manage_gameReason], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <Button Grid.Row="1" Grid.Column="1" Classes="UploadAction" Command="{Binding ToggleBanCommand}" Content="{Binding [Draft_Cancel], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <Button Grid.Row="1" Grid.Column="2" Classes="UploadAction danger" Command="{Binding SubmitBanCommand}" Content="{Binding [Manage_gamePermanent], Source={x:Static i18n:I18nService.Instance}}"/>
+                </Grid>
+                <TextBlock Text="{Binding GameLookup}" Foreground="{DynamicResource SvgIconBrush}" TextWrapping="Wrap"
+                           IsVisible="{Binding GameLookup, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            </StackPanel>
+        </Border>
         <Border Grid.Row="2" Classes="line" IsVisible="{Binding Selecting}" IsEnabled="{Binding !Busy}">
             <StackPanel Spacing="10">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
@@ -175,12 +241,10 @@
                     <TextBlock Grid.Column="1" Text="{Binding SelectedTitles}" MaxLines="1" TextTrimming="CharacterEllipsis"
                                ToolTip.Tip="{Binding SelectedTitles}"/>
                 </Grid>
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                    <TextBox Text="{Binding RecipientQuery}" MaxLength="100" Watermark="{Binding [Manage_userSearch], Source={x:Static i18n:I18nService.Instance}}">
-                        <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding LookupCommand}"/></TextBox.KeyBindings>
-                    </TextBox>
-                    <Button Grid.Column="1" Classes="UploadAction" Command="{Binding LookupCommand}" Content="{Binding [Manage_lookup], Source={x:Static i18n:I18nService.Instance}}"/>
-                    <Button Grid.Column="2" Classes="UploadAction" Command="{Binding CancelTransferCommand}" Content="{Binding [Draft_Cancel], Source={x:Static i18n:I18nService.Instance}}"/>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <controls:ListSearchBox MaxLength="100" Text="{Binding RecipientQuery, Mode=TwoWay}" Watermark="{Binding [Manage_userSearch], Source={x:Static i18n:I18nService.Instance}}"
+                    SubmitCommand="{Binding LookupCommand}"/>
+                    <Button Grid.Column="1" Classes="UploadAction" Command="{Binding CancelTransferCommand}" Content="{Binding [Draft_Cancel], Source={x:Static i18n:I18nService.Instance}}"/>
                 </Grid>
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                     <ComboBox ItemsSource="{Binding Recipients}" SelectedItem="{Binding Recipient}" HorizontalAlignment="Stretch"
@@ -192,7 +256,7 @@
             </StackPanel>
         </Border>
         <TextBlock Grid.Row="3" Classes="Sub" Text="{Binding [Manage_empty], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding Empty}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-        <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Disabled" IsEnabled="{Binding !Busy}">
+        <ScrollViewer controls:ListPosition.ResetOn="{Binding ListPositionKey}" Grid.Row="3" HorizontalScrollBarVisibility="Disabled" IsEnabled="{Binding !Busy}">
             <ItemsControl ItemsSource="{Binding Items}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:ManagementEntry">
@@ -235,11 +299,34 @@
                                     </Border>
                                     <TextBlock Grid.Column="1" Foreground="#FF7888" FontSize="14" LineHeight="21" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding Row.Login.Reasons}"/>
                                 </Grid>
-                                <StackPanel Spacing="6" IsVisible="{Binding !Row.HasLogin}">
-                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                        <TextBlock Text="{Binding Row.Label}" Foreground="{DynamicResource SvgIconBrush}" FontWeight="SemiBold" VerticalAlignment="Center" IsVisible="{Binding Row.Label, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding Row.Title}" FontWeight="SemiBold" FontSize="17"/>
+                                <Grid IsVisible="{Binding Row.IsGameBan}" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                                    <StackPanel Spacing="5">
+                                        <TextBlock Text="{Binding Row.GameName}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                            <TextBlock Text="UID" Foreground="{DynamicResource CardTextSubBrush}" FontSize="13"/>
+                                            <SelectableTextBlock Grid.Column="1" Text="{Binding Row.Id}" FontFamily="Consolas" FontSize="14" TextWrapping="Wrap"/>
+                                        </Grid>
+                                        <SelectableTextBlock Text="{Binding Row.BanReason}" Foreground="{DynamicResource CardTextSubBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Top">
+                                        <Border CornerRadius="8" Padding="11,7" Background="{DynamicResource AccentSoftBrush}" HorizontalAlignment="Right">
+                                            <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource SvgIconBrush}" Text="{Binding BanTime}"/>
+                                        </Border>
+                                        <TextBlock HorizontalAlignment="Right" Text="{Binding Row.BanExpiry}" FontSize="12" Foreground="{DynamicResource CardTextSubBrush}"/>
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel Spacing="6" IsVisible="{Binding Row.BasicRow}">
+                                    <Grid ColumnDefinitions="Auto,Auto,*">
+                                        <Border Grid.Column="0" Margin="0,0,10,0" VerticalAlignment="Center" Background="{DynamicResource AccentSoftBrush}" CornerRadius="7" Padding="9,4"
+                                                IsVisible="{Binding $parent[UserControl].((vm:ManagementViewModel)DataContext).Reports}">
+                                            <TextBlock Text="{Binding Row.ReportSource}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource SvgIconBrush}"/>
+                                        </Border>
+                                        <TextBlock Grid.Column="1" Margin="0,0,10,0" Text="{Binding Row.Label}" Foreground="{DynamicResource SvgIconBrush}" FontWeight="SemiBold" VerticalAlignment="Center" IsVisible="{Binding Row.Label, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding Row.Title}" FontWeight="SemiBold" FontSize="17" TextWrapping="Wrap" VerticalAlignment="Center"/>
                                     </Grid>
+                                    <Border IsVisible="{Binding Row.IsComment}" BorderBrush="{DynamicResource SvgIconBrush}" BorderThickness="2,0,0,0" Padding="10,3" Margin="0,3">
+                                        <SelectableTextBlock Text="{Binding Row.Body}" TextWrapping="Wrap" LineHeight="22"/>
+                                    </Border>
                                     <TextBlock Text="{Binding Row.Submission}" Classes="Sub" IsVisible="{Binding !!Row.PackSubmitter}"/>
                                     <Border HorizontalAlignment="Left" CornerRadius="10" ClipToBounds="True" IsVisible="{Binding !!Row.Cover}">
                                         <Image Source="{Binding Row.Cover}" Stretch="Uniform" MaxWidth="420" MaxHeight="220"/>
@@ -248,7 +335,7 @@
                                     <SelectableTextBlock Text="{Binding Row.Detail}" FontSize="13" Foreground="{DynamicResource CardTextSubBrush}" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <Button Classes="chartDetails" Grid.ColumnSpan="2"
-                                        IsVisible="{Binding $parent[UserControl].((vm:ManagementViewModel)DataContext).Charts}"
+                                        IsVisible="{Binding $parent[UserControl].((vm:ManagementViewModel)DataContext).CanShowDetails}"
                                         Command="{Binding $parent[UserControl].((vm:ManagementViewModel)DataContext).ShowChartCommand}"
                                         CommandParameter="{Binding Row}" AutomationProperties.Name="{Binding Row.Title}"/>
                                 <CheckBox Grid.Column="1" Classes="remember" VerticalAlignment="Center" IsChecked="{Binding Selected, Mode=OneWay}"
@@ -256,8 +343,12 @@
                                           Command="{Binding $parent[UserControl].((vm:ManagementViewModel)DataContext).ToggleSelectionCommand}"
                                           CommandParameter="{Binding}" AutomationProperties.Name="{Binding Row.Title}"
                                           Content="{Binding [Manage_selectItem], Source={x:Static i18n:I18nService.Instance}}"/>
-                                <ItemsControl Grid.Column="1" ItemsSource="{Binding Actions}" VerticalAlignment="Top" MinWidth="80"
-                                              IsVisible="{Binding !$parent[UserControl].((vm:ManagementViewModel)DataContext).Selecting}">
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top"
+                                            IsVisible="{Binding !$parent[UserControl].((vm:ManagementViewModel)DataContext).Selecting}">
+                                <Button Classes="UploadAction Primary" Click="ViewReport" IsEnabled="{Binding Row.HasReportChart}"
+                                        Content="{Binding [Assets_View], Source={x:Static i18n:I18nService.Instance}}"
+                                        IsVisible="{Binding $parent[UserControl].((vm:ManagementViewModel)DataContext).Reports}"/>
+                                <ItemsControl ItemsSource="{Binding Actions}" VerticalAlignment="Top" MinWidth="80">
                                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:ManagementAction">
@@ -266,6 +357,7 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                </StackPanel>
                                 <Border Grid.Row="2" Grid.ColumnSpan="2" IsVisible="{Binding RolesOpen}" Margin="0,12,0,0" Padding="0,12,0,0"
                                         BorderBrush="{DynamicResource ShellOutlineBrush}" BorderThickness="0,1,0,0">
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -289,12 +381,16 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </ScrollViewer>
-        <controls:PageNavigator Grid.Row="4" Margin="0,10,0,0" IsVisible="{Binding HasPages}" IsEnabled="{Binding !Busy}"
-            Page="{Binding Page}"
+        <controls:PageNavigator JumpCommand="{Binding JumpPageCommand}" Grid.Row="4" Margin="0,10,0,0" IsVisible="{Binding HasPages}" IsEnabled="{Binding !Busy}"
+            Page="{Binding Page}" TotalPages="{Binding TotalPages}"
             CanPrevious="{Binding Previous}" CanNext="{Binding Next}"
             FirstCommand="{Binding FirstCommand}" PreviousCommand="{Binding BackCommand}"
-            NextCommand="{Binding ForwardCommand}"/>
+            NextCommand="{Binding ForwardCommand}" LastCommand="{Binding LastCommand}"/>
     </Grid>
     <views:ManagementChartDrawer IsVisible="{Binding ChartRow, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+    </Panel>
+    <Panel x:Name="ReportHost" IsVisible="{Binding Reports}">
+        <views:ZoneDetailsView x:Name="ReportDetails" IsVisible="False" DataContext="{x:Null}"/>
+    </Panel>
     </Panel>
 </UserControl>

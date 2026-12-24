@@ -16,7 +16,8 @@
             <Grid RowDefinitions="Auto,*" RowSpacing="16">
                 <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
-                        <TextBlock Classes="Heading" Text="{Binding [Zone_Info], Source={x:Static svc:I18nService.Instance}}"/>
+                        <TextBlock Classes="Heading" IsVisible="{Binding Packs}" Text="{Binding [Manage_packInfo], Source={x:Static svc:I18nService.Instance}}"/>
+                        <TextBlock Classes="Heading" IsVisible="{Binding !Packs}" Text="{Binding [Zone_Info], Source={x:Static svc:I18nService.Instance}}"/>
                         <TextBlock Text="{Binding ChartRow.Label}" Foreground="{DynamicResource SvgIconBrush}" VerticalAlignment="Center"/>
                     </StackPanel>
                     <Button Grid.Column="1" Name="CloseDetails" Classes="UploadAction" Padding="10" Command="{Binding CloseChartCommand}"
@@ -25,7 +26,7 @@
                         <Path Classes="ActionGlyph" Data="{StaticResource ActionClose}" Width="14" Height="14"/>
                     </Button>
                 </Grid>
-                <StackPanel Grid.Row="1" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding ChartDetails, Converter={x:Static ObjectConverters.IsNull}}">
+                <StackPanel Grid.Row="1" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding WaitingDetails}">
                     <TextBlock Text="{Binding ChartRow.Title}" FontWeight="SemiBold" TextAlignment="Center"/>
                     <controls:LoadingHint Classes="Sub" HorizontalAlignment="Center" IsVisible="{Binding ShowChartCommand.IsRunning}"
                                           Text="{Binding [Zone_Loading], Source={x:Static svc:I18nService.Instance}}"/>
@@ -33,6 +34,60 @@
                     <Button Classes="UploadAction" HorizontalAlignment="Center" IsVisible="{Binding ChartFailed}" Command="{Binding ShowChartCommand}" CommandParameter="{Binding ChartRow}"
                             Content="{Binding [Nav_Retry], Source={x:Static svc:I18nService.Instance}}"/>
                 </StackPanel>
+                <ContentControl Grid.Row="1" Content="{Binding PackDetails}" IsVisible="{Binding PackDetails, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                    <ContentControl.ContentTemplate>
+                        <DataTemplate x:DataType="vm:ManagedPackDetails">
+                            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Spacing="16" Margin="0,0,10,0">
+                                    <Grid ColumnDefinitions="114,*" ColumnSpacing="18">
+                                        <Border CornerRadius="12" ClipToBounds="True" Width="114" Height="114">
+                                            <Panel>
+                                                <controls:AlbumSleeve Title="{Binding Title}"/>
+                                                <controls:ZoneImage Url="{Binding CoverUrl}" Stretch="UniformToFill"/>
+                                                <Image Source="{Binding ReviewCover}" Stretch="UniformToFill"/>
+                                            </Panel>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="7" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                                <TextBlock Foreground="{DynamicResource SvgIconBrush}" Text="{Binding Number}"/>
+                                                <TextBlock Classes="Sub" Text="{Binding Stats}"/>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Title}" FontSize="22" FontWeight="Bold" TextWrapping="Wrap"/>
+                                            <TextBlock Classes="Sub" Text="{Binding Series}" IsVisible="{Binding Series, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <StackPanel Spacing="5">
+                                        <TextBlock Classes="Sub" Text="{Binding [Pack_Maintainer], Source={x:Static svc:I18nService.Instance}}"/>
+                                        <TextBlock Text="{Binding Maintainer}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Description}" FontStyle="Italic" LineHeight="23" TextWrapping="Wrap"
+                                               IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                    <Border Height="1" Background="{DynamicResource ShellDividerBrush}"/>
+                                    <TextBlock FontWeight="SemiBold" Text="{Binding [Pack_Songs], Source={x:Static svc:I18nService.Instance}}"/>
+                                    <SelectableTextBlock Text="{Binding ReviewList}" TextWrapping="Wrap" LineHeight="24"
+                                                         IsVisible="{Binding ReviewList, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                    <ItemsControl ItemsSource="{Binding Tracks}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ManagedPackTrack">
+                                                <Grid ColumnDefinitions="86,*,Auto" ColumnSpacing="12" Margin="0,0,0,14">
+                                                    <TextBlock Text="{Binding Uid, StringFormat='#{0}'}" FontFamily="Segoe UI"
+                                                               Foreground="{DynamicResource SvgIconBrush}"/>
+                                                    <StackPanel Grid.Column="1" Spacing="3">
+                                                        <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                                        <TextBlock Text="{Binding Charter}" Classes="Sub" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Charter}"/>
+                                                    </StackPanel>
+                                                    <TextBlock Grid.Column="2" IsVisible="{Binding !Visible}" Foreground="{DynamicResource SoftDangerBrush}"
+                                                               Text="{Binding [Manage_hidden], Source={x:Static svc:I18nService.Instance}}"/>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                </ContentControl>
                 <ContentControl Grid.Row="1" Content="{Binding ChartDetails}" IsVisible="{Binding ChartDetails, Converter={x:Static ObjectConverters.IsNotNull}}"
                                 HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
                     <ContentControl.ContentTemplate>
@@ -45,6 +100,7 @@
                                                 <controls:AlbumSleeve Title="{Binding Chart.Title}"/>
                                                 <controls:ZoneImage Url="{Binding Chart.CustomCoverUrl}" Stretch="UniformToFill"/>
                                                 <Image Source="{Binding Cover}" Stretch="UniformToFill"/>
+                                                <controls:ZoneImage MotionChart="{Binding Chart}" Stretch="UniformToFill" IsHitTestVisible="False"/>
                                             </Panel>
                                         </Border>
                                         <StackPanel Grid.Column="1" Spacing="7" VerticalAlignment="Center">

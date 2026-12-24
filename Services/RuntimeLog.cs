@@ -1,113 +1,79 @@
-using System;
 using System.IO;
+using System.Runtime.CompilerServices;
+using System.Text;
 
 namespace MdModManager.Services;
 
 public static class RuntimeLog
 {
     private static readonly object Sync = new();
-    private static string? _preferredLogDirectory;
-
+    internal const int MaxBytes = 512 * 1024;
     public static string DefaultLogDirectory =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MuseDashTOOL");
+    public static string LogPath => Path.Combine(DefaultLogDirectory, "runtime-debug.log");
 
-    public static string LogDirectory => GetWritableLogDirectory();
-
-    public static string LogPath => Path.Combine(LogDirectory, "runtime-debug.log");
-
-    public static void Configure(string? gamePath)
+    // Record event locations, not arbitrary messages, URLs, player input or paths.
+    public static void Write(string source, string message,
+        [CallerMemberName] string operation = "", [CallerLineNumber] int line = 0)
     {
-        lock (Sync)
-        {
-            // 优先把运行日志放到游戏根目录，方便用户直接在游戏目录里找到。
-            // 如果游戏路径为空、无效，或者后续写入失败，会自动回退到 LocalAppData。
-            _preferredLogDirectory = string.IsNullOrWhiteSpace(gamePath) ? null : gamePath;
-        }
-    }
-
-    public static void Write(string source, string message)
-    {
-        var line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [{source}] {message}";
-
-        try
-        {
-            Console.WriteLine(line);
-        }
-        catch
-        {
-            // Ignore console failures for WinExe.
-        }
-
         try
         {
             lock (Sync)
             {
-                var logPath = GetWritableLogPath();
-                File.AppendAllText(logPath, line + Environment.NewLine);
+                Directory.CreateDirectory(DefaultLogDirectory);
+                Append(LogPath, FormatEvent(source, operation, line, message));
             }
         }
-        catch
-        {
-            // Best effort only.
-        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    internal static string FormatEvent(string source, string operation, int line, string message)
+    {
+        static bool Identifier(string? text) => text is { Length: > 0 and <= 64 }
+            && text.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
+        var type = Identifier(message) && message.EndsWith("Exception", StringComparison.Ordinal) ? " " + message : "";
+        return $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [{(Identifier(source) ? source : "App")}] {(Identifier(operation) ? operation : "event")}:{line}{type}";
+    }
+
+    internal static void Append(string path, string entry)
+    {
+        using var file = new FileStream(path, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read);
+        var bytes = Encoding.UTF8.GetBytes(entry + Environment.NewLine);
+        if (bytes.Length > MaxBytes) return;
+        if (file.Length + bytes.Length > MaxBytes) file.SetLength(0);
+        file.Position = file.Length;
+        file.Write(bytes);
     }
 
     public static void Reset()
     {
-        try
+        lock (Sync)
         {
-            lock (Sync)
+            RemoveOldLog(DefaultLogDirectory, "startup");
+            try
             {
-                var logPath = GetWritableLogPath();
-                File.WriteAllText(logPath, $"=== MuseDashTOOL runtime log started {DateTime.Now:yyyy-MM-dd HH:mm:ss} ==={Environment.NewLine}");
+                Directory.CreateDirectory(DefaultLogDirectory);
+                File.WriteAllText(LogPath, $"=== MuseDashTOOL runtime log started {DateTime.Now:yyyy-MM-dd HH:mm:ss} ==={Environment.NewLine}");
             }
-        }
-        catch
-        {
-            // Best effort only.
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
     }
 
-    private static string GetWritableLogDirectory()
+    internal static void RemoveLegacyGameLog(string gamePath) => RemoveOldLog(gamePath, "runtime");
+
+    private static void RemoveOldLog(string directory, string kind)
     {
-        if (TryEnsureDirectory(_preferredLogDirectory, out var preferred))
-        {
-            return preferred;
-        }
-
-        if (TryEnsureDirectory(DefaultLogDirectory, out var fallback))
-        {
-            return fallback;
-        }
-
-        // 最后兜底回当前目录，尽量保证 LogPath 始终可返回一个值。
-        return AppContext.BaseDirectory;
-    }
-
-    private static string GetWritableLogPath()
-    {
-        var directory = GetWritableLogDirectory();
-        return Path.Combine(directory, "runtime-debug.log");
-    }
-
-    private static bool TryEnsureDirectory(string? directory, out string resolvedDirectory)
-    {
-        resolvedDirectory = string.Empty;
-
-        if (string.IsNullOrWhiteSpace(directory))
-        {
-            return false;
-        }
-
+        if (!Path.IsPathFullyQualified(directory)) return;
+        var path = Path.Combine(directory, kind + "-debug.log");
         try
         {
-            Directory.CreateDirectory(directory);
-            resolvedDirectory = directory;
-            return true;
+            if (!File.Exists(path) || (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) return;
+            var prefix = Encoding.UTF8.GetBytes($"=== MuseDashTOOL {kind} log started ");
+            Span<byte> header = stackalloc byte[prefix.Length];
+            using (var file = File.OpenRead(path))
+                file.ReadExactly(header);
+            if (header.SequenceEqual(prefix)) File.Delete(path);
         }
-        catch
-        {
-            return false;
-        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 }

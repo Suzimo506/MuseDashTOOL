@@ -50,8 +50,33 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
 
     private readonly SemaphoreSlim _promptGate = new(1, 1);
 
-    public Task<bool> EnqueueDownloadAsync(MdmcChart chart, DownloadBatch? batch = null, CancellationToken ct = default)
-        => QueueCheckedAsync(chart, batch, null, ct);
+    public async Task<bool> EnqueueDownloadAsync(MdmcChart chart, DownloadBatch? batch = null, CancellationToken ct = default)
+    {
+        if (batch != null) return await QueueCheckedAsync(chart, batch, null, ct);
+
+        var feedback = chart.DownloadFeedback;
+        if (feedback.Busy)
+        {
+            _notificationService.ShowInfo(I18nService.Instance[feedback.Status == DownloadStatus.Paused
+                ? "Download_Paused" : "Download_Queued"]);
+            return false;
+        }
+
+        // Give immediate feedback while checking the local library and transfer permission.
+        var previous = feedback.Status;
+        feedback.Status = DownloadStatus.Waiting;
+        var added = false;
+        try
+        {
+            added = await QueueCheckedAsync(chart, null, null, ct);
+            return added;
+        }
+        finally
+        {
+            if (!added && feedback.Status == DownloadStatus.Waiting && !HasActiveTask(chart.Id))
+                feedback.Status = previous == DownloadStatus.Error ? DownloadStatus.Error : null;
+        }
+    }
 
     private async Task<bool> QueueCheckedAsync(MdmcChart chart, DownloadBatch? batch,
         DownloadCompletionRequest? completion, CancellationToken ct)
@@ -104,8 +129,7 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
 
         if (chart is TimingZoneChart) await TimingZoneService.VerifyAsync();
         ct.ThrowIfCancellationRequested();
-        EnqueueDownloadInternal(chart, completion, batch, copies);
-        return true;
+        return await Dispatcher.UIThread.InvokeAsync(() => EnqueueDownloadInternal(chart, completion, batch, copies), DispatcherPriority.Normal, ct);
     }
 
     private static bool HasLockedCategory(IEnumerable<string> paths, string root)
@@ -122,39 +146,46 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
         Func<string, CancellationToken, Task<string?>>? completedFileValidator = null)
     {
         var request = new DownloadCompletionRequest(completedFileValidator);
-        if (!await QueueCheckedAsync(chart, null, request, CancellationToken.None))
+        if (!await QueueCheckedAsync(chart, null, request, CancellationToken.None) && !request.Task.IsCompleted)
             return new DownloadCompletionResult(false, null, I18nService.Instance["Download_Canceled"]);
         return await request.Task;
     }
 
-    private void EnqueueDownloadInternal(MdmcChart chart, DownloadCompletionRequest? completion, DownloadBatch? batch, IReadOnlyList<LocalChartCopy> copies)
+    private bool HasActiveTask(string id) => Tasks.Any(t => t.Chart.Id == id &&
+        t.Status is DownloadStatus.Waiting or DownloadStatus.Downloading or DownloadStatus.Paused);
+
+    private bool EnqueueDownloadInternal(MdmcChart chart, DownloadCompletionRequest? completion, DownloadBatch? batch, IReadOnlyList<LocalChartCopy> copies)
     {
-        Dispatcher.UIThread.Post(() =>
+        if (HasActiveTask(chart.Id))
         {
-            if (Tasks.Any(t => t.Chart.Id == chart.Id &&
-                (t.Status == DownloadStatus.Waiting || t.Status == DownloadStatus.Downloading || t.Status == DownloadStatus.Paused)))
-            {
-                completion?.SetResult(new DownloadCompletionResult(false, null, I18nService.Instance["Download_Queued"]));
-                return;
-            }
+            completion?.SetResult(new DownloadCompletionResult(false, null, I18nService.Instance["Download_Queued"]));
+            return false;
+        }
 
-            var item = new DownloadTaskItem(chart) { Batch = batch, ConfirmedCopies = copies };
-            item.DestinationPath = GetUniqueDestinationPath(chart);
-            item.PartialDownloadPath = GetPartialDownloadPath(item.DestinationPath);
-            if (completion != null)
-            {
-                _completionRequests[item] = completion;
-            }
+        var item = new DownloadTaskItem(chart) { Batch = batch, ConfirmedCopies = copies };
+        item.DestinationPath = GetUniqueDestinationPath(chart);
+        item.PartialDownloadPath = GetPartialDownloadPath(item.DestinationPath);
+        if (completion != null) _completionRequests[item] = completion;
 
-            Tasks.Add(item);
+        chart.DownloadFeedback.Status = item.Status;
+        item.StatusChanged += UpdateChartFeedback;
+        Tasks.Add(item);
+        if (batch == null && completion == null)
+            _notificationService.ShowInfo(string.Format(I18nService.Instance["Search_Queued"], chart.Title));
 
-            if (item.Chart.CoverImage == null && !string.IsNullOrEmpty(item.Chart.CoverUrl))
-            {
-                _ = LoadCoverAsync(item);
-            }
+        if (chart.CoverImage == null && !string.IsNullOrEmpty(chart.CoverUrl))
+            _ = LoadCoverAsync(item);
 
-            _ = ProcessDownloadAsync(item);
-        });
+        _ = ProcessDownloadAsync(item);
+        return true;
+    }
+
+    private void UpdateChartFeedback(object? sender, EventArgs args)
+    {
+        if (sender is not DownloadTaskItem item) return;
+        // Removing an earlier failed attempt must not clear the current retry.
+        if (item.Status == DownloadStatus.Canceled && HasActiveTask(item.Chart.Id)) return;
+        item.Chart.DownloadFeedback.Status = item.Status == DownloadStatus.Canceled ? null : item.Status;
     }
 
     private string GetUniqueDestinationPath(MdmcChart chart)
@@ -211,6 +242,7 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
 
     public void ResumeDownload(DownloadTaskItem item)
     {
+        if (item.Status == DownloadStatus.Error && HasActiveTask(item.Chart.Id)) return;
         if (item.Status == DownloadStatus.Paused || item.Status == DownloadStatus.Error)
         {
             item.Cts = new CancellationTokenSource();
@@ -415,7 +447,7 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
                         continue;
                     }
 
-                    HandleFinalFailure(item, ex.Message);
+                    HandleFinalFailure(item, ex.Message, ex is TimingZoneService.DownloadLimitException);
                     return;
                 }
             }
@@ -435,9 +467,7 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
         catch (Exception ex)
         {
             RuntimeLog.Write("DownloadManager", $"Uncaught download error: {ex.Message}");
-            item.Status = DownloadStatus.Error;
-            item.ErrorMessage = TranslateDownloadErrorMessage(ex.Message);
-            CompleteDownloadRequest(item, false, null, item.ErrorMessage);
+            HandleFinalFailure(item, ex.Message);
         }
         finally
         {
@@ -788,13 +818,13 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
         });
     }
 
-    private void HandleFinalFailure(DownloadTaskItem item, string reason)
+    private void HandleFinalFailure(DownloadTaskItem item, string reason, bool limitReached = false)
     {
         var translatedReason = TranslateDownloadErrorMessage(reason);
         item.Status = DownloadStatus.Error;
         item.ErrorMessage = translatedReason;
         UpdateDownloadInfo(item);
-        if (item.Chart is TimingZoneChart && reason.StartsWith("已超出下载限制", StringComparison.Ordinal))
+        if (limitReached)
             ShowDownloadLimit(translatedReason);
         else
             _notificationService.ShowFailure(I18nService.Instance["Download_Failed"], item.ErrorMessage);
@@ -808,13 +838,6 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
             return I18nService.Instance["Download_Failed"];
 
         var message = reason.Trim();
-        if (isEn && message.StartsWith("已超出下载限制", StringComparison.Ordinal))
-        {
-            var hours = System.Text.RegularExpressions.Regex.Match(message, @"(\d+)\s*小时");
-            return hours.Success ? $"Download limit reached. Try again in {hours.Groups[1].Value} hour(s)."
-                                 : "Download limit reached. Please try again later.";
-        }
-
         if (message.Contains("Response status code does not indicate success", StringComparison.OrdinalIgnoreCase))
         {
             var statusCode = TryExtractHttpStatusCode(message);

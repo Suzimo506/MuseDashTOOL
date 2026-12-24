@@ -84,7 +84,6 @@
                     <PathIcon Classes="PageMark"/>
                     <TextBlock Text="{Binding [Str_117], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
-                <TextBlock Text="{Binding [Str_118], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" Foreground="{DynamicResource ThemeTextSubBrush}"/>
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
@@ -140,6 +139,7 @@
                                         <PathIcon Data="M9 3L21 1V16A4 4 0 1 1 19 12.54V6L9 8V19A4 4 0 1 1 7 15.54V3.4Z" Width="21" Height="21" Foreground="{DynamicResource ThemeAccentBrush}" Opacity="0.58" IsVisible="{Binding !Chart.HasDisplayCoverSource}"/>
                                         <Image IsVisible="{Binding Chart.HasAnimatedDisplayCoverSource}" Stretch="UniformToFill" animated:ImageBehavior.AnimatedSource="{Binding Chart.AnimatedDisplayCoverSource}"/>
                                         <asyncImageLoader:AdvancedImage Loader="{Binding Chart.CoverLoader}" Source="{Binding Chart.StaticDisplayCoverSource}" Stretch="UniformToFill" IsVisible="{Binding Chart.HasStaticDisplayCoverSource}"/>
+                                        <controls:ZoneImage MotionChart="{Binding Chart}" Stretch="UniformToFill" IsHitTestVisible="False"/>
                                     </Panel>
                                 </Border>
 

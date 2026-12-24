@@ -43,7 +43,7 @@ public partial class MainWindowViewModel : ObservableObject
     public bool IsSearchSection => CurrentPage is GlobalChartSearchViewModel || IsAlbumSection;
     public bool IsCommunitySection => CurrentPage is ChartDownloadViewModel or TimingZoneViewModel
         or GlobalChartSearchViewModel or DownloadManagerViewModel or OnlineLobbyViewModel or ReplayHubViewModel
-        or ChartUploadViewModel or UploadPaneViewModel or ModManagerViewModel { IsDownloadPage: true } || IsAlbumSection;
+        or UploadPaneViewModel or ModManagerViewModel { IsDownloadPage: true } || IsAlbumSection;
     public bool IsAccountSection => CurrentPage is AccountViewModel or SponsorViewModel;
     public bool IsSettingsSection => CurrentPage is SettingsViewModel or TutorialViewModel;
     public bool IsHomeSection => CurrentPage is WelcomeViewModel;
@@ -126,9 +126,6 @@ public partial class MainWindowViewModel : ObservableObject
     // 内容区以 14 为设计基准，固定为收起侧栏可显示三列的字号。
     public double CurrentFontSize => 15.0;
     public double FontScale => CurrentFontSize / 14.0;
-
-    [ObservableProperty]
-    private double _navButtonLetterSpacing = 0.0;
 
     [ObservableProperty]
     private double _backgroundBlurRadius = 0.0;
@@ -286,14 +283,6 @@ public partial class MainWindowViewModel : ObservableObject
         // 从配置中恢复侧栏状态
         IsSidebarExpanded = _configService.Config.IsSidebarExpanded;
 
-
-
-        if (_configService.Config.IsFirstLaunch)
-        {
-            _configService.Config.IsFirstLaunch = false;
-            await _configService.SaveAsync();
-        }
-
         // 构造阶段已设置欢迎页；保留空页面兜底，避免初始化重入时出现内容区为空。
         CurrentPage ??= Ioc.Default.GetRequiredService<WelcomeViewModel>();
 
@@ -313,14 +302,12 @@ public partial class MainWindowViewModel : ObservableObject
             await _configService.SaveAsync();
         }
 
-        RuntimeLog.Configure(hasValidGamePath ? resolvedGamePath : null);
+        if (hasValidGamePath) RuntimeLog.RemoveLegacyGameLog(resolvedGamePath!);
         UpdateGamePathStatus(hasValidGamePath);
         CheckAndShowNotification(hasValidGamePath);
         UpdateBackground();
         UpdateTransparency();
-        UpdateWindowOpacity();
         // 从配置中初始化特效值
-        NavButtonLetterSpacing = _configService.Config.NavButtonLetterSpacing;
         BackgroundBlurRadius = _configService.Config.BackgroundBlurRadius;
 
         await Views.NoticePanel.TipsAsync(_configService, Views.NoticePanel.Guide.Welcome);
@@ -333,7 +320,7 @@ public partial class MainWindowViewModel : ObservableObject
                 try
                 {
                     await Ioc.Default.GetRequiredService<SettingsViewModel>()
-                        .InstallCustomChartsFromGuideAsync(confirmBeforeInstall: true, startup: true);
+                        .InstallCustomChartsFromGuideAsync(startup: true);
                 }
                 catch (Exception ex)
                 {
@@ -355,7 +342,6 @@ public partial class MainWindowViewModel : ObservableObject
                 RuntimeLog.Write("LibraryMigration", ex.ToString());
                 _notificationService?.ShowFailure(I18nService.Instance["Main_Failed"], I18nService.Instance["Main_Kept"] + ex.Message);
             }
-            await ConvertLegacyCustomChartsAsync();
         }
 
         // 异步尝试获取公告，但不阻塞主进程
@@ -364,7 +350,6 @@ public partial class MainWindowViewModel : ObservableObject
         // 初始化红点提示（当前版本新内容标记）
         InitializeBadges();
 
-        UpdateNavButtonLetterSpacing();
         UpdateBackgroundBlurRadius();
         UpdateThemeColors();
 
@@ -381,8 +366,6 @@ public partial class MainWindowViewModel : ObservableObject
             await chvm.InitializeAsync(_currentPageCts.Token);
         else if (CurrentPage is ReplayManagerViewModel rpvm)
             await rpvm.InitializeAsync(_currentPageCts.Token);
-        else if (CurrentPage is ChartUploadViewModel cuvm)
-            await cuvm.InitializeAsync(_currentPageCts.Token);
         else if (CurrentPage is GlobalChartSearchViewModel gsvm)
             await gsvm.InitializeAsync(_currentPageCts.Token);
         else if (CurrentPage is OnlineLobbyViewModel olvm)
@@ -445,42 +428,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    private async Task ConvertLegacyCustomChartsAsync()
-    {
-        if (_configService == null || _gamePathService == null)
-            return;
-
-        var gamePath = _configService.Config.GamePath;
-        if (string.IsNullOrWhiteSpace(gamePath) || !_gamePathService.IsValidGamePath(gamePath))
-            return;
-
-        if (!CustomChartMigrationService.HasLegacyChartDirectories(gamePath))
-            return;
-
-        var owner = (Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
-        if (owner == null) return;
-        var confirmed = await MdModManager.Views.MessageBox.ShowDialogAsync(owner,
-            I18nService.Instance["ChartMigration_Ask"], true,
-            I18nService.Instance["Common_Yes"], I18nService.Instance["Common_No"]);
-        if (!confirmed) return;
-
-        var result = await CustomChartMigrationService.ConvertLegacyChartsAsync(gamePath);
-        RuntimeLog.Write(
-            "MainWindowViewModel",
-            $"旧版谱面转换结果：成功 {result.MigratedChartCount} 个，失败 {result.Errors.Count} 个");
-
-        if (result.Errors.Count > 0)
-        {
-            _notificationService?.ShowFailure(
-                "谱面转换未完全完成",
-                $"已转换 {result.MigratedChartCount} 个谱面，{result.Errors.Count} 个项目处理失败，原文件已保留");
-        }
-        else if (result.MigratedChartCount > 0)
-        {
-            _notificationService?.ShowSuccess(string.Format(I18nService.Instance["Main_Converted"], result.MigratedChartCount));
-        }
-    }
-
     private void UpdateGamePathStatus(bool? isValidGamePath = null)
     {
         if (_configService != null && _gamePathService != null)
@@ -491,31 +438,34 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    public void UpdateBackground()
+    public void UpdateBackgroundBrightness()
     {
         OnPropertyChanged(nameof(CustomBackgroundOpacity));
-        CustomBackgroundDarkness = 1.0 - (_configService?.Config.CustomBackgroundOpacity ?? 1.0);
+        CustomBackgroundDarkness = 1.0 - CustomBackgroundOpacity;
+    }
+
+    public void UpdateBackground()
+    {
         var path = CustomBackgroundImagePath;
-        if (string.IsNullOrEmpty(path) || !System.IO.File.Exists(path))
+        Avalonia.Media.Imaging.Bitmap? bitmap = null;
+        if (System.IO.File.Exists(path))
         {
-            CustomBackgroundBitmap?.Dispose();
-            CustomBackgroundBitmap = null;
-            UpdateThemeColors();
-            return;
+            try
+            {
+                using var stream = System.IO.File.OpenRead(path);
+                bitmap = new Avalonia.Media.Imaging.Bitmap(stream);
+            }
+            catch (System.Exception ex)
+            {
+                System.Console.WriteLine($"无法加载背景图: {ex.Message}");
+            }
         }
 
-        try
-        {
-            // 每次重新加载图片以防原图被修改
-            CustomBackgroundBitmap?.Dispose();
-            using var stream = System.IO.File.OpenRead(path);
-            CustomBackgroundBitmap = new Avalonia.Media.Imaging.Bitmap(stream);
-        }
-        catch (System.Exception ex)
-        {
-            System.Console.WriteLine($"无法加载背景图: {ex.Message}");
-            CustomBackgroundBitmap = null;
-        }
+        var previous = CustomBackgroundBitmap;
+        CustomBackgroundBitmap = bitmap;
+        previous?.Dispose();
+        UpdateBackgroundBrightness();
+        UpdateWindowOpacity();
         UpdateThemeColors();
     }
 
@@ -535,21 +485,13 @@ public partial class MainWindowViewModel : ObservableObject
         Avalonia.Media.Color subColor = hasCustomColor ? Avalonia.Media.Color.FromArgb(190, parsedColor.R, parsedColor.G, parsedColor.B) : default;
         Avalonia.Media.SolidColorBrush? customSubBrush = hasCustomColor ? new Avalonia.Media.SolidColorBrush(subColor) : null;
 
-        var defaultAccentColor = Avalonia.Media.Color.Parse("#FF76A9");
-        var accentBrush = new Avalonia.Media.SolidColorBrush(defaultAccentColor);
-        var accentHoverBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(230, defaultAccentColor.R, defaultAccentColor.G, defaultAccentColor.B));
-        var accentPressedBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(200, defaultAccentColor.R, defaultAccentColor.G, defaultAccentColor.B));
-
-        // --- 处理 SVG 图标画刷 (动态，受“主题颜色”控制) ---
-        var svgColorHex = _configService?.Config?.CustomThemeColor;
-        Avalonia.Media.Color parsedSvgColor;
-        if (string.IsNullOrEmpty(svgColorHex) || !Avalonia.Media.Color.TryParse(svgColorHex, out parsedSvgColor))
-        {
-            parsedSvgColor = defaultAccentColor; // 默认粉色 fallback
-        }
-        var svgIconBrush = new Avalonia.Media.SolidColorBrush(parsedSvgColor);
-        var svgIconHoverBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(230, parsedSvgColor.R, parsedSvgColor.G, parsedSvgColor.B));
-        var svgIconPressedBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(200, parsedSvgColor.R, parsedSvgColor.G, parsedSvgColor.B));
+        var accent = Avalonia.Media.Color.TryParse(_configService?.Config.CustomThemeColor ?? "", out var configured)
+            ? configured : Avalonia.Media.Color.Parse("#FF76A9");
+        Avalonia.Media.Color Shade(byte alpha) => Avalonia.Media.Color.FromArgb(alpha, accent.R, accent.G, accent.B);
+        Avalonia.Media.SolidColorBrush Tint(byte alpha) => new(Shade(alpha));
+        var accentBrush = new Avalonia.Media.SolidColorBrush(accent);
+        var accentHoverBrush = Tint(230);
+        var accentPressedBrush = Tint(200);
 
         // --- 处理右侧面板文本颜色 ---
         var rightColorHex = _configService?.Config?.RightPanelTextColor;
@@ -611,28 +553,26 @@ public partial class MainWindowViewModel : ObservableObject
             controlPressedBg = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#B33B2835"));
         }
 
-        if (Avalonia.Application.Current != null)
+        if (Avalonia.Application.Current is { } app)
         {
-            Avalonia.Application.Current.Resources["SettingsCardBgBrush"] = IsNormalTheme
+            var colors = app.Resources;
+            colors["SettingsCardBgBrush"] = IsNormalTheme
                 ? cardBg : Avalonia.Media.SolidColorBrush.Parse("#802D232C");
-            Avalonia.Application.Current.Resources["DialogBgBrush"] = Avalonia.Media.SolidColorBrush.Parse("#211F2A");
+            colors["DialogBgBrush"] = Avalonia.Media.SolidColorBrush.Parse("#211F2A");
 
-            Avalonia.Application.Current.Resources["ThemeTextMainBrush"] = ThemeTextMainBrush;
-            Avalonia.Application.Current.Resources["ThemeTextSubBrush"]  = ThemeTextSubBrush;
-            Avalonia.Application.Current.Resources["ThemeTextTertiaryBrush"] = ThemeTextTertiaryBrush;
-            Avalonia.Application.Current.Resources["NavButtonMainBrush"] = NavButtonMainBrush;
-            Avalonia.Application.Current.Resources["NavButtonSubBrush"]  = NavButtonSubBrush;
-            Avalonia.Application.Current.Resources["CardBgBrush"]        = cardBg;
-            Avalonia.Application.Current.Resources["CardTextMainBrush"] = ThemeTextMainBrush;
-            Avalonia.Application.Current.Resources["CardTextSubBrush"] = ThemeTextSubBrush;
-            Avalonia.Application.Current.Resources["ModCardBgBrush"]     = modCardBg;
-            Avalonia.Application.Current.Resources["ControlBgBrush"]     = controlBg;
-            Avalonia.Application.Current.Resources["ControlHoverBgBrush"]    = controlHoverBg;
-            Avalonia.Application.Current.Resources["ControlPressedBgBrush"] = controlPressedBg;
+            colors["ThemeTextMainBrush"] = ThemeTextMainBrush;
+            colors["ThemeTextSubBrush"]  = ThemeTextSubBrush;
+            colors["ThemeTextTertiaryBrush"] = ThemeTextTertiaryBrush;
+            colors["NavButtonMainBrush"] = NavButtonMainBrush;
+            colors["NavButtonSubBrush"]  = NavButtonSubBrush;
+            colors["CardBgBrush"]        = cardBg;
+            colors["CardTextMainBrush"] = ThemeTextMainBrush;
+            colors["CardTextSubBrush"] = ThemeTextSubBrush;
+            colors["ModCardBgBrush"]     = modCardBg;
+            colors["ControlBgBrush"]     = controlBg;
+            colors["ControlHoverBgBrush"]    = controlHoverBg;
+            colors["ControlPressedBgBrush"] = controlPressedBg;
 
-            var colors = Avalonia.Application.Current.Resources;
-            Avalonia.Media.SolidColorBrush Tint(byte alpha) => new(Avalonia.Media.Color.FromArgb(
-                alpha, parsedSvgColor.R, parsedSvgColor.G, parsedSvgColor.B));
             colors["WelcomeStatusBgBrush"] = cardBg;
             colors["ShellSidebarBrush"] = SidebarBackground;
             colors["ShellContentBrush"] = ContentBackground;
@@ -644,74 +584,69 @@ public partial class MainWindowViewModel : ObservableObject
             colors["NavPressedBrush"] = Tint(42);
             colors["SoftSuccessBrush"] = Avalonia.Media.SolidColorBrush.Parse("#72DEC0");
             colors["SoftDangerBrush"] = Avalonia.Media.SolidColorBrush.Parse("#FF8B9E");
-            colors["PageTitleGradientBrush"] = new Avalonia.Media.LinearGradientBrush
+            colors["AccentBorderBrush"] = Tint(82);
+            colors["AccentWashBrush"] = new Avalonia.Media.LinearGradientBrush
             {
                 StartPoint = new Avalonia.RelativePoint(0, 0, Avalonia.RelativeUnit.Relative),
-                EndPoint = new Avalonia.RelativePoint(1, 0, Avalonia.RelativeUnit.Relative),
-                GradientStops = new Avalonia.Media.GradientStops
+                EndPoint = new Avalonia.RelativePoint(1, 0.7, Avalonia.RelativeUnit.Relative),
+                GradientStops =
                 {
-                    new Avalonia.Media.GradientStop(Avalonia.Media.Color.Parse("#FFB4D0"), 0),
-                    new Avalonia.Media.GradientStop(defaultAccentColor, 1)
+                    new Avalonia.Media.GradientStop(Shade(41), 0),
+                    new Avalonia.Media.GradientStop(Shade(8), 1)
                 }
             };
 
-            // 全局主题高亮色 (供打勾框、滑动条、进度条使用) - 现在固定为粉色
-            Avalonia.Application.Current.Resources["ThemeAccentBrush"] = accentBrush;
-            Avalonia.Application.Current.Resources["ThemeAccentBrushPointerOver"] = accentHoverBrush;
-            Avalonia.Application.Current.Resources["ThemeAccentBrushPressed"] = accentPressedBrush;
-
-            // 自定义 SVG 图标颜色 (由“主题颜色”控制)
-            Avalonia.Application.Current.Resources["SvgIconBrush"] = svgIconBrush;
-            Avalonia.Application.Current.Resources["SvgIconHoverBrush"] = svgIconHoverBrush;
-            Avalonia.Application.Current.Resources["SvgIconPressedBrush"] = svgIconPressedBrush;
+            // 控件和图标共用同一组主题色
+            colors["ThemeAccentBrush"] = colors["SvgIconBrush"] = accentBrush;
+            colors["ThemeAccentBrushPointerOver"] = colors["SvgIconHoverBrush"] = accentHoverBrush;
+            colors["ThemeAccentBrushPressed"] = colors["SvgIconPressedBrush"] = accentPressedBrush;
 
             // 根据主题色亮度自动计算对比色（黑或白），用于按钮文字
-            var luminance = 0.299 * parsedSvgColor.R + 0.587 * parsedSvgColor.G + 0.114 * parsedSvgColor.B;
+            var luminance = 0.299 * accent.R + 0.587 * accent.G + 0.114 * accent.B;
             var contrastColor = luminance > 150
                 ? Avalonia.Media.Color.Parse("#190F18")
                 : Avalonia.Media.Color.Parse("#FFFFFF");
-            Avalonia.Application.Current.Resources["SvgIconContrastBrush"] = new Avalonia.Media.SolidColorBrush(contrastColor);
+            colors["SvgIconContrastBrush"] = new Avalonia.Media.SolidColorBrush(contrastColor);
 
             // 让滑动条滑块也跟随主题色
-            Avalonia.Application.Current.Resources["ScrollBarThumbFill"] = Tint(145);
-            Avalonia.Application.Current.Resources["ScrollBarThumbFillPointerOver"] = svgIconHoverBrush;
-            Avalonia.Application.Current.Resources["ScrollBarThumbFillPressed"] = svgIconPressedBrush;
+            colors["ScrollBarThumbFill"] = Tint(145);
+            colors["ScrollBarThumbFillPointerOver"] = accentHoverBrush;
+            colors["ScrollBarThumbFillPressed"] = accentPressedBrush;
 
             // 让下拉菜单选中/悬停高亮色也跟随主题色
-            Avalonia.Application.Current.Resources["ComboBoxItemBackgroundPointerOver"] = Tint(30);
-            Avalonia.Application.Current.Resources["ComboBoxItemBackgroundSelected"] = Tint(48);
-            Avalonia.Application.Current.Resources["ComboBoxItemBackgroundSelectedPointerOver"] = Tint(62);
+            colors["ComboBoxItemBackgroundPointerOver"] = Tint(30);
+            colors["ComboBoxItemBackgroundSelected"] = Tint(48);
+            colors["ComboBoxItemBackgroundSelectedPointerOver"] = Tint(62);
 
             // 让下拉菜单项的文本颜色跟随“右侧面板文本颜色”
-            Avalonia.Application.Current.Resources["ComboBoxItemForeground"] = ThemeTextMainBrush;
-            Avalonia.Application.Current.Resources["ComboBoxItemForegroundPointerOver"] = ThemeTextMainBrush;
-            Avalonia.Application.Current.Resources["ComboBoxItemForegroundSelected"] = ThemeTextMainBrush;
-            Avalonia.Application.Current.Resources["ComboBoxItemForegroundSelectedPointerOver"] = ThemeTextMainBrush;
+            colors["ComboBoxItemForeground"] = ThemeTextMainBrush;
+            colors["ComboBoxItemForegroundPointerOver"] = ThemeTextMainBrush;
+            colors["ComboBoxItemForegroundSelected"] = ThemeTextMainBrush;
+            colors["ComboBoxItemForegroundSelectedPointerOver"] = ThemeTextMainBrush;
 
             // 让拉条 (Slider) 也跟随主题色
-            Avalonia.Application.Current.Resources["SliderTrackValueFill"] = svgIconBrush;
-            Avalonia.Application.Current.Resources["SliderTrackValueFillPointerOver"] = svgIconHoverBrush;
-            Avalonia.Application.Current.Resources["SliderTrackValueFillPressed"] = svgIconPressedBrush;
-            Avalonia.Application.Current.Resources["SliderThumbBackground"] = svgIconBrush;
-            Avalonia.Application.Current.Resources["SliderThumbBackgroundPointerOver"] = svgIconHoverBrush;
-            Avalonia.Application.Current.Resources["SliderThumbBackgroundPressed"] = svgIconPressedBrush;
+            colors["SliderTrackValueFill"] = accentBrush;
+            colors["SliderTrackValueFillPointerOver"] = accentHoverBrush;
+            colors["SliderTrackValueFillPressed"] = accentPressedBrush;
+            colors["SliderThumbBackground"] = accentBrush;
+            colors["SliderThumbBackgroundPointerOver"] = accentHoverBrush;
+            colors["SliderThumbBackgroundPressed"] = accentPressedBrush;
 
             // 让勾选框 (CheckBox) 也跟随主题色
-            Avalonia.Application.Current.Resources["CheckBoxCheckBackgroundFillChecked"] = svgIconBrush;
-            Avalonia.Application.Current.Resources["CheckBoxCheckBackgroundFillCheckedPointerOver"] = svgIconHoverBrush;
-            Avalonia.Application.Current.Resources["CheckBoxCheckBackgroundFillCheckedPressed"] = svgIconPressedBrush;
-            Avalonia.Application.Current.Resources["CheckBoxCheckBackgroundStrokeChecked"] = svgIconBrush;
-            Avalonia.Application.Current.Resources["CheckBoxCheckBackgroundStrokeCheckedPointerOver"] = svgIconHoverBrush;
-            Avalonia.Application.Current.Resources["CheckBoxCheckBackgroundStrokeCheckedPressed"] = svgIconPressedBrush;
-            Avalonia.Application.Current.Resources["CheckBoxCheckBackgroundFillIndeterminate"] = svgIconBrush;
-            Avalonia.Application.Current.Resources["CheckBoxCheckBackgroundFillIndeterminatePointerOver"] = svgIconHoverBrush;
-            Avalonia.Application.Current.Resources["CheckBoxCheckBackgroundFillIndeterminatePressed"] = svgIconPressedBrush;
-        }
+            colors["CheckBoxCheckBackgroundFillChecked"] = accentBrush;
+            colors["CheckBoxCheckBackgroundFillCheckedPointerOver"] = accentHoverBrush;
+            colors["CheckBoxCheckBackgroundFillCheckedPressed"] = accentPressedBrush;
+            colors["CheckBoxCheckBackgroundStrokeChecked"] = accentBrush;
+            colors["CheckBoxCheckBackgroundStrokeCheckedPointerOver"] = accentHoverBrush;
+            colors["CheckBoxCheckBackgroundStrokeCheckedPressed"] = accentPressedBrush;
+            colors["CheckBoxCheckBackgroundFillIndeterminate"] = accentBrush;
+            colors["CheckBoxCheckBackgroundFillIndeterminatePointerOver"] = accentHoverBrush;
+            colors["CheckBoxCheckBackgroundFillIndeterminatePressed"] = accentPressedBrush;
 
-        // 同步 Fluent 主题变体
-        if (Avalonia.Application.Current != null)
-        {
-            Avalonia.Application.Current.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+            app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+            var fluent = app.Styles.OfType<Avalonia.Themes.Fluent.FluentTheme>().FirstOrDefault();
+            if (fluent != null && fluent.Palettes.TryGetValue(Avalonia.Styling.ThemeVariant.Dark, out var palette))
+                palette.Accent = accent;
         }
     }
 
@@ -761,11 +696,6 @@ public partial class MainWindowViewModel : ObservableObject
     public void UpdateFontFamily()
     {
         CurrentFontFamily = AppFonts.Resolve(_configService?.Config.CustomFontFamily);
-    }
-
-    public void UpdateNavButtonLetterSpacing()
-    {
-        NavButtonLetterSpacing = _configService?.Config?.NavButtonLetterSpacing ?? 0.0;
     }
 
     public void UpdateBackgroundBlurRadius()
@@ -1263,16 +1193,6 @@ public partial class MainWindowViewModel : ObservableObject
         CleanupCurrentPage();
 
         var vm = Ioc.Default.GetRequiredService<OnlineLobbyViewModel>();
-        CurrentPage = vm;
-        await vm.InitializeAsync(_currentPageCts!.Token);
-    }
-
-    [RelayCommand]
-    private async Task NavigateToChartUploadAsync()
-    {
-        CleanupCurrentPage();
-
-        var vm = Ioc.Default.GetRequiredService<ChartUploadViewModel>();
         CurrentPage = vm;
         await vm.InitializeAsync(_currentPageCts!.Token);
     }

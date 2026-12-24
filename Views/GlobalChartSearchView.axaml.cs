@@ -14,45 +14,52 @@ public partial class GlobalChartSearchView : UserControl
 
     private async void OpenLobby()
     {
-        if (_lobbyLifetime != null || _currentVm?.HasSearched == true) return;
+        if (ExploreHost.Content != null || _currentVm?.HasSearched == true) return;
         var vm = Ioc.Default.GetRequiredService<TimingZoneViewModel>().CreateLobby();
         var view = new TimingZoneView { DataContext = vm };
-        view.Back += CloseLobby;
+        view.Back += CloseSubpage;
         _lobbyLifetime = new();
         SearchList.IsVisible = false;
-        LobbyHost.Content = view;
-        LobbyHost.IsVisible = true;
+        ExploreHost.Content = view;
+        ExploreHost.IsVisible = true;
         await vm.StartLobbyAsync(Explore.FirstPage, _lobbyLifetime.Token);
     }
 
-    private void CloseLobby()
+    private void CloseSubpage()
     {
-        if (_lobbyLifetime == null) return;
-        _lobbyLifetime.Cancel();
-        _lobbyLifetime.Dispose();
+        if (ExploreHost.Content == null) return;
+        _lobbyLifetime?.Cancel();
+        _lobbyLifetime?.Dispose();
         _lobbyLifetime = null;
-        if (LobbyHost.Content is TimingZoneView view)
+        if (ExploreHost.Content is TimingZoneView view)
         {
-            view.Back -= CloseLobby;
+            view.Back -= CloseSubpage;
             (view.DataContext as TimingZoneViewModel)?.StopLobbyPreview();
         }
-        LobbyHost.Content = null;
-        LobbyHost.IsVisible = false;
+        ExploreHost.Content = null;
+        ExploreHost.IsVisible = false;
         SearchList.IsVisible = true;
     }
 
     private void OpenChart(Models.TimingZoneChart chart) => Details.Open(chart, SearchList);
 
+    private void OpenResult(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: Models.GlobalChartSearchResult { ZoneChart: { } chart } }) return;
+        _currentVm?.StopPlayback();
+        OpenChart(chart);
+    }
+
     public GlobalChartSearchView()
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
-        Unloaded += (_, _) => CloseLobby();
+        Unloaded += (_, _) => CloseSubpage();
     }
 
     private void OnDataContextChanged(object? sender, System.EventArgs e)
     {
-        CloseLobby();
+        CloseSubpage();
         if (_currentVm != null)
             _currentVm.PropertyChanged -= OnVmPropertyChanged;
 
@@ -66,7 +73,7 @@ public partial class GlobalChartSearchView : UserControl
         if (_currentVm == null)
             return;
         if (e.PropertyName == nameof(GlobalChartSearchViewModel.HasSearched) && _currentVm.HasSearched)
-            CloseLobby();
+            CloseSubpage();
 
         if (e.PropertyName == nameof(GlobalChartSearchViewModel.RequestedScrollY) ||
             e.PropertyName == nameof(GlobalChartSearchViewModel.CurrentPage))
@@ -78,40 +85,6 @@ public partial class GlobalChartSearchView : UserControl
                     sv.Offset = new Avalonia.Vector(sv.Offset.X, 0);
             }, Avalonia.Threading.DispatcherPriority.Background);
         }
-
-        if (e.PropertyName == nameof(GlobalChartSearchViewModel.IsEditingPageNumber) && _currentVm.IsEditingPageNumber)
-        {
-            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-            {
-                var tb = this.FindControl<TextBox>("PageJumpTextBox");
-                if (tb != null)
-                {
-                    tb.Focus();
-                    tb.SelectAll();
-                }
-            }, Avalonia.Threading.DispatcherPriority.Loaded);
-        }
-    }
-
-    private async void OnSearchBoxKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter && DataContext is GlobalChartSearchViewModel vm)
-        {
-            e.Handled = true;
-            await vm.SearchCommand.ExecuteAsync(null);
-        }
-    }
-
-    private void OnPageNumberClick(object? sender, PointerPressedEventArgs e)
-    {
-        if (DataContext is GlobalChartSearchViewModel vm)
-            vm.StartEditPageCommand.Execute(null);
-    }
-
-    private void OnPageJumpLostFocus(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is GlobalChartSearchViewModel vm)
-            vm.JumpPageCommand.Execute(null);
     }
 
     private void OnBackgroundPointerPressed(object? sender, PointerPressedEventArgs e)

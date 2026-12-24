@@ -180,77 +180,37 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid RowDefinitions="Auto,*" PointerPressed="OnBackgroundPointerPressed" Background="Transparent">
-        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,20">
-        <StackPanel Orientation="Horizontal" Spacing="8">
-            <StackPanel Orientation="Horizontal" Spacing="11" VerticalAlignment="Center">
-                <PathIcon Classes="PageMark"/>
-                <TextBlock IsVisible="{Binding !IsDownloadPage}" Text="{Binding [Str_148], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold"
-                           Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                <TextBlock IsVisible="{Binding IsDownloadPage}" Text="{Binding [Nav_ModDownload], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold"
-                           Foreground="{DynamicResource ThemeTextMainBrush}"/>
-            </StackPanel>
-            <Border CornerRadius="8" Background="{DynamicResource AccentSoftBrush}" Padding="9,3" VerticalAlignment="Center"
-                    IsVisible="{Binding !IsLoading}">
-                <TextBlock Text="{Binding ModCount}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ThemeAccentBrush}"/>
-            </Border>
-        <Button Theme="{StaticResource RobustPlainIconBtn}"
-                IsVisible="{Binding ShowDismissUpdateNoticeButton}"
-                Command="{Binding DismissUpdateNoticeCommand}"
-                VerticalAlignment="Center"
-                Margin="8,0,10,0"
-                ToolTip.Tip="{Binding [Str_172], Source={x:Static i18n:I18nService.Instance}}">
-            <PathIcon Foreground="{DynamicResource SvgIconBrush}" Width="20" Height="20"
-                      Data="M805.651749 170.130286a37.668571 37.668571 0 0 1 32.694857 17.92 430.811429 430.811429 0 0 1 61.732571 212.626285l0.146286 11.483429v282.989714l111.323428 93.915429c25.380571 21.430857 11.190857 61.44-21.138285 64.146286l-3.364572 0.146285H717.36832C693.084891 951.149714 611.311177 1024 512.56832 1024c-98.742857 0-180.443429-72.850286-204.8-170.642286H188.033463a37.083429 37.083429 0 0 1-37.376-34.816 36.864 36.864 0 0 1 33.792-38.180571l3.584-0.146286h698.368l-48.128-40.667428a37.083429 37.083429 0 0 1-12.8-24.137143l-0.219429-3.510857V412.16c0-67.437714-18.066286-131.876571-51.419428-186.806857a35.84 35.84 0 0 1-0.438857-36.571429 37.595429 37.595429 0 0 1 32.256-18.651428z m-166.253715 683.154285l-253.513143 0.073143C406.730606 910.994286 456.24832 950.857143 512.56832 950.857143c56.32 0 105.910857-39.862857 126.756571-97.499429zM837.322606 33.938286c14.774857 13.019429 16.530286 35.108571 4.022857 50.176l-2.633143 2.779428L64.714606 842.605714a38.107429 38.107429 0 0 1-51.785143 1.462857 35.986286 35.986286 0 0 1-3.803429-50.395428l2.56-2.779429L785.756891 35.108571a38.180571 38.180571 0 0 1 51.565715-1.243428zM514.762606 0c58.221714 0 114.688 13.897143 166.034285 40.155429a36.132571 36.132571 0 0 1 15.067429 48.932571 37.888 37.888 0 0 1-49.737143 15.798857A287.451429 287.451429 0 0 0 514.689463 73.142857c-168.228571 0-306.541714 146.724571-310.491429 330.971429l-0.073143 8.045714v140.361143a36.937143 36.937143 0 0 1-35.693714 36.571428 37.156571 37.156571 0 0 1-39.058286-33.060571l-0.146285-3.510857V412.16C129.226606 185.270857 300.892891 0 514.689463 0z"/>
-        </Button>
+    <Grid RowDefinitions="Auto,Auto,*" PointerPressed="OnBackgroundPointerPressed" Background="Transparent">
+        <StackPanel Orientation="Horizontal" Spacing="11" Margin="0,0,0,16">
+            <PathIcon Classes="PageMark"/>
+            <TextBlock IsVisible="{Binding !IsDownloadPage}" Text="{Binding [Str_148], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold"
+                       Foreground="{DynamicResource ThemeTextMainBrush}"/>
+            <TextBlock IsVisible="{Binding IsDownloadPage}" Text="{Binding [Nav_ModDownload], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold"
+                       Foreground="{DynamicResource ThemeTextMainBrush}"/>
         </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <TextBox Text="{Binding SearchText}" Classes="ExpandableSearch"
-                         Watermark="{Binding [Str_340], Source={x:Static i18n:I18nService.Instance}}"
-                         Classes.HasText="{Binding SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                         FontSize="13" VerticalAlignment="Center" Padding="10,7" ContextFlyout="{x:Null}">
-                    <TextBox.Styles>
-                        <Style Selector="TextBox.ExpandableSearch">
-                            <Setter Property="Width" Value="214"/>
-                            <Setter Property="Transitions">
-                                <Transitions>
-                                    <DoubleTransition Property="Width" Duration="0:0:0.22" Easing="CubicEaseOut"/>
-                                </Transitions>
-                            </Setter>
-                        </Style>
-                        <Style Selector="TextBox.ExpandableSearch:focus, TextBox.ExpandableSearch.HasText">
-                            <Setter Property="Width" Value="262"/>
-                        </Style>
-                    </TextBox.Styles>
-                    <TextBox.InnerRightContent>
-                        <Border Background="Transparent" 
-                                PointerPressed="OnSearchIconPointerPressed" 
-                                Cursor="Hand" 
-                                ToolTip.Tip="{Binding [Str_038], Source={x:Static i18n:I18nService.Instance}}" 
-                                VerticalAlignment="Center" 
-                                Padding="8">
-                            <PathIcon Data="M415.59889935 818.40673751c-103.69194019 0-207.38388041-39.48836529-286.31642412-118.42090898-157.86508737-157.87981634-157.86508737-414.78248979 0-572.66230613 157.85035841-157.85035841 414.76776082-157.90927428 572.64757719 0 157.86508737 157.87981634 157.86508737 414.78248979 0 572.66230613-78.93254368 78.93254368-182.63921287 118.42090898-286.33115307 118.42090898z m0-725.22496474c-82.09927197 0-164.21327292 31.25487175-226.70828746 93.74988629-125.00475803 125.00475803-125.00475803 328.44127481 0 453.44603281 125.01948701 124.9753001 328.41181686 125.03421596 453.43130386 0 125.00475803-125.00475803 125.00475803-328.44127481 0-453.44603281-62.5097435-62.49501453-144.60901547-93.74988627-226.7230164-93.74988629z M973.48804978 1013.69813456c-10.78160515 0-21.57793927-4.10938229-29.79670383-12.34287584L658.31757585 715.95203069c-16.46698708-16.46698708-16.46698708-43.14114955 0-59.60813666s43.14114955-16.46698708 59.60813665 0l285.37377009 285.38849908c16.46698708 16.46698708 16.46698708 43.14114955 0 59.60813663a42.07329932 42.07329932 0 0 1-29.81143281 12.35760482z"
-                                      Width="16" Height="16" Foreground="{DynamicResource SvgIconBrush}"/>
-                        </Border>
-                    </TextBox.InnerRightContent>
-                </TextBox>
-                
-                <Button IsVisible="{Binding !IsDownloadPage}" Classes="ToolbarActionBtn"
-                        Click="OnImportClick"
-                        ToolTip.Tip="{Binding [Str_173], Source={x:Static i18n:I18nService.Instance}}">
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+            <controls:ListSearchBox FilterCommand="{Binding RefreshListCommand}" Text="{Binding SearchText, Mode=TwoWay}" Watermark="{Binding [Str_340], Source={x:Static i18n:I18nService.Instance}}"/>
+            <StackPanel Grid.Column="1" IsVisible="{Binding !IsDownloadPage}" Classes="listActions">
+                <Button Classes="ToolbarActionBtn"
+                        IsVisible="{Binding ShowDismissUpdateNoticeButton}"
+                        Command="{Binding DismissUpdateNoticeCommand}"
+                        VerticalAlignment="Center"
+                        ToolTip.Tip="{Binding [Str_172], Source={x:Static i18n:I18nService.Instance}}">
+                    <PathIcon Foreground="{DynamicResource SvgIconBrush}" Width="20" Height="20"
+                              Data="M805.651749 170.130286a37.668571 37.668571 0 0 1 32.694857 17.92 430.811429 430.811429 0 0 1 61.732571 212.626285l0.146286 11.483429v282.989714l111.323428 93.915429c25.380571 21.430857 11.190857 61.44-21.138285 64.146286l-3.364572 0.146285H717.36832C693.084891 951.149714 611.311177 1024 512.56832 1024c-98.742857 0-180.443429-72.850286-204.8-170.642286H188.033463a37.083429 37.083429 0 0 1-37.376-34.816 36.864 36.864 0 0 1 33.792-38.180571l3.584-0.146286h698.368l-48.128-40.667428a37.083429 37.083429 0 0 1-12.8-24.137143l-0.219429-3.510857V412.16c0-67.437714-18.066286-131.876571-51.419428-186.806857a35.84 35.84 0 0 1-0.438857-36.571429 37.595429 37.595429 0 0 1 32.256-18.651428z m-166.253715 683.154285l-253.513143 0.073143C406.730606 910.994286 456.24832 950.857143 512.56832 950.857143c56.32 0 105.910857-39.862857 126.756571-97.499429zM837.322606 33.938286c14.774857 13.019429 16.530286 35.108571 4.022857 50.176l-2.633143 2.779428L64.714606 842.605714a38.107429 38.107429 0 0 1-51.785143 1.462857 35.986286 35.986286 0 0 1-3.803429-50.395428l2.56-2.779429L785.756891 35.108571a38.180571 38.180571 0 0 1 51.565715-1.243428zM514.762606 0c58.221714 0 114.688 13.897143 166.034285 40.155429a36.132571 36.132571 0 0 1 15.067429 48.932571 37.888 37.888 0 0 1-49.737143 15.798857A287.451429 287.451429 0 0 0 514.689463 73.142857c-168.228571 0-306.541714 146.724571-310.491429 330.971429l-0.073143 8.045714v140.361143a36.937143 36.937143 0 0 1-35.693714 36.571428 37.156571 37.156571 0 0 1-39.058286-33.060571l-0.146285-3.510857V412.16C129.226606 185.270857 300.892891 0 514.689463 0z"/>
+                </Button>
+                <Button Classes="ToolbarActionBtn" Click="OnImportClick" IsVisible="{Binding !IsDownloadPage}"
+                    AutomationProperties.Name="{Binding [Str_173], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_173], Source={x:Static i18n:I18nService.Instance}}">
                     <Path Classes="ActionGlyph" Data="{StaticResource ActionImport}"/>
                 </Button>
-                
-                <Button IsVisible="{Binding !IsDownloadPage}" Classes="ToolbarActionBtn"
-                        Command="{Binding OpenFolderCommand}"
-                        ToolTip.Tip="{Binding [Str_174], Source={x:Static i18n:I18nService.Instance}}">
+                <Button Classes="ToolbarActionBtn" Command="{Binding OpenFolderCommand}" IsVisible="{Binding !IsDownloadPage}"
+                    AutomationProperties.Name="{Binding [Str_174], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_174], Source={x:Static i18n:I18nService.Instance}}">
                     <Path Classes="ActionGlyph" Data="{StaticResource ActionFolder}"/>
                 </Button>
-                
             </StackPanel>
         </Grid>
 
-        <Grid Grid.Row="1">
+        <Grid Grid.Row="2">
             <!-- 加载态 -->
             <controls:ActivitySpinner IsVisible="{Binding IsLoading}" Width="30" Height="30"
                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -297,7 +257,7 @@
                             </MultiBinding>
                         </TextBlock.IsVisible>
                     </TextBlock>
-                    <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsListEmpty}" Margin="-6,-6,0,0">
+                    <ScrollViewer controls:ListPosition.ResetOn="{Binding SearchText}" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsListEmpty}" Margin="-6,-6,0,0">
                         <ItemsControl ItemsSource="{Binding Mods}" Margin="0,0,6,0">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -444,6 +404,14 @@
                                                                    IsVisible="{Binding IsIncompatible}" Foreground="{DynamicResource SoftDangerBrush}"/>
                                                     </WrapPanel>
                                                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" IsVisible="{Binding !IsPendingDelete}">
+                                                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center"
+                                                                    IsVisible="{Binding FilePath, Converter={x:Static StringConverters.IsNullOrEmpty}}"
+                                                                    ToolTip.Tip="{Binding [Mods_DownloadCount], Source={x:Static i18n:I18nService.Instance}}">
+                                                            <PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="#86CDF5"
+                                                                      Data="F0 M6 21 A6 6 0 0 1 5 9 A7.5 7.5 0 0 1 19.5 10 A5.5 5.5 0 0 1 18.5 21 Z M11 8 H13 V14 H16.5 L12 18.5 L7.5 14 H11 Z"/>
+                                                            <TextBlock Text="{Binding DownloadCountText}" VerticalAlignment="Center" FontSize="13"
+                                                                       FontWeight="SemiBold" Foreground="{DynamicResource CardTextSubBrush}"/>
+                                                        </StackPanel>
                                                         <controls:ActivitySpinner IsVisible="{Binding IsDownloading}" Width="22" Height="22" Margin="33,6"/>
                                                         <StackPanel Orientation="Horizontal" IsVisible="{Binding !IsDownloading}">
                                                             <Button Classes="ModAction ModInstall" Classes.Installed="{Binding DownloadListIsUpToDate}"

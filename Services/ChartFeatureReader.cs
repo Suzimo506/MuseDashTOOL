@@ -10,9 +10,18 @@ internal static class ChartFeatureReader
 {
     private const int MaxBmsBytes = 3 * 1024 * 1024;
 
-    internal static ChartFeatures Read(ZipArchive archive, List<string> labels)
+    internal static string? SceneId(string? raw)
     {
-        ChartFeatures flags = default;
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        var id = raw.AsSpan().Trim();
+        if (id.StartsWith("scene_", StringComparison.OrdinalIgnoreCase)) id = id[6..];
+        return int.TryParse(id, out int n) && n is >= 1 and <= 12 ? $"scene_{n:00}" : null;
+    }
+
+    internal static ChartFeatures Read(ZipArchive archive, List<string> labels, HashSet<string> scenes,
+        ChartFeatures? cachedFeatures = null)
+    {
+        ChartFeatures flags = cachedFeatures ?? default;
         for (var i = labels.Count - 1; i >= 0; --i)
         {
             var marker = ChartFeatures.Marker(labels[i]);
@@ -29,23 +38,33 @@ internal static class ChartFeatureReader
                 flags = flags with { HasVideo = true };
             else if (name.EndsWith(".talk", StringComparison.OrdinalIgnoreCase))
                 flags = flags with { HasTalk = true };
-            else if (!flags.HasTiming && name.EndsWith(".bms", StringComparison.OrdinalIgnoreCase)
-                     && entry.Length <= MaxBmsBytes && HasTiming(entry))
+            else if (name.EndsWith(".bms", StringComparison.OrdinalIgnoreCase)
+                     && entry.Length <= MaxBmsBytes && ReadMap(entry, scenes, cachedFeatures.HasValue || flags.HasTiming))
                 flags = flags with { HasTiming = true };
         }
         return flags;
     }
 
-    private static bool HasTiming(ZipArchiveEntry entry)
+    private static bool ReadMap(ZipArchiveEntry entry, HashSet<string> scenes, bool headerOnly)
     {
-        // 先按字节找轨道，普通谱面不生成 BMS 字符串，也不解压图片和音频。
-        var buffer = ArrayPool<byte>.Shared.Rent((int)entry.Length);
+        // Old indexes already have Timing flags. Only inflate the header to backfill scenes.
+        int headerLength = Math.Min((int)entry.Length, 4096);
+        int length = headerOnly ? headerLength : (int)entry.Length;
+        var buffer = ArrayPool<byte>.Shared.Rent(length);
         try
         {
             using var stream = entry.Open();
-            var bytes = buffer.AsSpan(0, (int)entry.Length);
+            var bytes = buffer.AsSpan(0, length);
             stream.ReadExactly(bytes);
-            if (bytes.IndexOf("#BMD_TRACK"u8) < 0 && bytes.IndexOf("#bmd_track"u8) < 0) return false;
+            // The map header may override info.json independently for each difficulty.
+            foreach (var raw in Encoding.UTF8.GetString(bytes[..headerLength]).AsSpan().EnumerateLines())
+            {
+                var line = raw.Trim().TrimStart('\uFEFF');
+                if (!line.StartsWith("#GENRE", StringComparison.OrdinalIgnoreCase)) continue;
+                if (SceneId(line[6..].ToString()) is { } scene) scenes.Add(scene);
+                break;
+            }
+            if (headerOnly || (bytes.IndexOf("#BMD_TRACK"u8) < 0 && bytes.IndexOf("#bmd_track"u8) < 0)) return false;
             var rates = new Dictionary<(int, int, double), double>();
             foreach (var raw in Encoding.UTF8.GetString(bytes).AsSpan().EnumerateLines())
             {

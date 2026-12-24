@@ -131,7 +131,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </StackPanel>
-                    <StackPanel Spacing="6">
+                    <StackPanel Spacing="6" IsVisible="{Binding ShowTags}">
                         <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="10">
                             <TextBlock Classes="section" Text="{Binding [Tag_Title], Source={x:Static i18n:I18nService.Instance}}"/>
                             <TextBlock Grid.Column="1" Text="{Binding Picker.Count, StringFormat='{}{0}/4'}" FontSize="12" VerticalAlignment="Center"
@@ -143,8 +143,8 @@
                                     <TextBlock FontSize="13" IsVisible="{Binding Picker.Expanded}" Text="{Binding [Tag_Less], Source={x:Static i18n:I18nService.Instance}}"/>
                                 </Panel>
                             </Button>
-                            <TextBox Grid.Column="3" Height="34" MinHeight="32" Width="180" CornerRadius="9" FontSize="13" MaxLength="24"
-                                     VerticalContentAlignment="Center" Padding="10,4" Text="{Binding Picker.Input, Mode=TwoWay}"
+                            <controls:ListSearchBox Grid.Column="3" Height="36" MinHeight="36" Width="220" FontSize="13" MaxLength="24"
+                                     FilterCommand="{Binding Picker.RefreshCommand}" Text="{Binding Picker.Input, Mode=TwoWay}"
                                      Watermark="{Binding [Zone_FilterTagSearch], Source={x:Static i18n:I18nService.Instance}}"/>
                         </Grid>
                         <ItemsControl Classes="tagList" ItemsSource="{Binding Picker.Choices}">

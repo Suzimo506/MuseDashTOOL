@@ -9,6 +9,11 @@ sealed class Program
     [STAThread]
     public static void Main(string[] args)
     {
+#if !DEBUG
+        // Avoid leaking legacy diagnostic messages into redirected console logs.
+        Console.SetOut(System.IO.TextWriter.Null);
+        Console.SetError(System.IO.TextWriter.Null);
+#endif
         if (args is ["--web", ..])
         {
             if (args.Length != 2 || !Services.DeepLinkService.ProfileLink(args[1], out _) &&
@@ -63,7 +68,7 @@ sealed class Program
                 var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MdModManager");
                 Directory.CreateDirectory(directory);
                 var marker = Path.Combine(directory, "angle-startup.pending");
-                using var file = File.Open(marker, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                if (!TryMarkRendererStartup(marker)) return SoftwareRendering();
                 _pendingRenderer = marker;
                 return new Win32PlatformOptions
                 {
@@ -78,12 +83,31 @@ sealed class Program
                 Console.WriteLine($"Using software rendering: {ex.Message}");
             }
         }
-        return new Win32PlatformOptions
-        {
-            RenderingMode = [Win32RenderingMode.Software],
-            CompositionMode = [Win32CompositionMode.RedirectionSurface]
-        };
+        return SoftwareRendering();
     }
+
+    private static bool TryMarkRendererStartup(string marker)
+    {
+        // 启动失败只让同一构建回退，更新后允许重新尝试硬件渲染
+        var build = typeof(Program).Module.ModuleVersionId.ToByteArray();
+        using var file = File.Open(marker, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        Span<byte> previous = stackalloc byte[16];
+        if (file.Length == previous.Length)
+        {
+            file.ReadExactly(previous);
+            if (previous.SequenceEqual(build)) return false;
+        }
+        file.SetLength(0);
+        file.Position = 0;
+        file.Write(build);
+        return true;
+    }
+
+    private static Win32PlatformOptions SoftwareRendering() => new()
+    {
+        RenderingMode = [Win32RenderingMode.Software],
+        CompositionMode = [Win32CompositionMode.RedirectionSurface]
+    };
 
     internal static void RendererReady()
     {

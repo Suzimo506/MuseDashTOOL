@@ -19,6 +19,28 @@ public static class CustomChartMigrationService
         LegacyChartSource.FindFolder(gamePath) is { } root &&
         ChartFolderNames.Any(folderName => Directory.Exists(Path.Combine(root, folderName)));
 
+    internal static bool HasSetupMigration(string gamePath)
+    {
+        var options = new EnumerationOptions { RecurseSubdirectories=true, AttributesToSkip=FileAttributes.ReparsePoint, IgnoreInaccessible=true };
+        try
+        {
+            if (LegacyChartSource.FindFolder(gamePath) is { } root)
+                foreach (var name in ChartFolderNames)
+                {
+                    var folder=Path.Combine(root,name);
+                    if (Directory.Exists(folder) && Directory.EnumerateFiles(folder,"*",options).Any()) return true;
+                }
+            return Directory.EnumerateFiles(gamePath,"*.bms",options)
+                .Select(Path.GetDirectoryName).Any(dir => dir!=null && !dir.Equals(gamePath,StringComparison.OrdinalIgnoreCase)
+                    && !dir.Equals(Path.Combine(gamePath,"Custom_Albums"),StringComparison.OrdinalIgnoreCase) && HasDirectChartMetadata(dir));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            RuntimeLog.Write("ChartMigration",ex.Message);
+            return false;
+        }
+    }
+
     public static Task<CustomChartMigrationResult> ConvertLegacyChartsAsync(string gamePath) =>
         RunMigrationAsync(() => Migrate(gamePath));
 

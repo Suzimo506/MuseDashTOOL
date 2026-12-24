@@ -207,6 +207,14 @@ public partial class LocalMod : ObservableObject
 
     /// <summary>对应的 ModLinks 远端信息（null = 本地独有，不在 ModLinks 中）</summary>
     public ModInfo? RemoteInfo { get; set; }
+    public string DownloadCountText => RemoteInfo?.DownloadCount?.ToString("N0") ?? "—";
+
+    internal void SetDownloadCount(long count)
+    {
+        if (RemoteInfo == null || RemoteInfo.DownloadCount >= count) return;
+        RemoteInfo.DownloadCount = count;
+        OnPropertyChanged(nameof(DownloadCountText));
+    }
 
     /// <summary>
     /// 只有当远端版本严格大于本地版本时才判定为有更新。

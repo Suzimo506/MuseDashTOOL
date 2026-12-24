@@ -5,19 +5,19 @@
         <Border Width="68" Height="68" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,2,0"
                 ClipToBounds="True" CornerRadius="34" Background="#2B2336" BorderBrush="#B3FFFFFF" BorderThickness="1.5"
                 IsVisible="{Binding Back, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" BoxShadow="0 3 8 #65000000">
-            <local:ZoneImage Url="{Binding Back}" Stretch="UniformToFill"/>
+            <local:ZoneImage ViewportOnly="True" Url="{Binding Back}" Stretch="UniformToFill"/>
         </Border>
         <Border Width="72" Height="72" Margin="1,-2,0,0" ClipToBounds="True" CornerRadius="36" Background="#302537"
                 IsVisible="{Binding Middle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                 BorderBrush="#DEFFFFFF" BorderThickness="1.5" BoxShadow="0 4 10 #90000000">
-            <local:ZoneImage Url="{Binding Middle}" Stretch="UniformToFill"/>
+            <local:ZoneImage ViewportOnly="True" Url="{Binding Middle}" Stretch="UniformToFill"/>
         </Border>
         <Border Width="78" Height="78" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="2,0,0,4"
                 ClipToBounds="True" CornerRadius="39" BorderBrush="#FFF2F7" BorderThickness="2"
                 Background="#322636" BoxShadow="0 5 12 #83000000">
             <Panel>
                 <local:AlbumSleeve Title="{Binding Title}"/>
-                <local:ZoneImage Url="{Binding Front}" Stretch="UniformToFill"/>
+                <local:ZoneImage ViewportOnly="True" Url="{Binding Front}" Stretch="UniformToFill"/>
             </Panel>
         </Border>
     </Panel>

@@ -9,12 +9,22 @@ namespace MdModManager.Views;
 public partial class PackSubmissionView : UserControl
 {
     public PackSubmissionView() => InitializeComponent();
-    private void RevealAddedTrack(object? sender, RoutedEventArgs e)
+    private async void ImportTracks(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not UploadPaneViewModel vm || sender is not Control row ||
-            vm.AddedTrack == null || row.DataContext != vm.AddedTrack) return;
-        vm.AddedTrack = null;
-        row.BringIntoView();
+        if (DataContext is not UploadPaneViewModel { CanPick:true, IsPack:true } vm ||
+            TopLevel.GetTopLevel(this) is not { } top) return;
+        try
+        {
+            var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = I18nService.Instance["Pack_Import"],
+                AllowMultiple = true,
+                FileTypeFilter = [new FilePickerFileType("MDM") { Patterns = ["*.mdm"] }]
+            });
+            if (files.Count > 0 && DataContext == vm)
+                await vm.ImportTracksAsync(files.Select(file => file.TryGetLocalPath() ?? "").ToArray());
+        }
+        catch (Exception) { vm.AccountStatus = I18nService.Instance["Pack_FileLimit"]; }
     }
 
     private async void ChooseCover(object? sender, RoutedEventArgs e)

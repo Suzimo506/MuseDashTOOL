@@ -8,11 +8,6 @@
              xmlns:models="using:MdModManager.Models"
              x:Class="MdModManager.Views.TimingZoneView"
              x:DataType="vm:TimingZoneViewModel">
-    <UserControl.Resources>
-        <DataTemplate x:Key="PackSleeve" x:DataType="vm:ZonePackCard">
-            <controls:PackStack/>
-        </DataTemplate>
-    </UserControl.Resources>
     <UserControl.Styles>
         <StyleInclude Source="/Views/Controls/ChartCardStyles.axaml"/>
         <Style Selector="TextBlock.DetailLabel">
@@ -25,34 +20,7 @@
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
-        <Style Selector="Button.zone, ToggleButton.zone">
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
-            <Setter Property="Padding" Value="14,6"/>
-            <Setter Property="MinHeight" Value="32"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <ContentPresenter Background="{TemplateBinding Background}" Foreground="{TemplateBinding Foreground}"
-                                      CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}"
-                                      Content="{TemplateBinding Content}" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
-                </ControlTemplate>
-            </Setter>
-        </Style>
-        <Style Selector="Button.zone.filter, ToggleButton.zone">
-            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource CardTextMainBrush}"/>
-        </Style>
-        <Style Selector="Button.zone:pointerover, ToggleButton.zone:pointerover, Button.zone.open">
-            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
-        </Style>
-        <Style Selector="Button.zone.chosen, ToggleButton.zone:checked">
-            <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
-        </Style>
+        <StyleInclude Source="/Views/Controls/ListToolbar.axaml"/>
         <Style Selector="TextBox.level">
             <Setter Property="Width" Value="65"/>
             <Setter Property="MaxLength" Value="5"/>
@@ -79,59 +47,40 @@
         <StackPanel IsVisible="{Binding IsLobby}" Orientation="Horizontal" Spacing="12" Margin="0,0,0,16">
             <Button Theme="{StaticResource ZoneBackButton}" Click="GoBack" Content="{Binding [Detail_Back], Source={x:Static i18n:I18nService.Instance}}"/>
             <PathIcon Data="M8 3A4 4 0 1 1 7.99 3M17 5A3 3 0 1 1 16.99 5M0 21V18Q0 13 8 13T16 18V21ZM15 13Q23 13 23 18V21H18V18Q18 15 15 13Z"
-                      Foreground="#86CDF5" Width="24" Height="22"/>
+                      Foreground="{DynamicResource ThemeAccentBrush}" Width="24" Height="22"/>
             <TextBlock VerticalAlignment="Center" Text="{Binding [Explore_Lobby], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}"/>
         </StackPanel>
-        <StackPanel Spacing="4" Margin="0,0,0,20" IsVisible="{Binding !IsLobby}">
-            <StackPanel Orientation="Horizontal" Spacing="11">
+            <StackPanel Orientation="Horizontal" Spacing="11" Margin="0,0,0,16" IsVisible="{Binding !IsLobby}">
                 <PathIcon Classes="PageMark"/>
                 <TextBlock Text="{Binding [Zone_Title], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}" TextTrimming="CharacterEllipsis" />
             </StackPanel>
-            <TextBlock IsVisible="{Binding !IsPacks}" Text="{Binding Status}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource ThemeTextSubBrush}"/>
-            <TextBlock IsVisible="{Binding IsPacks}" Text="{Binding [Zone_PacksStatus], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource ThemeTextSubBrush}"/>
-        </StackPanel>
-        <Grid Grid.Row="1" IsVisible="{Binding !IsLobby}" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,0,10">
-            <Border Margin="0,0,12,0" Background="{DynamicResource CardBgBrush}" CornerRadius="11" Padding="4" MinHeight="42"
-                    BorderBrush="{DynamicResource ShellOutlineBrush}" BorderThickness="1">
+        <Grid Grid.Row="1" IsVisible="{Binding !IsLobby}" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,0,0,12">
+            <controls:ListSearchBox IsVisible="{Binding !IsPacks}" MaxLength="100" IsReadOnly="{Binding IsLoading}" Text="{Binding SearchText, Mode=TwoWay}" Watermark="{Binding [Zone_Search], Source={x:Static i18n:I18nService.Instance}}"
+                    SubmitCommand="{Binding SearchCommand}" ResetCommand="{Binding ClearSearchCommand}"/>
+            <controls:ListSearchBox FilterCommand="{Binding SearchPacksCommand}" IsVisible="{Binding ShowPackSearch}" MaxLength="100" Text="{Binding PackQuery, Mode=TwoWay}" Watermark="{Binding [Zone_PackSearch], Source={x:Static i18n:I18nService.Instance}}" ResetCommand="{Binding ClearPackQueryCommand}"/>
+            <Button IsVisible="{Binding ShowPackBack}" Theme="{StaticResource ZoneBackButton}" HorizontalAlignment="Left"
+                    Command="{Binding ClosePackCommand}" Content="{Binding [Zone_PackBack], Source={x:Static i18n:I18nService.Instance}}"/>
+            <Border Classes="resourceSwitch" Grid.Column="1" Margin="12,0,0,0">
                 <UniformGrid Columns="2">
-                    <Button Classes="zone" Classes.chosen="{Binding !IsPacks}" HorizontalAlignment="Stretch"
+                    <Button Classes="resourceChoice" Classes.chosen="{Binding !IsPacks}" HorizontalAlignment="Stretch"
                             Command="{Binding ShowSinglesCommand}" Content="{Binding [Zone_Singles], Source={x:Static i18n:I18nService.Instance}}"/>
-                    <Button Classes="zone" Classes.chosen="{Binding IsPacks}" HorizontalAlignment="Stretch"
+                    <Button Classes="resourceChoice" Classes.chosen="{Binding IsPacks}" HorizontalAlignment="Stretch"
                             Command="{Binding ShowPacksCommand}" Content="{Binding [Zone_Packs], Source={x:Static i18n:I18nService.Instance}}"/>
                 </UniformGrid>
             </Border>
-            <TextBox Grid.Column="1" IsVisible="{Binding !IsPacks}" Text="{Binding SearchText}" Watermark="{Binding [Zone_Search], Source={x:Static i18n:I18nService.Instance}}" Padding="10,8" MinHeight="42" FontSize="14"
-                     MaxLength="100" VerticalAlignment="Center">
-                <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding SearchCommand}"/></TextBox.KeyBindings>
-                <TextBox.InnerLeftContent>
-                    <Button Theme="{StaticResource PagingIconBtn}" Command="{Binding SearchCommand}" Padding="0"
-                            AutomationProperties.Name="{Binding [Search_Go], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Search_Go], Source={x:Static i18n:I18nService.Instance}}">
-                        <PathIcon Data="M909.6 854.5L649.9 594.8C690.2 542.7 712 479 712 412c0-80.2-31.3-155.4-87.9-212.1C567.2 143.9 492.3 112 413 112s-154.2 31.9-211.1 88.9C145.5 257.5 114 332.7 114 412c0 79.3 31.3 154.5 88 211.4C259.3 680.3 334.4 712 413 712c67 0 130.6-21.8 182.7-62l259.7 259.6a8.2 8.2 0 0 0 11.6 0l42.6-42.6a8.2 8.2 0 0 0 0-11.5zM570.4 570.4C528 612.7 471.8 636 412 636s-116-23.3-158.4-65.6C211.3 528 188 471.8 188 412s23.3-116.1 65.6-158.4C296 211.3 352.2 188 412 188s116.1 23.2 158.4 65.6S636 352.2 636 412s-23.3 116.1-65.6 158.4z" Foreground="{DynamicResource ThemeTextTertiaryBrush}" Width="17" Height="17" Margin="12,0,0,0"/>
-                    </Button>
-                </TextBox.InnerLeftContent>
-                <TextBox.InnerRightContent><Button Command="{Binding ClearSearchCommand}" IsVisible="{Binding SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Theme="{StaticResource PagingIconBtn}" Margin="0,0,6,0" AutomationProperties.Name="{Binding [Search_Clear], Source={x:Static i18n:I18nService.Instance}}"><TextBlock Text="{Binding [Str_021], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource SvgIconBrush}"/></Button></TextBox.InnerRightContent>
-            </TextBox>
-            <TextBox Grid.Column="1" Grid.ColumnSpan="3" IsVisible="{Binding ShowPackSearch}" Text="{Binding PackQuery}"
-                     Watermark="{Binding [Zone_PackSearch], Source={x:Static i18n:I18nService.Instance}}"
-                     Padding="10,8" MinHeight="42" FontSize="14" MaxLength="100" VerticalAlignment="Center">
-                <TextBox.InnerLeftContent>
-                    <PathIcon Data="F0 M10 2A8 8 0 1 0 15 16L21 22L22.5 20.5L16.5 14.5A8 8 0 0 0 10 2ZM10 4A6 6 0 1 0 10.01 4Z"
-                              Foreground="{DynamicResource ThemeTextTertiaryBrush}" Width="17" Height="17" Margin="13,0,4,0"/>
-                </TextBox.InnerLeftContent>
-                <TextBox.InnerRightContent>
-                    <Button Command="{Binding ClearPackQueryCommand}" IsVisible="{Binding PackQuery, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                            Theme="{StaticResource PagingIconBtn}" Margin="0,0,6,0" AutomationProperties.Name="{Binding [Search_Clear], Source={x:Static i18n:I18nService.Instance}}">
-                        <TextBlock Text="{Binding [Str_021], Source={x:Static i18n:I18nService.Instance}}" Foreground="{DynamicResource SvgIconBrush}"/>
-                    </Button>
-                </TextBox.InnerRightContent>
-            </TextBox>
-            <Button Grid.Column="1" IsVisible="{Binding ShowPackBack}" Theme="{StaticResource ZoneBackButton}" HorizontalAlignment="Left"
-                    Command="{Binding ClosePackCommand}" Content="{Binding [Zone_PackBack], Source={x:Static i18n:I18nService.Instance}}"/>
-            <ComboBox Grid.Column="2" Margin="12,0" Classes="chartSort" IsVisible="{Binding !IsPacks}"
-                      ToolTip.Tip="{Binding SortLabel}" AutomationProperties.Name="{Binding SortLabel}"
-                      ItemsSource="{Binding SortOptions}" SelectedIndex="{Binding SortIndex, Mode=TwoWay}"/>
-            <Button Grid.Column="3" Classes="zone filter" Classes.open="{Binding FiltersOpen}" Classes.chosen="{Binding HasFilters}"
-                    Click="OpenFilters" IsVisible="{Binding !IsPacks}" MinWidth="110" MinHeight="42" CornerRadius="11">
+            <Grid Grid.Column="2" Margin="12,0" Width="178">
+                <ComboBox Classes="chartSort" IsVisible="{Binding !IsPacks}" HorizontalAlignment="Stretch"
+                          ToolTip.Tip="{Binding SortLabel}" AutomationProperties.Name="{Binding SortLabel}"
+                          ItemsSource="{Binding SortOptions}" SelectedIndex="{Binding SortIndex, Mode=TwoWay}"/>
+                <ComboBox Classes="chartSort" IsVisible="{Binding ShowPackSearch}" HorizontalAlignment="Stretch"
+                          AutomationProperties.Name="{Binding [Chart_Sort], Source={x:Static i18n:I18nService.Instance}}"
+                          ItemsSource="{Binding PackSortOptions}" SelectedIndex="{Binding PackSortIndex, Mode=TwoWay}"/>
+                <ComboBox Classes="chartSort" IsVisible="{Binding ShowPackBack}" HorizontalAlignment="Stretch"
+                          AutomationProperties.Name="{Binding [Chart_Sort], Source={x:Static i18n:I18nService.Instance}}"
+                          ItemsSource="{Binding TrackSortOptions}" SelectedIndex="{Binding TrackSortIndex, Mode=TwoWay}"/>
+            </Grid>
+            <Button Grid.Column="3" Classes="resourceChoice filter" Classes.open="{Binding FiltersOpen}" Classes.chosen="{Binding ShowActiveFilter}"
+                    Click="OpenFilters" Width="110" MinHeight="42" CornerRadius="11">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <PathIcon Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="16" Height="16" VerticalAlignment="Center" Data="M1 4H6V2H9V4H21V6H9V8H6V6H1ZM1 11H14V9H17V11H21V13H17V15H14V13H1ZM1 18H7V16H10V18H21V20H10V22H7V20H1Z"/>
                     <TextBlock Text="{Binding FilterLabel}" VerticalAlignment="Center"/>
@@ -140,17 +89,17 @@
         </Grid>
         <WrapPanel Grid.Row="2" IsVisible="{Binding ShowFilters}" Margin="0,0,0,2">
             <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,8" VerticalAlignment="Center">
-                <ToggleButton Classes="zone" IsChecked="{Binding TimingOnly, Mode=TwoWay}" Content="Timing"/>
-                <ToggleButton Classes="zone" IsChecked="{Binding VideoOnly, Mode=TwoWay}" Content="MV"/>
-                <ToggleButton Classes="zone" IsChecked="{Binding TalkOnly, Mode=TwoWay}" Content="Talk"/>
-                <ToggleButton Classes="zone" IsChecked="{Binding PreviewOnly, Mode=TwoWay}" Content="{Binding [Zone_WithPreview], Source={x:Static i18n:I18nService.Instance}}"/>
+                <ToggleButton Classes="resourceChoice" IsChecked="{Binding TimingOnly, Mode=TwoWay}" Content="Timing"/>
+                <ToggleButton Classes="resourceChoice" IsChecked="{Binding VideoOnly, Mode=TwoWay}" Content="MV"/>
+                <ToggleButton Classes="resourceChoice" IsChecked="{Binding TalkOnly, Mode=TwoWay}" Content="Talk"/>
+                <ToggleButton Classes="resourceChoice" IsChecked="{Binding PreviewOnly, Mode=TwoWay}" Content="{Binding [Zone_WithPreview], Source={x:Static i18n:I18nService.Instance}}"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
                 <TextBlock Classes="DetailLabel" Text="{Binding [Zone_Level], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center"/>
                 <TextBox Classes="level" Text="{Binding MinLevel}" Watermark="{Binding [Zone_Min], Source={x:Static i18n:I18nService.Instance}}" AutomationProperties.Name="{Binding [Zone_Min], Source={x:Static i18n:I18nService.Instance}}"/>
                 <TextBlock Classes="DetailLabel" Text="–" VerticalAlignment="Center"/>
                 <TextBox Classes="level" Text="{Binding MaxLevel}" Watermark="{Binding [Zone_Max], Source={x:Static i18n:I18nService.Instance}}" AutomationProperties.Name="{Binding [Zone_Max], Source={x:Static i18n:I18nService.Instance}}"/>
-                <Button Classes="zone" Content="{Binding [Zone_Reset], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding ResetFiltersCommand}"/>
+                <Button Classes="resourceChoice" Content="{Binding [Zone_Reset], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding ResetFiltersCommand}"/>
             </StackPanel>
         </WrapPanel>
         <Grid Grid.Row="3" IsVisible="{Binding !IsPacks}">
@@ -163,7 +112,7 @@
                                IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                 </StackPanel>
                 <Button Theme="{StaticResource ReloadButton}" IsVisible="{Binding LoadFailed}" Command="{Binding RefreshCommand}"
-                        Content="{Binding [Str_062], Source={x:Static i18n:I18nService.Instance}}"/>
+                        Content="{Binding [Nav_Retry], Source={x:Static i18n:I18nService.Instance}}"/>
             </StackPanel>
             <ScrollViewer x:Name="SinglesScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                           IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNullOrEmpty}}">
@@ -171,36 +120,45 @@
             </ScrollViewer>
         </Grid>
         <Grid Grid.Row="3" IsVisible="{Binding IsPacks}" RowDefinitions="Auto,*">
-            <ScrollViewer Grid.RowSpan="2" x:Name="PackScroll" HorizontalScrollBarVisibility="Disabled"
+            <ScrollViewer Grid.RowSpan="2" x:Name="PackScroll" HorizontalScrollBarVisibility="Disabled" controls:ListPosition.ResetOn="{Binding PackSortIndex}"
                           IsVisible="{Binding ShowPackSearch}">
                 <ItemsControl ItemsSource="{Binding Packs}" Margin="0,4,7,2" VerticalAlignment="Top">
                     <ItemsControl.ItemsPanel><StaticResource ResourceKey="ChartPanel"/></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:ZonePackCard">
                             <Button Classes="packCard" Click="OpenPack" AutomationProperties.Name="{Binding Title}">
-                                <Border Classes="Card" Height="134" Padding="0" ClipToBounds="True">
+                                <Border Classes="Card" Height="134" Padding="0" BorderThickness="0" ClipToBounds="True">
                                     <Panel>
                                     <controls:PackBackground/>
-                                    <Grid ColumnDefinitions="114,*,Auto" ColumnSpacing="10" Margin="10,8,14,8">
-                                        <ContentControl x:Name="CardSleeve" Content="{Binding}" ContentTemplate="{StaticResource PackSleeve}"
-                                                        VerticalContentAlignment="Center"/>
+                                    <Grid ColumnDefinitions="114,*,Auto" ColumnSpacing="8" Margin="10,8,12,8">
+                                        <controls:PackStack HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
                                             <TextBlock Classes="DetailValue" Foreground="#FFFFFFFF" Text="{Binding Title}" FontSize="16" MaxLines="2"
                                                        TextWrapping="Wrap" ToolTip.Tip="{Binding Title}"/>
-                                            <TextBlock Classes="DetailLabel" Foreground="#EBE1EB" Text="{Binding Description}" MaxLines="1" FontSize="13"
-                                                       IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Description}"/>
-                                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,3,0,0">
+                                            <TextBlock Classes="DetailLabel" Text="{Binding SeriesLabel}" IsVisible="{Binding IsSeries}" Foreground="#EBE1EB"/>
+                                            <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,3,0,0">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
                                                 <PathIcon Data="M2 4H14V6H2ZM2 10H12V12H2ZM2 16H9V18H2ZM16 4H22V8H18V17A4 4 0 1 1 16 13.54Z"
-                                                          Width="14" Height="14" VerticalAlignment="Center" Foreground="#FF98BB"/>
+                                                          Width="14" Height="14" VerticalAlignment="Center" Foreground="{DynamicResource ThemeAccentBrush}"/>
                                                 <TextBlock Text="{Binding TrackLabel}" FontSize="13" FontWeight="SemiBold"
-                                                           Foreground="#FF98BB"/>
+                                                           Foreground="{DynamicResource ThemeAccentBrush}"/>
                                                 <TextBlock Text="{Binding SizeLabel}" Classes="DetailLabel" Foreground="#EBE1EB" VerticalAlignment="Center"/>
                                             </StackPanel>
+                                            </Viewbox>
                                         </StackPanel>
-                                        <PathIcon Grid.Column="2" Data="M1 2L3 0L11 8L3 16L1 14L7 8Z" Width="8" Height="14"
-                                                  Foreground="{DynamicResource ThemeTextSubBrush}"/>
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="10">
+                                            <PathIcon Data="M1 2L3 0L11 8L3 16L1 14L7 8Z" Width="8" Height="14"
+                                                      HorizontalAlignment="Center" Foreground="#DFE1E8"/>
+                                            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center"
+                                                        ToolTip.Tip="{Binding [Zone_Count], Source={x:Static i18n:I18nService.Instance}}">
+                                                <PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="#86CDF5"
+                                                          Data="F0 M6 21 A6 6 0 0 1 5 9 A7.5 7.5 0 0 1 19.5 10 A5.5 5.5 0 0 1 18.5 21 Z M11 8 H13 V14 H16.5 L12 18.5 L7.5 14 H11 Z"/>
+                                                <TextBlock Text="{Binding DownloadCountText}" Foreground="#F2EFF7" FontSize="12" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </StackPanel>
                                     </Grid>
+                                    <Border CornerRadius="{Binding $parent[Border].CornerRadius}" BorderThickness="1"
+                                            BorderBrush="{Binding $parent[Border].BorderBrush}" IsHitTestVisible="False"/>
                                     </Panel>
                                 </Border>
                             </Button>
@@ -220,7 +178,7 @@
                         <TextBlock IsVisible="{Binding PackViewOnly}" Text="{Binding [Zone_ViewOnly], Source={x:Static i18n:I18nService.Instance}}" Classes="DetailLabel" Foreground="#EBE1EB" MaxWidth="170" TextWrapping="Wrap"/>
                       </StackPanel>
                       <Border Width="54" Height="54" ClipToBounds="True" CornerRadius="27" BorderThickness="2"
-                              BorderBrush="#FFFFDBE7" Background="#963E6D" BoxShadow="0 3 9 #60000000">
+                              BorderBrush="{DynamicResource AccentBorderBrush}" Background="{DynamicResource AccentSoftBrush}" BoxShadow="0 3 9 #60000000">
                           <Panel>
                               <TextBlock Text="{Binding CurrentPack.Initial}" Foreground="White" FontSize="23" FontWeight="Bold"
                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -229,19 +187,17 @@
                       </Border>
                     </StackPanel>
                     <Grid ColumnDefinitions="132,*" ColumnSpacing="10" VerticalAlignment="Center" ZIndex="1">
-                        <ContentControl x:Name="PackArtwork" Content="{Binding CurrentPack}" ContentTemplate="{StaticResource PackSleeve}"
-                                        Width="132" Height="102" VerticalContentAlignment="Center" VerticalAlignment="Center">
-                            <ContentControl.RenderTransform><TranslateTransform/></ContentControl.RenderTransform>
-                        </ContentControl>
+                        <Panel Width="110" Height="102" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <controls:PackStack x:Name="PackArtwork" DataContext="{Binding CurrentPack}"/>
+                        </Panel>
                         <StackPanel x:Name="PackText" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left" Spacing="6">
                             <TextBlock Text="{Binding SelectedPack.Title}" Classes="DetailValue" Foreground="#FFFFFFFF" FontSize="20" FontWeight="Bold"
                                        TextWrapping="Wrap" MaxLines="2" ToolTip.Tip="{Binding SelectedPack.Title}"/>
                             <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding CurrentPack.TrackLabel}" Foreground="#FF98BB" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding CurrentPack.TrackLabel}" Foreground="{DynamicResource ThemeAccentBrush}" FontWeight="SemiBold"/>
                                 <TextBlock Text="{Binding CurrentPack.SizeLabel}" Classes="DetailLabel" Foreground="#EBE1EB" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding CurrentPack.Uid, StringFormat='#{0}'}" Classes="DetailLabel" Foreground="#EBE1EB" VerticalAlignment="Center"/>
                             </StackPanel>
-                            <Border BorderBrush="#EFFF8BB8" BorderThickness="2,0,0,0" Padding="10,0,5,0" Margin="0,2,0,2"
+                            <Border BorderBrush="{DynamicResource ThemeAccentBrush}" BorderThickness="2,0,0,0" Padding="10,0,5,0" Margin="0,2,0,2"
                                     IsVisible="{Binding CurrentPack.Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                                 <TextBlock Text="{Binding CurrentPack.Description}" Foreground="#FFF9F7" FontStyle="Italic"
                                            FontSize="14" LineHeight="21" TextWrapping="Wrap"/>
@@ -253,7 +209,7 @@
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:ZonePackCard">
-                                <Button Classes="zone" Classes.chosen="{Binding Selected}" Margin="0,2,4,2" Padding="10,4"
+                                <Button Classes="resourceChoice" Classes.chosen="{Binding Selected}" Margin="0,2,4,2" Padding="10,4"
                                         Command="{Binding $parent[views:TimingZoneView].((vm:TimingZoneViewModel)DataContext).PickEditionCommand}"
                                         CommandParameter="{Binding}" Content="{Binding Title}"/>
                             </DataTemplate>
@@ -264,8 +220,20 @@
             </Border>
             <Grid Grid.Row="1" x:Name="PackBody">
                 <ScrollViewer x:Name="TrackScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                              controls:ListPosition.ResetOn="{Binding TrackSortIndex}"
                               IsVisible="{Binding ShowPackBack}">
-                    <controls:ZoneChartList VerticalAlignment="Top" ItemsSource="{Binding PackTracks}" Margin="0,4,0,2" ChartSelected="OpenChart"/>
+                    <controls:PackTrackRows x:Name="TrackRows" Tracks="{Binding SortedPackTracks}" VerticalAlignment="Top" Margin="0,4,0,2">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <controls:ZoneChartList DataContext="{Binding $parent[views:TimingZoneView].DataContext}"
+                                                        ItemsSource="{Binding $parent[ContentPresenter].Content}"
+                                                        ChartSelected="OpenChart"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </controls:PackTrackRows>
                 </ScrollViewer>
                 <StackPanel x:Name="PackStatus" IsVisible="{Binding PackMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                             HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460" Spacing="11">
@@ -274,12 +242,12 @@
                     <controls:ChartEmptyArt IsVisible="{Binding !PackLoading}"/>
                     <TextBlock Text="{Binding PackMessage}" FontSize="18" FontWeight="SemiBold"
                                Foreground="{DynamicResource ThemeTextMainBrush}" TextAlignment="Center"/>
-                    <Button Theme="{StaticResource ReloadButton}" Command="{Binding LoadPacksCommand}" HorizontalAlignment="Center" IsVisible="{Binding !PackLoading}"
-                            Content="{Binding [Str_062], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <Button Theme="{StaticResource ReloadButton}" Command="{Binding LoadPacksCommand}" HorizontalAlignment="Center" IsVisible="{Binding PackFailed}"
+                            Content="{Binding [Nav_Retry], Source={x:Static i18n:I18nService.Instance}}"/>
                 </StackPanel>
             </Grid>
         </Grid>
-        <controls:PageNavigator Grid.Row="4" Margin="0,10,0,0" IsVisible="{Binding ShowPages}" IsHitTestVisible="{Binding !IsLoading}"
+        <controls:PageNavigator JumpCommand="{Binding JumpPageCommand}" Grid.Row="4" Margin="0,10,0,0" IsVisible="{Binding ShowPages}" IsEnabled="{Binding !IsLoading}"
             Page="{Binding Page}" TotalPages="{Binding TotalPages}"
             FirstCommand="{Binding FirstCommand}" PreviousCommand="{Binding PreviousCommand}"
             NextCommand="{Binding NextCommand}" LastCommand="{Binding LastCommand}"/>

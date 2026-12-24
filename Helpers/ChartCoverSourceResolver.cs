@@ -17,7 +17,8 @@ public static class ChartCoverSourceResolver
     private static readonly string[] MdmcCoverExtensions = [".gif", ".png", ".jpg", ".jpeg", ".webp", ".bmp"];
     private static readonly HttpClient ProbeHttp = HttpHelper.CreateOptimizedClient(TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(8));
     private static readonly ConcurrentDictionary<string, string> ResolvedCache = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly ConcurrentDictionary<string, SemaphoreSlim> ResolveLocks = new(StringComparer.OrdinalIgnoreCase);
+    // Page disposal can race other views waiting on the same MDMC cover.
+    private static readonly SemaphoreSlim[] ResolveLocks = Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
     private static readonly ConcurrentDictionary<string, string> AnimatedTempCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> AnimatedTempLocks = new(StringComparer.OrdinalIgnoreCase);
 
@@ -63,7 +64,7 @@ public static class ChartCoverSourceResolver
             return string.IsNullOrWhiteSpace(cached) ? null : cached;
         }
 
-        var gate = ResolveLocks.GetOrAdd(cacheKey, static _ => new SemaphoreSlim(1, 1));
+        var gate = ResolveLocks[(uint)StringComparer.OrdinalIgnoreCase.GetHashCode(cacheKey) % ResolveLocks.Length];
         await gate.WaitAsync(ct);
         try
         {
@@ -75,7 +76,7 @@ public static class ChartCoverSourceResolver
             }
 
             var resolved = await ResolveMdmcCoverUrlAsync(chart.Id, ct);
-            ResolvedCache[cacheKey] = resolved ?? string.Empty;
+            if (resolved != null && !LooksLikeGifSource(resolved)) ResolvedCache[cacheKey] = resolved;
 
             if (!string.IsNullOrWhiteSpace(resolved))
                 await SetResolvedCoverSourceAsync(chart, resolved);
@@ -102,8 +103,6 @@ public static class ChartCoverSourceResolver
         {
             var cacheKey = $"mdmc:{chart.Id.Trim()}";
             ResolvedCache.TryRemove(cacheKey, out _);
-            ResolveLocks.TryRemove(cacheKey, out var resolveLock);
-            resolveLock?.Dispose();
         }
 
         ReleaseAnimatedSourceCache(chart.DisplayCoverSource);
@@ -124,10 +123,6 @@ public static class ChartCoverSourceResolver
     {
         ResolvedCache.Clear();
 
-        foreach (var pair in ResolveLocks)
-            pair.Value.Dispose();
-        ResolveLocks.Clear();
-
         foreach (var source in AnimatedTempCache.Keys)
             ReleaseAnimatedSourceCache(source);
 
@@ -141,6 +136,8 @@ public static class ChartCoverSourceResolver
     private static async Task<string?> ResolveMdmcCoverUrlAsync(string chartId, CancellationToken ct)
     {
         var baseUrl = $"https://cdn.mdmc.moe/charts/{Uri.EscapeDataString(chartId)}/cover";
+        var gifUrl = baseUrl + ".gif";
+        if (MdmcGifCache.TryGet(gifUrl) is { } local) return local;
         var tasks = new Task<bool>[MdmcCoverExtensions.Length];
         // 并行探测所有可能的封面扩展名
         for (int i = 0; i < MdmcCoverExtensions.Length; i++)
@@ -148,15 +145,17 @@ public static class ChartCoverSourceResolver
             var url = baseUrl + MdmcCoverExtensions[i];
             tasks[i] = ProbeUrlAsync(url, ct);
         }
-        await Task.WhenAll(tasks);
-        for (int i = 0; i < MdmcCoverExtensions.Length; i++)
+        if (await tasks[0])
         {
-            if (tasks[i].Result)
+            try { return await MdmcGifCache.FetchAsync(ProbeHttp, gifUrl, ct); }
+            catch (Exception error) when (!ct.IsCancellationRequested &&
+                error is HttpRequestException or IOException or OperationCanceledException or InvalidDataException)
             {
-                var candidate = baseUrl + MdmcCoverExtensions[i];
-                return await PrepareDisplaySourceAsync(candidate, ct);
+                Services.RuntimeLog.Write("MdmcCover", error.GetType().Name);
             }
         }
+        for (int i = 1; i < tasks.Length; i++)
+            if (await tasks[i]) return baseUrl + MdmcCoverExtensions[i];
         return null;
     }
 
@@ -225,7 +224,7 @@ public static class ChartCoverSourceResolver
                 return false;
             }
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException && !ct.IsCancellationRequested)
         {
             return false;
         }
@@ -236,7 +235,7 @@ public static class ChartCoverSourceResolver
             using var getResponse = await ProbeHttp.SendAsync(getRequest, HttpCompletionOption.ResponseHeadersRead, ct);
             return getResponse.IsSuccessStatusCode;
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException && !ct.IsCancellationRequested)
         {
             return false;
         }

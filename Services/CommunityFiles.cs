@@ -10,6 +10,8 @@ using MdModManager.Models;
 
 namespace MdModManager.Services;
 
+internal sealed class CommunityRateLimitException(string message) : InvalidOperationException(message);
+
 internal static partial class TimingZoneService
 {
     private static readonly HttpClient CommunityHttp = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
@@ -32,6 +34,9 @@ internal static partial class TimingZoneService
         if (response.StatusCode == HttpStatusCode.Unauthorized) File.Delete(path);
         if (grant != TimingUploadPage.DownloadGrant) throw new InvalidOperationException(I18nService.Instance["HubX_Login"]);
         var result = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            throw new CommunityRateLimitException(result.TryGetProperty("error", out var reason)
+                ? reason.GetString() ?? I18nService.Instance["HubX_Error"] : I18nService.Instance["HubX_Error"]);
         if (!response.IsSuccessStatusCode)
             throw new InvalidOperationException(result.TryGetProperty("error", out var message)
                 ? message.GetString() : I18nService.Instance["HubX_Error"]);
@@ -45,11 +50,12 @@ internal static partial class TimingZoneService
         return CommunityHttp.GetFromJsonAsync<JsonElement>(url + Uri.EscapeDataString(author), ct);
     }
 
-    internal static Task<JsonElement> ReplayPageAsync(int page, string q, int sort, string? author, bool mine, CancellationToken ct)
+    internal static Task<JsonElement> ReplayPageAsync(int page, string q, int sort, string badge, string? author, bool mine, CancellationToken ct)
     {
         if (author == null && (mine || TimingUploadPage.Username != null))
-            return CommunityAsync(new { replay = "list", page, q, sort, mine }, ct);
+            return CommunityAsync(new { replay = "list", page, q, sort, badge, mine }, ct);
         var url = Api + $"charts?replays=1&page={page}&sort={sort}&q={Uri.EscapeDataString(q)}";
+        if (badge.Length != 0) url += "&badge=" + Uri.EscapeDataString(badge);
         if (author != null) url += (author.Length == 32 ? "&profile=" : "&author=") + Uri.EscapeDataString(author);
         return CommunityHttp.GetFromJsonAsync<JsonElement>(url, ct);
     }
@@ -93,7 +99,7 @@ internal static class CommunityFiles
         return completed.GetProperty("created").GetBoolean();
     }
 
-    internal static async Task<byte[]> DownloadAsync(string id, bool review, CancellationToken ct)
+    internal static async Task<byte[]> DownloadAsync(string id, bool review, CancellationToken ct, Action<long>? onReplayGrant = null)
     {
         if (id.Length != 64 || !id.All(char.IsAsciiHexDigit)) throw new InvalidDataException();
         var data = review
@@ -104,6 +110,9 @@ internal static class CommunityFiles
             throw new InvalidDataException();
         var uri = review ? Endpoint(data, ModHost, $"/mods/{id}.dll")
                          : Endpoint(data, ReplayHost, $"/replays/files/{id}.mdrp");
+        if (!review && data.TryGetProperty("downloadCount", out var total) &&
+            total.ValueKind == JsonValueKind.Number && total.TryGetInt64(out var count) && count >= 0)
+            onReplayGrant?.Invoke(count);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromMinutes(3));
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);

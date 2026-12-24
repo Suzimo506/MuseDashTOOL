@@ -81,7 +81,7 @@
                     </Image>
                     <StackPanel Margin="36,40,36,0" VerticalAlignment="Top" Spacing="14">
                         <StackPanel Orientation="Horizontal" Spacing="10">
-                            <PathIcon Data="{StaticResource NavTiming}" Foreground="#FF9CC6" Width="32" Height="27"/>
+                            <PathIcon Data="{StaticResource NavTiming}" Foreground="{DynamicResource ThemeAccentBrush}" Width="32" Height="27"/>
                             <TextBlock Text="MUSEDASHTOOL" FontFamily="Segoe UI" LetterSpacing="2" FontSize="13"
                                        FontWeight="Bold" Foreground="#FFD2E7" VerticalAlignment="Center"/>
                         </StackPanel>
@@ -208,10 +208,7 @@
                             <TextBox.InnerLeftContent><TextBlock Classes="AuthIcon" Text="&#xE72E;"/></TextBox.InnerLeftContent>
                             <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding LoginCommand}"/></TextBox.KeyBindings>
                         </TextBox>
-                        <WrapPanel>
-                            <CheckBox IsChecked="{Binding RememberPassword}" Margin="0,0,16,0" Content="{Binding [Auth_Remember], Source={x:Static i18n:I18nService.Instance}}"/>
-                            <CheckBox IsChecked="{Binding Remember}" Content="{Binding [Auth_Keep], Source={x:Static i18n:I18nService.Instance}}"/>
-                        </WrapPanel>
+                        <CheckBox IsChecked="{Binding Remember}" Content="{Binding [Auth_Keep], Source={x:Static i18n:I18nService.Instance}}"/>
                         <Button Classes="UploadAction Primary AuthPrimary" IsVisible="{Binding IsPassword}" Content="{Binding [Auth_Login], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding LoginCommand}"/>
                         <Button Classes="UploadAction Primary AuthPrimary" IsVisible="{Binding IsSetup}" Content="{Binding [Auth_Done], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding LoginCommand}"/>
                     </StackPanel>

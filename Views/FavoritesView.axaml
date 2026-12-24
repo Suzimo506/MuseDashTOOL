@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MdModManager.ViewModels" xmlns:views="using:MdModManager.Views"
+             xmlns:controls="using:MdModManager.Views.Controls" xmlns:i18n="using:MdModManager.Services"
+             x:Class="MdModManager.Views.FavoritesView" x:DataType="vm:TimingZoneViewModel">
+    <Panel>
+        <Grid x:Name="Library" RowDefinitions="Auto,Auto,*,Auto" Margin="0,0,10,8">
+            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,16">
+                <StackPanel Orientation="Horizontal" Spacing="11" VerticalAlignment="Center">
+                    <PathIcon Classes="PageMark"/>
+                    <TextBlock Text="{Binding [Account_Favorites], Source={x:Static i18n:I18nService.Instance}}"
+                               FontWeight="Bold" FontSize="24" Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                    <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="12" Padding="10,3"
+                            VerticalAlignment="Center" IsVisible="{Binding !!FavoriteCount}">
+                        <TextBlock Text="{Binding FavoriteCount}" FontWeight="SemiBold" Foreground="{DynamicResource SvgIconBrush}"/>
+                    </Border>
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding [Favorites_Order], Source={x:Static i18n:I18nService.Instance}}"
+                           VerticalAlignment="Center" IsVisible="{Binding !!FavoriteCount}" Foreground="{DynamicResource ThemeTextSubBrush}"/>
+            </Grid>
+            <controls:ListSearchBox Grid.Row="1" Margin="0,0,0,10" IsVisible="{Binding !NeedsLogin}"
+                MaxLength="100" Text="{Binding SearchText, Mode=TwoWay}" IsReadOnly="{Binding IsLoading}"
+                SubmitCommand="{Binding SearchCommand}" ResetCommand="{Binding ClearSearchCommand}"
+                Watermark="{Binding [Zone_Search], Source={x:Static i18n:I18nService.Instance}}"/>
+            <ScrollViewer Grid.Row="2" x:Name="ChartScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <controls:ZoneChartList VerticalAlignment="Top" ItemsSource="{Binding Charts}" ChartSelected="OpenChart" Margin="0,2"/>
+            </ScrollViewer>
+            <StackPanel Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10"
+                        IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <controls:ChartEmptyArt IsVisible="{Binding !IsLoading}"/>
+                <TextBlock Text="{Binding Message}" TextAlignment="Center" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                <TextBlock Text="{Binding Hint}" TextAlignment="Center" Foreground="{DynamicResource ThemeTextSubBrush}"
+                           IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <Button IsVisible="{Binding NeedsLogin}" Click="GoToProfile" HorizontalAlignment="Center" Theme="{StaticResource ZoneBackButton}"
+                        Content="{Binding [Account_Profile], Source={x:Static i18n:I18nService.Instance}}"/>
+            </StackPanel>
+            <controls:PageNavigator Grid.Row="3" Margin="0,10,0,0" IsVisible="{Binding ShowPages}" IsEnabled="{Binding !IsLoading}"
+                Page="{Binding Page}" TotalPages="{Binding TotalPages}" JumpCommand="{Binding JumpPageCommand}"
+                FirstCommand="{Binding FirstCommand}" PreviousCommand="{Binding PreviousCommand}"
+                NextCommand="{Binding NextCommand}" LastCommand="{Binding LastCommand}"/>
+        </Grid>
+        <views:ZoneDetailsView x:Name="Details" IsVisible="False" DataContext="{x:Null}"/>
+    </Panel>
+</UserControl>

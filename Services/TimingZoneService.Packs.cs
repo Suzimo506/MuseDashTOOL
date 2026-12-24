@@ -10,7 +10,7 @@ internal static partial class TimingZoneService
     internal sealed record PackInfo(long PackUid, string Title, string? Description, string? Series,
         int ChartCount, long Size, string? CoverId = null, string? Artwork = null, string? SeriesArtwork = null,
         string? Maintainer = null, string[]? Covers = null, string? Version = null,
-        string? MaintainerProfile = null, string? MaintainerAvatar = null);
+        string? MaintainerProfile = null, string? MaintainerAvatar = null, long DownloadCount = 0);
 
     internal static Task<byte[]> PreparePackCoverAsync(Stream source, double maxWidth = 960, double maxHeight = 720) =>
         Task.Run(() =>
@@ -26,6 +26,24 @@ internal static partial class TimingZoneService
             using var jpeg = scaled.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 90) ?? throw new InvalidDataException();
             return jpeg.ToArray();
         });
+
+    internal static async Task SubmitPackAsync(string title,string description,byte[] image,
+        List<object> imports,int session,CancellationToken ct)
+    {
+        var grant = TimingUploadPage.DownloadGrant;
+        if (grant.Length != 43 || session != TimingUploadPage.SessionVersion)
+            throw new InvalidOperationException(I18nService.Instance["Social_Login"]);
+        var payload = JsonSerializer.SerializeToUtf8Bytes(new { packUid=0,title,description,image,imports });
+        grant += ":pack:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(payload));
+        using var body = new System.Net.Http.ByteArrayContent(payload);
+        body.Headers.ContentType = new("application/json");
+        using var response = await UploadAsync(Http,body,grant,ct);
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken:ct);
+        if (response.IsSuccessStatusCode && data.TryGetProperty("pending",out var value)
+            && value.ValueKind == JsonValueKind.True) return;
+        throw new InvalidOperationException(data.TryGetProperty("error",out var error) ? error.GetString()
+            : I18nService.Instance["Pack_SaveFailed"]);
+    }
 
     internal static async Task<bool> SavePackAsync(long uid, string? version, long[] tracks, byte[]? image,
         bool series, string? description, CancellationToken ct, string? title = null)
@@ -47,13 +65,21 @@ internal static partial class TimingZoneService
         if (uid == 0 || !response.IsSuccessStatusCode || !data.TryGetProperty("saved", out var saved) || saved.ValueKind != JsonValueKind.True)
             throw new InvalidOperationException(data.TryGetProperty("error", out var error)
                 ? error.GetString() : I18nService.Instance["Pack_SaveFailed"]);
-        PackCatalog.Clear();
+        InvalidatePackCatalog();
         return false;
     }
 
     private sealed record PackPage(List<PackInfo> Packs, int Page, int Total, int TotalPages);
 
-    private static readonly PublicCache<IReadOnlyList<PackInfo>> PackCatalog = new(TimeSpan.FromSeconds(30));
+    private static readonly PublicCache<IReadOnlyList<PackInfo>> PackCatalog = new(TimeSpan.FromSeconds(90));
+    private static int _catalogRevision;
+    internal static int CatalogRevision => Volatile.Read(ref _catalogRevision);
+
+    internal static void InvalidatePackCatalog()
+    {
+        PackCatalog.Clear();
+        Interlocked.Increment(ref _catalogRevision);
+    }
 
     internal static Task<IReadOnlyList<PackInfo>> FetchPacksAsync(CancellationToken ct, bool refresh = false) =>
         PackCatalog.GetAsync(ReadPacksAsync, ct, refresh);
@@ -89,7 +115,7 @@ internal static partial class TimingZoneService
         var transfers = true;
         for (var page = 1; ; page++)
         {
-            var data = await Http.GetFromJsonAsync<JsonElement>($"{Api}charts?delivery=cdn-v1&pack={packUid}&page={page}", ct);
+            var data = await Http.GetFromJsonAsync<JsonElement>($"{Api}charts?delivery=cdn-v1&pack={packUid}&page={page}", ct).ConfigureAwait(false);
             if (!data.TryGetProperty("packUid", out var id) || !id.TryGetInt64(out var actual) || actual != packUid)
                 throw new InvalidDataException(I18nService.Instance["Zone_BadData"]);
             var result = data.Deserialize<ChartPage>(JsonSerializerOptions.Web);

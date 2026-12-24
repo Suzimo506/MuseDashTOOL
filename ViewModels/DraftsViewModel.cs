@@ -44,7 +44,9 @@ public sealed partial class DraftsViewModel : ViewModelBase, IDisposable
     private string _projectsRoot = "";
     private static I18nService L => I18nService.Instance;
 
+    [NotifyPropertyChangedFor(nameof(ProjectCountLabel))]
     [ObservableProperty] private IReadOnlyList<DraftCard> _projects = [];
+    public string ProjectCountLabel => string.Format(L["List_Drafts"], Projects.Count);
     [ObservableProperty] private string _message = "";
     [ObservableProperty] private string _search = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowingDetails))] private DraftCard? _selected;
@@ -52,8 +54,18 @@ public sealed partial class DraftsViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private string _artist = "";
     [ObservableProperty] private string _charter = "";
     [ObservableProperty] private string _bpm = "";
-    [ObservableProperty] private IReadOnlyList<DraftScene> _scenesList = [];
-    [ObservableProperty] private DraftScene? _scene;
+    [ObservableProperty] private DraftStage? _stage;
+    [ObservableProperty] private string _keywords = "";
+    [ObservableProperty] private DraftChoice[] _battleOptions = [];
+    [ObservableProperty] private DraftChoice? _battle;
+    [ObservableProperty] private DraftChoice[] _modeOptions = [];
+    [ObservableProperty] private DraftChoice? _mode;
+    [ObservableProperty] private string _hiddenMessage = "";
+    [ObservableProperty] private DraftLevelEditor[] _levels = [];
+    [ObservableProperty] private DraftLevelEditor? _currentLevel;
+    [ObservableProperty] private bool _showLevels;
+    [RelayCommand] private void ShowBasic() => ShowLevels = false;
+    [RelayCommand] private void ShowDifficulties() => ShowLevels = true;
     [ObservableProperty] private Bitmap? _scenePreview;
     [ObservableProperty] private bool _editing;
     [ObservableProperty] private bool _saving;
@@ -215,12 +227,14 @@ public sealed partial class DraftsViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private int _sortIndex;
     partial void OnSortIndexChanged(int value) => Filter();
 
+    [RelayCommand]
     private void Filter()
     {
         string query = Search.Trim();
         bool Match(string value) => value.Contains(query, StringComparison.OrdinalIgnoreCase);
         var matches = query.Length == 0 ? _all : _all.Where(x => Match(x.Project.Title) ||
-            Match(x.Project.Artist) || Match(x.Project.Charter) || x.Project.Difficulties.Any(d => Match(d.Charter)));
+            Match(x.Project.Artist) || Match(x.Project.Charter) || x.Project.SearchTags.Any(Match) ||
+            x.Project.Difficulties.Any(d => Match(d.Charter)));
         Projects = (SortIndex switch
         {
             1 => matches.OrderByDescending(x => x.Project.Created),
@@ -257,13 +271,25 @@ public sealed partial class DraftsViewModel : ViewModelBase, IDisposable
         Artist = p.Artist;
         Charter = p.Charter;
         Bpm = p.Bpm.ToString(CultureInfo.InvariantCulture);
-        var options = DraftScene.Choices();
-        if (options.All(x => x.Id != p.Scene)) options.Add(new DraftScene(p.Scene, p.Scene, 0));
-        ScenesList = options;
-        Scene = options.First(x => x.Id == p.Scene);
+        ShowLevels = false;
+        Keywords = DraftKeywords.Format(p.SearchTags);
+        Stage = new(p.Scene, p.SceneEgg);
+        Stage.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DraftStage.Scene)) UpdateScenePreview(Stage.Scene);
+        };
+        UpdateScenePreview(Stage.Scene);
+        BattleOptions = DraftChoice.WithCurrent([new("default", L["Draft_Default"]), new("arknights", L["Draft_Arknights"])], p.BattleUi);
+        Battle = BattleOptions.First(b => b.Id.Equals(p.BattleUi, StringComparison.OrdinalIgnoreCase));
+        ModeOptions = DraftChoice.WithCurrent([new("CLICK", L["Draft_Click"]), new("PRESS", L["Draft_Press"]),
+            new("TOGGLE", L["Draft_Toggle"])], p.HiddenMode);
+        Mode = ModeOptions.First(m => m.Id.Equals(p.HiddenMode, StringComparison.OrdinalIgnoreCase));
+        HiddenMessage = p.HiddenMessage;
+        Levels = p.Difficulties.Select(d => new DraftLevelEditor(d, p)).ToArray();
+        CurrentLevel = Levels.FirstOrDefault();
     }
 
-    partial void OnSceneChanged(DraftScene? value)
+    private void UpdateScenePreview(DraftScene? value)
     {
         ScenePreview = null;
         if (value is not { Number: > 0 }) return;
@@ -295,17 +321,35 @@ public sealed partial class DraftsViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task SaveAsync()
     {
-        if (Selected is not { } card || Scene == null || Saving) return;
+        if (Selected is not { } card || Stage?.Scene == null || Stage.Egg == null ||
+            Mode == null || Battle == null || Saving) return;
         if (!decimal.TryParse(Bpm, NumberStyles.Number & ~NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var bpm))
         {
             Feedback = L["Draft_BadBpm"];
             return;
         }
-        var (title, artist, charter, scene) = (Title.Trim(), Artist.Trim(), Charter.Trim(), Scene.Id);
+        var invalid = Levels.FirstOrDefault(d => string.IsNullOrWhiteSpace(d.Level) ||
+            (!d.InheritStage && (d.Stage.Scene == null || d.Stage.Egg == null)));
+        if (invalid != null)
+        {
+            CurrentLevel = invalid;
+            ShowLevels = true;
+            Feedback = L["Draft_BadDifficulty"];
+            return;
+        }
+        var original = card.Project;
+        var edited = original with
+        {
+            Title = Title.Trim(), Artist = Artist.Trim(), Charter = Charter.Trim(), Bpm = bpm,
+            Scene = Stage.Scene.Id, SceneEgg = Stage.Egg.Id, BattleUi = Battle.Id,
+            HiddenMode = Mode.Id, HiddenMessage = HiddenMessage,
+            SearchTags = Keywords == DraftKeywords.Format(original.SearchTags) ? original.SearchTags : DraftKeywords.Parse(Keywords),
+            Difficulties = Levels.Select(d => d.Build(Charter.Trim(), Stage)).ToArray()
+        };
         Saving = true;
         try
         {
-            var result = await Task.Run(() => DraftProjectStore.Save(card.Project, title, artist, charter, scene, bpm));
+            var result = await Task.Run(() => DraftProjectStore.Save(original, edited));
             if (_lifetime.IsCancellationRequested) return;
             card.Project = result;
             _all = _all.OrderByDescending(x => x.Project.Modified).ToArray();

@@ -100,17 +100,26 @@
                                     <Border BorderBrush="{DynamicResource ShellDividerBrush}" BorderThickness="0,0,0,1">
                                         <Button Classes="manage row" Focusable="{Binding CanOpen}" IsHitTestVisible="{Binding CanOpen}"
                                                 Command="{Binding $parent[UserControl].((vm:SocialViewModel)DataContext).OpenNoticeCommand}" CommandParameter="{Binding}">
-                                            <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="14" RowSpacing="4">
-                                                <Panel Grid.RowSpan="2">
-                                                    <Border Classes="face"><TextBlock Text="{Binding Initial}"/></Border>
+                                            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="14">
+                                                <Panel VerticalAlignment="Center">
+                                                    <Border Classes="face" ClipToBounds="True">
+                                                        <Panel>
+                                                            <TextBlock Text="{Binding Initial}"/>
+                                                            <controls:CommunityAvatar Portrait="{Binding Face}" Stretch="UniformToFill"/>
+                                                        </Panel>
+                                                    </Border>
                                                     <Ellipse Width="9" Height="9" HorizontalAlignment="Right" VerticalAlignment="Top"
                                                              Fill="#FF243E" IsVisible="{Binding Unread}"/>
                                                 </Panel>
-                                                <TextBlock Grid.Column="1" Classes="personName" Text="{Binding Name}" FontSize="15"/>
-                                                <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Date}"/>
-                                                <TextBlock Grid.Column="1" Grid.Row="1" Grid.ColumnSpan="2" Classes="muted" Text="{Binding Summary}" ToolTip.Tip="{Binding Summary}"/>
-                                                <TextBlock Grid.Column="1" Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding Text}" TextWrapping="Wrap" LineHeight="21"
-                                                           FontWeight="Normal" IsVisible="{Binding HasText}" Margin="0,3,0,0"/>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                                        <TextBlock Classes="personName" Text="{Binding Heading}" ToolTip.Tip="{Binding Heading}" FontSize="15" MaxLines="1"/>
+                                                        <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Date}"/>
+                                                    </Grid>
+                                                    <TextBlock Classes="muted" IsVisible="{Binding !IsSingleLine}" Text="{Binding Summary}" ToolTip.Tip="{Binding Summary}"/>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1" Grid.Row="1" Text="{Binding Text}" TextWrapping="Wrap" LineHeight="21"
+                                                           FontWeight="Normal" IsVisible="{Binding HasText}" Margin="0,7,0,0"/>
                                             </Grid>
                                         </Button>
                                     </Border>
@@ -133,7 +142,7 @@
                         </MultiBinding>
                     </ProgressBar.IsVisible>
                 </ProgressBar>
-                <controls:PageNavigator Grid.Row="4" IsVisible="{Binding HasPages}" IsEnabled="{Binding !Busy}"
+                <controls:PageNavigator JumpCommand="{Binding JumpPageCommand}" Grid.Row="4" IsVisible="{Binding HasPages}" IsEnabled="{Binding !Busy}"
                     Page="{Binding Page}" TotalPages="{Binding TotalPages}"
                     CanPrevious="{Binding HasPrev}" CanNext="{Binding HasNext}"
                     FirstCommand="{Binding FirstCommand}" PreviousCommand="{Binding PreviousCommand}"

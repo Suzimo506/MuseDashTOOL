@@ -28,6 +28,7 @@ public partial class ReplayManagerViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(CanEdit))]
     private bool _isBusy;
     [ObservableProperty] private string _searchText = "";
+    [ObservableProperty] private ReplayBadgeFilter _badgeFilter = ReplayBadgeFilter.Choices[0];
     [ObservableProperty] private string _status = "";
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanPrevious))]
@@ -35,7 +36,9 @@ public partial class ReplayManagerViewModel : ObservableObject, IDisposable
     private int _currentPage = 1;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanNext))]
+    [NotifyPropertyChangedFor(nameof(ShowPageBar))]
     private int _totalPages = 1;
+    public bool ShowPageBar => TotalPages > 1;
     [ObservableProperty] private bool _isEmpty = true;
     public bool CanPrevious => !IsBusy && CurrentPage > 1;
     public bool CanNext => !IsBusy && CurrentPage < TotalPages;
@@ -136,7 +139,10 @@ public partial class ReplayManagerViewModel : ObservableObject, IDisposable
 
     partial void OnIsBusyChanged(bool value) => IsEmpty = !value && Replays.Count == 0;
 
-    partial void OnSearchTextChanged(string value)
+    partial void OnSearchTextChanged(string value) => ResetResults();
+    partial void OnBadgeFilterChanged(ReplayBadgeFilter value) => ResetResults();
+
+    private void ResetResults()
     {
         CurrentPage = 1;
         ApplyFilter();
@@ -145,8 +151,9 @@ public partial class ReplayManagerViewModel : ObservableObject, IDisposable
     private void ApplyFilter(bool resetScroll = true)
     {
         var search = SearchText.Trim();
-        _filtered = search.Length == 0 ? _all
-            : _all.Where(r => Helpers.SearchHelper.IsMatch(r.SearchText, search, true)).ToList();
+        _filtered = search.Length == 0 && !BadgeFilter.Active ? _all
+            : _all.Where(r => (!BadgeFilter.Active || r.ResultBadge == BadgeFilter.Badge) &&
+                (search.Length == 0 || Helpers.SearchHelper.IsMatch(r.SearchText, search, true))).ToList();
         TotalPages = Math.Max(1, (_filtered.Count + PageSize - 1) / PageSize);
         CurrentPage = Math.Clamp(CurrentPage, 1, TotalPages);
         ShowPage(resetScroll);
@@ -171,6 +178,7 @@ public partial class ReplayManagerViewModel : ObservableObject, IDisposable
     [RelayCommand] private void Next() { if (CanNext) { CurrentPage++; ShowPage(); } }
     [RelayCommand] private void First() { if (CanPrevious) { CurrentPage = 1; ShowPage(); } }
     [RelayCommand] private void Last() { if (CanNext) { CurrentPage = TotalPages; ShowPage(); } }
+    [RelayCommand] private void JumpPage(int page) { if (!IsBusy) { CurrentPage = page; ShowPage(); } }
 
     public async Task ImportAsync(IEnumerable<string> paths)
     {

@@ -414,21 +414,16 @@ public partial class AlbumCollectionViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanLoadNext))]
     [NotifyPropertyChangedFor(nameof(CanLoadPrev))]
+    [NotifyPropertyChangedFor(nameof(ShowPageBar))]
     private int _totalPages = 1;
+    public bool ShowPageBar => TotalPages > 1;
 
-    [ObservableProperty] private string _jumpPageText = string.Empty;
-    [ObservableProperty] private bool _isEditingPageNumber = false;
     [ObservableProperty] private double? _requestedSearchScrollY;
     [ObservableProperty] private bool _showViewModeGuide;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ViewModeToolTip))]
     [NotifyPropertyChangedFor(nameof(ViewModeIconData))]
     private bool _isListMode;
-
-    partial void OnCurrentPageChanged(int value)
-    {
-        JumpPageText = value.ToString();
-    }
 
     partial void OnIsListModeChanged(bool value)
     {
@@ -495,31 +490,7 @@ public partial class AlbumCollectionViewModel : ObservableObject
     private async Task LoadLastPage() => await LoadPageAsync(TotalPages);
 
     [RelayCommand]
-    private void StartEditPage()
-    {
-        JumpPageText = CurrentPage.ToString();
-        IsEditingPageNumber = true;
-    }
-
-    [RelayCommand]
-    private void CancelEditPage()
-    {
-        JumpPageText = CurrentPage.ToString();
-        IsEditingPageNumber = false;
-    }
-
-    [RelayCommand]
-    private async Task JumpPage()
-    {
-        if (!IsEditingPageNumber) return;
-        var text = JumpPageText;
-        IsEditingPageNumber = false;
-        if (int.TryParse(text, out int targetPage))
-        {
-            targetPage = Math.Clamp(targetPage, 1, TotalPages);
-            await LoadPageAsync(targetPage);
-        }
-    }
+    private Task JumpPage(int page) => LoadPageAsync(page);
 
     private async Task LoadPageAsync(int page)
     {
@@ -904,7 +875,7 @@ public partial class AlbumCollectionViewModel : ObservableObject
     }
 
 
-    // 应用搜索
+    [RelayCommand]
     public void ApplySearch()
     {
         var newQuery = SearchDraftText?.Trim() ?? string.Empty;
