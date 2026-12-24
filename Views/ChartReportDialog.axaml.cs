@@ -1,0 +1,39 @@
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using MdModManager.Services;
+
+namespace MdModManager.Views;
+
+public partial class ChartReportDialog : Window
+{
+    public ChartReportDialog() => InitializeComponent();
+
+    public static async Task ShowAsync(Window owner, string title, string id)
+    {
+        var dialog = new ChartReportDialog();
+        dialog.ChartName.Text = title;
+        dialog._id = id;
+        await dialog.ShowDialog(owner);
+    }
+
+    private string _id = "";
+    private async void Send(object? sender, RoutedEventArgs e)
+    {
+        var reason = Array.FindIndex(Reasons.Children.OfType<RadioButton>().ToArray(), b => b.IsChecked == true);
+        if (reason < 0) { Feedback.Text = I18nService.Instance["Report_Select"]; return; }
+        Submit.IsEnabled = false;
+        try
+        {
+            await TimingZoneService.CommunityAsync(new { manage = "report", id = _id, reason, details = Details.Text ?? "" }, CancellationToken.None);
+            Feedback.Text = I18nService.Instance["Report_Sent"];
+            Reasons.IsEnabled = Details.IsEnabled = false;
+        }
+        catch (Exception ex)
+        {
+            Submit.IsEnabled = true;
+            Feedback.Text = ex is InvalidOperationException ? ex.Message : I18nService.Instance["HubX_Error"];
+        }
+    }
+
+    private void Cancel(object? sender, RoutedEventArgs e) => Close();
+}

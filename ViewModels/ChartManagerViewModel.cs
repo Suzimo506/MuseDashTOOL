@@ -21,7 +21,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     private readonly IChartService _chartService;
     private readonly IConfigService _configService;
     private readonly IDownloadManagerService _downloadManagerService;
-    private const int PageSize = 16;
+    private const int PageSize = 12;
     public const string RootCategoryKey = "Root_Uncategorized";
 
     private static readonly SemaphoreSlim _coverSemaphore = new(7);
@@ -814,8 +814,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
             }
 
             _waveOut = new WaveOutEvent();
-            _waveOut.Init(waveProvider);
-            _waveOut.Volume = (float)_configService.Config.ChartPreviewVolume;
+            _waveOut.Init(PreviewAudio.WithVolume(waveProvider, _configService.Config.ChartPreviewVolume));
 
             _stopCts = new CancellationTokenSource();
             var cts = _stopCts;

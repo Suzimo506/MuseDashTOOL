@@ -22,49 +22,45 @@ public partial class SettingsViewModel : ObservableObject
     private static readonly SemaphoreSlim CustomChartInstallerLock = new(1, 1);
     private const string CustomChartInstallerFileName = "懒人自制谱安装包.zip";
 
-    // 可用的下载源列表
-    [ObservableProperty]
-    private string[] _downloadSources = new[] { "高速 DNS", "Suzimo" };
+    public bool IsEnglish => _configService.Config.Language == "en-US";
 
-    public ObservableCollection<string> Languages { get; } = new ObservableCollection<string> { "简体中文", "English" };
-
-    public string SelectedLanguage
+    [RelayCommand]
+    private void ChooseLanguage(string locale)
     {
-        get => _configService.Config.Language == "en-US" ? "English" : "简体中文";
-        set
-        {
-            string newLang = value == "English" ? "en-US" : "zh-CN";
-            if (_configService.Config.Language != newLang)
-            {
-                _configService.Config.Language = newLang;
-                OnPropertyChanged();
-                I18nService.Instance.LoadLanguage(newLang);
-                _ = _configService.SaveAsync();
-            }
-        }
+        if (locale is not ("zh-CN" or "en-US") || _configService.Config.Language == locale) return;
+        _configService.Config.Language = locale;
+        OnPropertyChanged(nameof(IsEnglish));
+        I18nService.Instance.LoadLanguage(locale);
+        _ = RefreshFontListAsync();
+        _ = _configService.SaveAsync();
     }
 
-    // 控制主设置面板与颜色子面板、高级设置面板的切换
+    // 侧栏和内容直接从同一分类派生，切换面板时不经过默认页。
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsMainPanelVisible))]
-    private bool _isColorPanelVisible = false;
+    [NotifyPropertyChangedFor(nameof(IsMainPanelVisible), nameof(IsColorPanelVisible), nameof(IsMelonLoaderPanelVisible))]
+    [NotifyPropertyChangedFor(nameof(IsRun), nameof(IsDownload), nameof(IsMedia), nameof(IsLanguage))]
+    private string _category = "Run";
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsMainPanelVisible))]
-    private bool _isAdvancedPanelVisible = false;
+    public bool IsMainPanelVisible => !IsColorPanelVisible && !IsMelonLoaderPanelVisible;
+    public bool IsColorPanelVisible => Category == "Color";
+    public bool IsMelonLoaderPanelVisible => Category == "MelonLoader";
+    public bool IsRun => Category is "Run" or "MelonLoader";
+    public bool IsDownload => Category == "Download";
+    public bool IsMedia => Category == "Media";
+    public bool IsLanguage => Category == "Language";
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsMainPanelVisible))]
-    private bool _isMelonLoaderPanelVisible = false;
-
-    public bool IsMainPanelVisible => !IsColorPanelVisible && !IsAdvancedPanelVisible && !IsMelonLoaderPanelVisible;
+    public void SelectCategory(string category)
+    {
+        if (category is "Run" or "Download" or "Media" or "Color" or "Language")
+            Category = category;
+    }
 
     // 可用透明效果列表
     [ObservableProperty]
     private string[] _transparencyModes = new[] { "无效果", "全透明", "Mica（云母）", "Acrylic（亚克力）" };
 
     // 可用字体列表
-    public ObservableCollection<string> AvailableFonts { get; } = new ObservableCollection<string> { "（默认字体）" };
+    public ObservableCollection<string> AvailableFonts { get; } = new() { AppFonts.DefaultLabel };
 
     private bool _isUpdatingFonts = false;
 
@@ -78,53 +74,7 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool _canUndoReset = false;
 
-    // 是否显示自定义文字颜色输入框
-    [ObservableProperty]
-    private bool _isCustomColorInputVisible = false;
-
-    // 是否显示右侧面板文字颜色输入框
-    [ObservableProperty]
-    private bool _isRightPanelColorInputVisible = false;
-
-    // 是否显示主题颜色输入框
-    [ObservableProperty]
-    private bool _isThemeColorInputVisible = false;
-
     // ─────────────────────────────── 原有属性 ───────────────────────────────
-
-    /// <summary>当前选定的下载源，与 ConfigService 同步</summary>
-    public string SelectedDownloadSource
-    {
-        get
-        {
-            if (_configService.Config.UseOptimizedDns) return "高速 DNS";
-            return "Suzimo";
-        }
-        set
-        {
-            bool useOpt = value == "高速 DNS";
-
-            bool changed = false;
-            if (_configService.Config.DownloadSource != MirrorDomainRegistry.SuzimoAlias)
-            {
-                _configService.Config.DownloadSource = MirrorDomainRegistry.SuzimoAlias;
-                changed = true;
-            }
-            if (_configService.Config.UseOptimizedDns != useOpt)
-            {
-                _configService.Config.UseOptimizedDns = useOpt;
-                HttpHelper.UseOptimizedIps = useOpt;
-                OnPropertyChanged(nameof(UseOptimizedDns));
-                changed = true;
-            }
-
-            if (changed)
-            {
-                OnPropertyChanged();
-                _ = _configService.SaveAsync();
-            }
-        }
-    }
 
     public MelonLoaderViewModel MelonLoaderVm { get; }
 
@@ -135,8 +85,6 @@ public partial class SettingsViewModel : ObservableObject
         MelonLoaderVm.OneClickInstallRequested += OnOneClickInstallRequested;
         _notificationService = notificationService ?? CommunityToolkit.Mvvm.DependencyInjection.Ioc.Default.GetService<INotificationService>();
         
-        // 初始化静态帮助类的优选状态
-        HttpHelper.UseOptimizedIps = _configService.Config.UseOptimizedDns;
     }
 
     /// <summary>永久关闭"下载不兼容 mod 确认弹窗"的开关</summary>
@@ -487,53 +435,6 @@ public partial class SettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>是否开启优选 DNS 竞速</summary>
-    public bool UseOptimizedIps => Helpers.HttpHelper.UseOptimizedIps;
-
-    /// <summary>是否使用用户自定义的优选 IP</summary>
-    public bool UseCustomIp
-    {
-        get => _configService.Config.UseCustomIp;
-        set
-        {
-            if (_configService.Config.UseCustomIp != value)
-            {
-                _configService.Config.UseCustomIp = value;
-                OnPropertyChanged();
-                // 切换开关时立即触发一次 IP 刷新
-                OnPropertyChanged(nameof(CurrentEffectiveIp));
-
-                // 修正 BUG：如果关闭开关，立即清除 StaticIp，不再等到重启
-                if (!value)
-                {
-                    Helpers.HttpHelper.StaticIp = null;
-                }
-                
-                // 实时保存开关状态，防止重启后重置
-                _ = _configService.SaveAsync();
-            }
-        }
-    }
-
-    /// <summary>当前正在使用的实际 IP 地址</summary>
-    public string CurrentEffectiveIp => Helpers.HttpHelper.GetEffectiveIp() ?? "未获取到 IP";
-
-    /// <summary>用户自定义的优选 IP 地址</summary>
-    public string CustomIpAddress
-    {
-        get => _configService.Config.CustomIpAddress;
-        set
-        {
-            if (_configService.Config.CustomIpAddress != value)
-            {
-                _configService.Config.CustomIpAddress = value;
-                OnPropertyChanged();
-                // 实时保存地址，防止由于没点确认键导致重启后丢失输入
-                _ = _configService.SaveAsync();
-            }
-        }
-    }
-
     /// <summary>透明效果 ComboBox 索引器 (0=None, 1=Transparent, 2=Mica, 3=AcrylicBlur)</summary>
     public int SelectedTransparencyIndex
     {
@@ -555,32 +456,6 @@ public partial class SettingsViewModel : ObservableObject
             };
         }
     }
-
-    /// <summary>应用主题 (Dark / Light)</summary>
-    public string AppTheme
-    {
-        get => _configService.Config.AppTheme;
-        set
-        {
-            if (_configService.Config.AppTheme != value)
-            {
-                _configService.Config.AppTheme = value;
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(IsLightTheme));
-                OnPropertyChanged(nameof(ThemeToggleIconData));
-                _ = _configService.SaveAsync();
-                NotifyMainWindow(mwVm => mwVm.UpdateThemeColors());
-            }
-        }
-    }
-
-    /// <summary>是否为浅色主题</summary>
-    public bool IsLightTheme => AppTheme == "Light";
-
-    /// <summary>主题切换按钮图标路径数据</summary>
-    public string ThemeToggleIconData => IsLightTheme 
-        ? "M524.72396 790.811881C364.001584 790.811881 233.238812 665.752079 233.238812 512c0-153.726733 130.762772-278.811881 291.485148-278.811881S816.209109 358.273267 816.209109 512c0 153.752079-130.762772 278.811881-291.485149 278.811881z m0-504.928317c-130.357228 0-236.407129 101.436832-236.407128 226.116436 0 124.70495 106.049901 226.116436 236.407128 226.116436s236.407129-101.411485 236.407129-226.091089c0-124.70495-106.049901-226.141782-236.407129-226.141783z M797.908911 622.485545Q821.278416 569.714059 821.278416 512q0-57.688713-23.369505-110.485545-22.558416-50.946535-63.670495-90.233663Q647.299802 228.118812 524.72396 228.118812t-209.514455 83.16198q-41.112079 39.287129-63.670495 90.233663-23.369505 52.796832-23.369505 110.510892 0 57.688713 23.369505 110.460198 22.558416 50.946535 63.670495 90.233663Q402.148119 795.881188 524.72396 795.881188t209.514456-83.136634q41.112079-39.337822 63.670495-90.259009zM727.242772 318.605941Q811.139802 398.853069 811.139802 512t-83.89703 193.394059q-83.998416 80.348515-202.518812 80.348515t-202.518811-80.348515Q238.308119 625.146931 238.308119 512t83.89703-193.394059Q406.203564 238.257426 524.72396 238.257426t202.518812 80.348515z m-31.936633 356.879208q70.894257-67.80198 70.894257-163.485149 0-95.683168-70.894257-163.485149-70.792871-67.700594-170.582179-67.700594-99.789307 0-170.582178 67.700594-70.894257 67.80198-70.894257 163.485149 0 95.683168 70.894257 163.485149 70.792871 67.700594 170.582178 67.700594 99.789307 0 170.582179-67.700594z m-6.995644-319.619802q67.751287 64.785743 67.751287 156.134653t-67.751287 156.134653q-67.852673 64.912475-163.586535 64.912476-95.733861 0-163.586534-64.887129-67.751287-64.811089-67.751287-156.134653 0-91.374257 67.751287-156.185347 67.852673-64.887129 163.586534-64.887129 95.733861 0 163.586535 64.887129z M537.397228 968.237624a25.346535 25.346535 0 0 1-25.346535-25.346535v-76.039604a25.346535 25.346535 0 1 1 50.693069 0v76.039604a25.346535 25.346535 0 0 1-25.346534 25.346535z M558.916436 964.38495q8.896634-8.896634 8.896633-21.493861v-76.039604q0-12.597228-8.92198-21.519208-8.871287-8.896634-21.493861-8.896633-12.597228 0-21.493862 8.896633-8.92198 8.92198-8.92198 21.519208v76.039604q0 12.597228 8.896634 21.493861 8.92198 8.92198 21.519208 8.921981t21.519208-8.921981zM557.674455 866.851485v76.039604q0 8.389703-5.931089 14.346139-5.956436 5.931089-14.346138 5.931089-8.389703 0-14.346139-5.931089Q517.12 951.255446 517.12 942.891089v-76.039604q0-8.41505 5.931089-14.346138 5.956436-5.931089 14.346139-5.93109 8.389703 0 14.346138 5.93109 5.931089 5.931089 5.931089 14.346138z M537.397228 182.49505a25.346535 25.346535 0 0 1-25.346535-25.346535V81.108911a25.346535 25.346535 0 0 1 50.693069 0v76.039604a25.346535 25.346535 0 0 1-25.346534 25.346535z M558.916436 178.667723Q567.813069 169.745743 567.813069 157.148515V81.108911q0-12.597228-8.896633-21.519208Q549.994455 50.693069 537.397228 50.693069t-21.519208 8.896634Q506.981386 68.511683 506.981386 81.108911v76.039604q0 12.597228 8.896634 21.519208 8.92198 8.896634 21.519208 8.896633t21.519208-8.896633zM557.674455 81.108911v76.039604q0 8.389703-5.931089 14.346139Q545.761584 177.425743 537.397228 177.425743q-8.389703 0-14.346139-5.93109Q517.12 165.512871 517.12 157.148515V81.108911q0-8.389703 5.931089-14.346139Q529.032871 60.831683 537.397228 60.831683q8.389703 0 14.346138 5.931089 5.931089 5.956436 5.931089 14.346139z M213.291089 841.50495c-7.857426 0-15.714851-2.407921-21.747327-7.198415-11.988911-9.631683-11.988911-25.194455 0-34.800792l65.241981-52.188515c12.014257-9.606337 31.480396-9.606337 43.494653 0 11.988911 9.631683 11.988911 25.194455 0 34.800792L235.013069 834.306535c-6.007129 4.815842-13.864554 7.198416-21.747326 7.198415z M213.291089 846.574257q14.523564 0 24.915644-8.313663l65.24198-52.188515q10.89901-8.719208 10.89901-21.341782t-10.89901-21.367129q-10.392079-8.313663-24.915644-8.313663t-24.915643 8.313663L188.375446 795.551683q-10.89901 8.719208-10.89901 21.341782t10.89901 21.367129q10.392079 8.313663 24.915643 8.313663z m83.82099-68.435643l-65.24198 52.213861q-7.60396 6.083168-18.57901 6.083169-10.949703 0-18.57901-6.083169-7.09703-5.70297-7.097029-13.433663 0-7.75604 7.097029-13.433663l65.24198-52.213862q7.60396-6.083168 18.57901-6.083168 10.949703 0 18.57901 6.083168 7.09703 5.70297 7.09703 13.433663 0 7.75604-7.09703 13.433664z M764.755644 283.881188a24.586139 24.586139 0 0 1-17.387723-41.999208l52.213861-52.188515a24.586139 24.586139 0 1 1 34.775446 34.800792l-52.213862 52.188515a24.535446 24.535446 0 0 1-17.362376 7.198416z M764.755644 288.950495q12.293069 0 20.98693-8.693861l52.213862-52.188515q8.668515-8.693861 8.668514-20.961584 0-12.293069-8.693861-20.986931-8.693861-8.693861-20.986931-8.693861-12.267723 0-20.961584 8.693861l-52.188515 52.188515q-8.693861 8.693861-8.693861 20.961584 0 12.293069 8.693861 20.986931 8.693861 8.693861 20.986931 8.693861z m13.839207-15.866931q-5.728317 5.728317-13.813861 5.728317-8.110891 0-13.813861-5.728317-5.728317-5.728317-5.728317-13.813861 0-8.085545 5.728317-13.788515l52.188515-52.213861q5.70297-5.70297 13.788514-5.702971 8.110891 0 13.813862 5.728317 5.728317 5.728317 5.728317 13.813862 0 8.085545-5.728317 13.788515l-52.163169 52.213861z M278.533069 283.881188c-7.857426 0-15.740198-2.407921-21.747326-7.198416l-65.241981-52.213861c-11.988911-9.58099-11.988911-25.143762 0-34.775446 12.014257-9.606337 31.480396-9.606337 43.494654 0l65.24198 52.213862c11.988911 9.58099 11.988911 25.143762 0 34.775445-6.007129 4.815842-13.889901 7.198416-21.747327 7.198416z M278.533069 288.950495q14.498218 0 24.890297-8.313663 10.924356-8.744554 10.924357-21.367129t-10.89901-21.341782L238.206733 185.739406q-10.392079-8.313663-24.915644-8.313663-14.498218 0-24.915643 8.313663-10.89901 8.744554-10.89901 21.367129t10.89901 21.341782l65.24198 52.188515q10.392079 8.313663 24.915643 8.313663z m25.67604-29.655445q0 7.730693-7.09703 13.433663-7.629307 6.083168-18.57901 6.083168t-18.57901-6.083168L194.712079 220.514851q-7.09703-5.677624-7.097029-13.433663 0-7.730693 7.097029-13.433663 7.629307-6.083168 18.57901-6.083169t18.57901 6.083169L297.112079 245.861386q7.09703 5.677624 7.09703 13.433664z M816.969505 841.50495a24.535446 24.535446 0 0 1-17.413069-7.198415l-52.188515-52.213862a24.586139 24.586139 0 1 1 34.800792-34.775445l52.188515 52.213861A24.586139 24.586139 0 0 1 816.944158 841.50495z M816.969505 846.574257q12.267723 0 20.961584-8.693861 8.693861-8.693861 8.693861-20.961584 0-12.293069-8.693861-20.986931l-52.188515-52.213861q-8.693861-8.668515-20.961584-8.668515-12.293069 0-20.986931 8.693861-8.693861 8.693861-8.693861 20.961584 0 12.293069 8.693861 20.986931l52.188515 52.213862q8.693861 8.668515 20.961584 8.668514z m19.516832-29.655445q0 8.085545-5.728317 13.788515-5.728317 5.728317-13.813862 5.728317-8.085545 0-13.788514-5.728317l-52.213862-52.188515q-5.70297-5.728317-5.70297-13.813862 0-8.085545 5.728317-13.788514 5.728317-5.728317 13.813861-5.728317 8.085545 0 13.813861 5.728317l52.163169 52.188514q5.728317 5.728317 5.728317 13.813862z M157.199208 537.346535H81.159604a25.346535 25.346535 0 0 1 0-50.69307h76.039604a25.346535 25.346535 0 0 1 0 50.69307z M178.718416 533.519208Q187.61505 524.597228 187.61505 512t-8.896634-21.519208Q169.796436 481.584158 157.199208 481.584158H81.159604q-12.597228 0-21.519208 8.896634-8.896634 8.92198-8.896634 21.519208t8.896634 21.519208q8.92198 8.896634 21.519208 8.896634h76.039604q12.597228 0 21.519208-8.896634z m-7.173069-35.865347q5.931089 5.956436 5.931089 14.346139 0 8.389703-5.931089 14.346139Q165.563564 532.277228 157.199208 532.277228H81.159604q-8.389703 0-14.346139-5.931089Q60.882376 520.364356 60.882376 512q0-8.389703 5.931089-14.346139Q72.795248 491.722772 81.159604 491.722772h76.039604q8.389703 0 14.346139 5.931089z M942.941782 537.346535h-76.039604a25.346535 25.346535 0 0 1 0-50.69307h76.039604a25.346535 25.346535 0 0 1 0 50.69307z M964.46099 533.519208q8.896634-8.92198 8.896634-21.519208t-8.896634-21.519208Q955.53901 481.584158 942.941782 481.584158h-76.039604q-12.597228 0-21.519208 8.896634-8.896634 8.92198-8.896633 21.519208t8.896633 21.519208q8.92198 8.896634 21.519208 8.896634h76.039604q12.597228 0 21.519208-8.896634z m-7.173069-35.865347q5.931089 5.956436 5.931089 14.346139 0 8.389703-5.931089 14.346139-5.956436 5.931089-14.346139 5.931089h-76.039604q-8.389703 0-14.346138-5.931089Q846.62495 520.364356 846.62495 512q0-8.389703 5.93109-14.346139 5.956436-5.931089 14.346138-5.931089h76.039604q8.389703 0 14.346139 5.931089z"
-        : "M511.886222 79.644444a432.241778 432.241778 0 0 0-423.936 516.721778 432.355556 432.355556 0 0 0 589.368889 315.050667 432.298667 432.298667 0 0 0 266.865778-398.506667 133.916444 133.916444 0 0 0 0-14.108444 34.133333 34.133333 0 0 0-47.616-29.411556 247.808 247.808 0 0 1-101.319111 20.138667h-0.568889a252.131556 252.131556 0 0 1-228.238222-361.016889 34.133333 34.133333 0 0 0-30.776889-48.867556h-23.779556z m282.680889 478.151112c26.851556 0.341333 53.532444-2.730667 79.473778-9.102223a364.202667 364.202667 0 0 1-433.152 320.398223 363.975111 363.975111 0 0 1-265.272889-496.412445 364.088889 364.088889 0 0 1 310.385778-223.857778 320.568889 320.568889 0 0 0 308.565333 408.974223z";
 
     /// <summary>不透明度滑条仅在有背景图时可用（控制图片透明度）</summary>
     public bool IsWindowOpacityEnabled => HasBackgroundImage;
@@ -631,24 +506,7 @@ public partial class SettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>自定义字体大小</summary>
-    public double CustomFontSize
-    {
-        get => _configService.Config.CustomFontSize;
-        set
-        {
-            // Clamp value between 12 and 17
-            double clampedValue = Math.Clamp(value, 12.0, 17.0);
-            if (Math.Abs(_configService.Config.CustomFontSize - clampedValue) > 0.01)
-            {
-                _configService.Config.CustomFontSize = clampedValue;
-                OnPropertyChanged();
-                
-                NotifyMainWindow(mwVm => mwVm.UpdateFontSize());
-                _ = _configService.SaveAsync();
-            }
-        }
-    }/// <summary>字体 ComboBox 索引器</summary>
+    /// <summary>字体 ComboBox 索引器</summary>
     public int SelectedFontIndex
     {
         get
@@ -676,16 +534,7 @@ public partial class SettingsViewModel : ObservableObject
         System.Console.WriteLine($"[SettingsViewModel] Initialize start. IsMainPanel:{IsMainPanelVisible}, IsColor:{IsColorPanelVisible}");
         OnPropertyChanged(nameof(IsColorPanelVisible));
         OnPropertyChanged(nameof(IsMainPanelVisible));
-        OnPropertyChanged(nameof(IsAdvancedPanelVisible));
         OnPropertyChanged(nameof(IsMelonLoaderPanelVisible));
-        OnPropertyChanged(nameof(SelectedDownloadSource));
-        OnPropertyChanged(nameof(UseCustomIp));
-        OnPropertyChanged(nameof(CustomIpAddress));
-        
-        // 同步 IP 设置到 Helper（安全对空值进行保护）
-        HttpHelper.StaticIp = (UseCustomIp && !string.IsNullOrWhiteSpace(CustomIpAddress))
-            ? CustomIpAddress : null;
-
         OnPropertyChanged(nameof(SuppressIncompatibleModWarning));
         OnPropertyChanged(nameof(EnableFuzzySearch));
         OnPropertyChanged(nameof(EnableDownloadDuplicateCheck));
@@ -695,9 +544,6 @@ public partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(CustomBackgroundOpacity));
         OnPropertyChanged(nameof(WindowTransparencyMode));
         OnPropertyChanged(nameof(SelectedTransparencyIndex));
-        OnPropertyChanged(nameof(AppTheme));
-        OnPropertyChanged(nameof(IsLightTheme));
-        OnPropertyChanged(nameof(ThemeToggleIconData));
         OnPropertyChanged(nameof(WindowOpacity));
         OnPropertyChanged(nameof(CustomFontFamily));
         OnPropertyChanged(nameof(SelectedFontIndex));
@@ -713,63 +559,19 @@ public partial class SettingsViewModel : ObservableObject
     // ─────────────────────────────── 命令 ───────────────────────────────
 
     [RelayCommand]
-    private void OpenColorPanel() => IsColorPanelVisible = true;
-
-    [RelayCommand]
-    private void CloseColorPanel() => IsColorPanelVisible = false;
-
-    [RelayCommand]
     private async Task OpenMelonLoaderPanel()
     {
-        IsMelonLoaderPanelVisible = true;
+        Category = "MelonLoader";
         await MelonLoaderVm.InitializeAsync();
     }
 
     [RelayCommand]
-    private void CloseMelonLoaderPanel() => IsMelonLoaderPanelVisible = false;
+    private void CloseMelonLoaderPanel() => Category = "Run";
 
     private async void OnOneClickInstallRequested()
     {
-        IsColorPanelVisible = false;
-        IsAdvancedPanelVisible = false;
-        IsMelonLoaderPanelVisible = false;
+        CloseMelonLoaderPanel();
         await InstallCustomChartsFromGuideAsync();
-    }
-
-    [RelayCommand]
-    private void OpenAdvancedPanel()
-    {
-        IsAdvancedPanelVisible = true;
-        // 开启定时刷新，每 2 秒更新一次当前使用的 IP 显示
-        if (_ipRefreshTimer == null)
-        {
-            _ipRefreshTimer = new Avalonia.Threading.DispatcherTimer
-            {
-                Interval = TimeSpan.FromSeconds(2)
-            };
-            _ipRefreshTimer.Tick += (s, e) => OnPropertyChanged(nameof(CurrentEffectiveIp));
-        }
-        _ipRefreshTimer.Start();
-    }
-
-    private Avalonia.Threading.DispatcherTimer? _ipRefreshTimer;
-
-    [RelayCommand]
-    private void CloseAdvancedPanel()
-    {
-        if (HasUnconfirmedCustomIp())
-        {
-            _notificationService?.ShowFailure(I18nService.Instance["Settings_Exit"], I18nService.Instance["Main_ConfirmIP"]);
-            return;
-        }
-        _ipRefreshTimer?.Stop();
-        IsAdvancedPanelVisible = false;
-    }
-
-    [RelayCommand]
-    private async System.Threading.Tasks.Task InstallCustomChartsAsync()
-    {
-        await InstallCustomChartsFromGuideAsync(confirmBeforeInstall: true);
     }
 
     public async Task InstallCustomChartsFromGuideAsync(bool confirmBeforeInstall = false, bool startup = false)
@@ -850,7 +652,7 @@ public partial class SettingsViewModel : ObservableObject
         var processes = System.Diagnostics.Process.GetProcessesByName("MuseDash");
         foreach (var process in processes) process.Dispose();
         if (processes.Length > 0)
-            throw new InvalidOperationException("请先关闭 Muse Dash，再到设置中点击一键安装自制谱。");
+            throw new InvalidOperationException("请先关闭 Muse Dash，再重试安装。");
     }
 
     private async Task DownloadAndExtractCustomChartInstallerAsync(string gamePath, DownloadNotification? notification)
@@ -937,33 +739,6 @@ public partial class SettingsViewModel : ObservableObject
 
         await destination.FlushAsync();
     }
-
-    [RelayCommand]
-    private async System.Threading.Tasks.Task ConfirmCustomIpAsync()
-    {
-        if (UseCustomIp && string.IsNullOrWhiteSpace(CustomIpAddress))
-        {
-            _notificationService?.ShowFailure(I18nService.Instance["Settings_Failed"], I18nService.Instance["Settings_IP"]);
-            return;
-        }
-
-        HttpHelper.StaticIp = UseCustomIp ? CustomIpAddress.Trim() : null;
-        _configService.Config.CustomIpAddress = CustomIpAddress.Trim();
-        await _configService.SaveAsync();
-        _notificationService?.ShowSuccess(I18nService.Instance["Settings_Saved"]);
-    }
-
-    /// <summary>检查是否存在未确认的自定义 IP 设置（开关开了但 IP 还未应用到 HttpHelper）</summary>
-    public bool HasUnconfirmedCustomIp()
-    {
-        if (!UseCustomIp) return false;
-        if (string.IsNullOrWhiteSpace(CustomIpAddress)) return true;
-        // 开关开了且输入了 IP，但与当前应用的静态 IP 不一致，说明未点确认
-        return HttpHelper.StaticIp != CustomIpAddress.Trim();
-    }
-
-    [RelayCommand]
-    private void ToggleTheme() => AppTheme = IsLightTheme ? "Dark" : "Light";
 
     [RelayCommand]
     private void SetTransparencyMode(string mode)
@@ -1072,18 +847,6 @@ public partial class SettingsViewModel : ObservableObject
         NotifyMainWindow(mwVm => mwVm.UpdateThemeColors());
     }
 
-    // 切换自定义文字颜色输入框显示状态
-    [RelayCommand]
-    private void ToggleCustomThemeColorInput() => IsCustomColorInputVisible = !IsCustomColorInputVisible;
-
-    // 切换右侧面板文字颜色输入框显示状态
-    [RelayCommand]
-    private void ToggleRightPanelColorInput() => IsRightPanelColorInputVisible = !IsRightPanelColorInputVisible;
-
-    // 切换主题颜色输入框显示状态
-    [RelayCommand]
-    private void ToggleThemeColorInput() => IsThemeColorInputVisible = !IsThemeColorInputVisible;
-
     [RelayCommand]
     private void UndoColors()
     {
@@ -1102,23 +865,6 @@ public partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(CustomThemeColor));
 
         NotifyMainWindow(mwVm => mwVm.UpdateThemeColors());
-    }
-
-    [RelayCommand]
-    private async System.Threading.Tasks.Task OpenHexColorHelpAsync()
-    {
-        try
-        {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = "https://blog.csdn.net/TommyXu8023/article/details/89279180",
-                UseShellExecute = true
-            });
-        }
-        catch (System.Exception ex)
-        {
-            System.Console.WriteLine($"无法打开十六进制色帮助页: {ex.Message}");
-        }
     }
 
     [RelayCommand]
@@ -1284,7 +1030,7 @@ public partial class SettingsViewModel : ObservableObject
 
     private async System.Threading.Tasks.Task RefreshFontListAsync()
     {
-        var fonts = new HashSet<string> { "（默认字体）" };
+        var fonts = new HashSet<string>();
         var excludedFonts = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "Marlett", "Webdings", "Wingdings", "Wingdings 2", "Wingdings 3",
@@ -1315,8 +1061,8 @@ public partial class SettingsViewModel : ObservableObject
         {
             _isUpdatingFonts = true;
             AvailableFonts.Clear();
-            var sortedFonts = fonts.OrderBy(f => f == "（默认字体）" ? 0 : 1).ThenBy(f => f).ToList();
-            foreach (var f in sortedFonts)
+            AvailableFonts.Add(AppFonts.DefaultLabel);
+            foreach (var f in fonts.OrderBy(f => f))
             {
                 AvailableFonts.Add(f);
             }
@@ -1324,21 +1070,6 @@ public partial class SettingsViewModel : ObservableObject
             OnPropertyChanged(nameof(SelectedFontIndex)); // Update Selection
             OnPropertyChanged(nameof(AvailableFonts)); // Update UI just in case
         });
-    }
-
-    public bool UseOptimizedDns
-    {
-        get => _configService.Config.UseOptimizedDns;
-        set
-        {
-            if (_configService.Config.UseOptimizedDns != value)
-            {
-                _configService.Config.UseOptimizedDns = value;
-                HttpHelper.UseOptimizedIps = value;
-                OnPropertyChanged();
-                _ = _configService.SaveAsync();
-            }
-        }
     }
 
     // ─────────────────────────────── 内部辅助 ───────────────────────────────

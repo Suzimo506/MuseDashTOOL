@@ -90,6 +90,7 @@ public partial class ChartBlindBoxViewModel : ObservableObject, IDisposable
                     allCharts.Add(new MdmcChart
                     {
                         Id = c.Id, Title = c.Title, TitleRomanized = c.TitleRomanized, Artist = c.Artist,
+                        Features = c.Features,
                         Charter = c.Charter, Bpm = c.Bpm, Sheets = c.Sheets, CustomCoverUrl = c.CustomCoverUrl,
                         CustomDemoUrl = c.CustomDemoUrl, CustomDemoMp3Url = c.CustomDemoMp3Url,
                         CustomDownloadUrl = c.CustomDownloadUrl, SourceCategoryName = config.Name,
@@ -110,6 +111,7 @@ public partial class ChartBlindBoxViewModel : ObservableObject, IDisposable
                     var chart = new MdmcChart
                     {
                         Id = dc.Id,
+                        Features = dc.Features,
                         Title = dc.Title,
                         Artist = dc.Artist,
                         Charter = dc.Author,

@@ -1,0 +1,65 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:i18n="using:MdModManager.Services" xmlns:controls="using:MdModManager.Views.Controls"
+        x:Class="MdModManager.Views.ChartReportDialog" Title="{Binding [Report_Title], Source={x:Static i18n:I18nService.Instance}}"
+        Width="500" SizeToContent="Height" CanResize="False" WindowStartupLocation="CenterOwner"
+        SystemDecorations="None" Background="Transparent" TransparencyLevelHint="Transparent"
+        Foreground="{DynamicResource ThemeTextMainBrush}" ShowInTaskbar="False">
+    <Window.Styles>
+        <StyleInclude Source="/Views/Controls/PromptStyles.axaml"/>
+        <Style Selector="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid ColumnDefinitions="18,*" ColumnSpacing="8" Background="Transparent" MinHeight="36">
+                        <Path x:Name="Ring" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center"
+                              HorizontalAlignment="Center" UseLayoutRounding="False" Fill="{DynamicResource ThemeTextSubBrush}"
+                              Data="F0 M0 9A9 9 0 1 0 18 9A9 9 0 1 0 0 9Z M1.2 9A7.8 7.8 0 1 0 16.8 9A7.8 7.8 0 1 0 1.2 9Z"/>
+                        <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{TemplateBinding Content}"
+                                   Foreground="{TemplateBinding Foreground}" TextWrapping="Wrap"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <!-- Same view box and center for both contours, even at fractional DPI. -->
+        <Style Selector="RadioButton:checked /template/ Path#Ring">
+            <Setter Property="Data" Value="F0 M0 9A9 9 0 1 0 18 9A9 9 0 1 0 0 9Z M1.2 9A7.8 7.8 0 1 0 16.8 9A7.8 7.8 0 1 0 1.2 9Z M4 9A5 5 0 1 0 14 9A5 5 0 1 0 4 9Z"/>
+        </Style>
+        <Style Selector="RadioButton:pointerover /template/ Path#Ring, RadioButton:checked /template/ Path#Ring">
+            <Setter Property="Fill" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+    </Window.Styles>
+    <Border Classes="prompt" BorderBrush="{DynamicResource ControlBorderBrush}">
+        <StackPanel Spacing="18">
+            <StackPanel Spacing="4">
+                <controls:PromptHeader/>
+                <TextBlock x:Name="ChartName" Classes="body" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+            <StackPanel Spacing="6">
+                <TextBlock Text="{Binding [Report_Reason], Source={x:Static i18n:I18nService.Instance}}" FontWeight="SemiBold"/>
+                <UniformGrid x:Name="Reasons" Columns="2">
+                    <RadioButton GroupName="reason" Content="{Binding [Report_Explicit], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <RadioButton GroupName="reason" Content="{Binding [Report_Political], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <RadioButton GroupName="reason" Content="{Binding [Report_Inappropriate], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <RadioButton GroupName="reason" Content="{Binding [Report_Other], Source={x:Static i18n:I18nService.Instance}}"/>
+                </UniformGrid>
+            </StackPanel>
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding [Report_Details], Source={x:Static i18n:I18nService.Instance}}" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="1" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource ThemeTextSubBrush}"
+                               Text="{Binding #Details.Text.Length, StringFormat='{}{0}/200', FallbackValue=0/200}"/>
+                </Grid>
+                <TextBox x:Name="Details" Text="" Height="118" CornerRadius="10" Padding="12,10"
+                         MaxLength="200" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                         AutomationProperties.Name="{Binding [Report_Details], Source={x:Static i18n:I18nService.Instance}}" Watermark="{Binding [Report_Hint], Source={x:Static i18n:I18nService.Instance}}"/>
+            </StackPanel>
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                <TextBlock x:Name="Feedback" VerticalAlignment="Center" TextWrapping="Wrap"
+                           FontSize="13" Foreground="{DynamicResource ThemeTextSubBrush}"/>
+                <Button Grid.Column="1" Classes="action" Click="Cancel" Content="{Binding [Draft_Cancel], Source={x:Static i18n:I18nService.Instance}}"/>
+                <Button Grid.Column="2" Classes="action primary" x:Name="Submit" Click="Send" Content="{Binding [Report_Send], Source={x:Static i18n:I18nService.Instance}}"/>
+            </Grid>
+        </StackPanel>
+    </Border>
+</Window>

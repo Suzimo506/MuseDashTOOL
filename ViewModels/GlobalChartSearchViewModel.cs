@@ -47,6 +47,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
     public ObservableCollection<GlobalChartSearchResult> Results { get; } = new();
     public ObservableCollection<GlobalChartSearchSourceState> SourceStates { get; } = new()
     {
+        new(GlobalChartSource.Lobby, I18nService.Instance["Explore_Lobby"]),
         new(GlobalChartSource.QQGroup, I18nService.Instance["Search_QQ"]),
         new(GlobalChartSource.Mdmc, "MDMC")
     };
@@ -82,6 +83,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanLoadNext))]
     [NotifyPropertyChangedFor(nameof(CanLoadPrev))]
+    [NotifyPropertyChangedFor(nameof(ShowPageBar))]
     private int _totalPages = 1;
 
     [ObservableProperty]
@@ -93,8 +95,23 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
     [ObservableProperty]
     private double? _requestedScrollY;
 
-    [ObservableProperty]
-    private GlobalChartSource? _selectedSource;
+    [ObservableProperty] private bool _needsIndex;
+    [ObservableProperty] private int _sortIndex;
+    public bool ShowPageBar => TotalPages > 1;
+    public string[] SortOptions { get; } = [Tr("Chart_SortDefault"), Tr("Chart_SortTitle"), Tr("Chart_SortArtist"), Tr("Chart_SortLikes")];
+
+    partial void OnSortIndexChanged(int value)
+    {
+        if (!HasSearched || IsLoading) return;
+        SortResults();
+        ApplyCurrentPage();
+    }
+
+    partial void OnSearchDraftTextChanged(string value)
+    {
+        if (HasSearched && string.IsNullOrWhiteSpace(value))
+            ClearSearch();
+    }
 
     public bool CanLoadNext => CurrentPage < TotalPages && !IsLoading;
     public bool CanLoadPrev => CurrentPage > 1 && !IsLoading;
@@ -138,7 +155,6 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
         _mdenAutoDownloadStarted = false;
         _mdenCandidateStatus = string.Empty;
         SearchDraftText = request.Query;
-        SelectedSource = null;
         await SearchCommand.ExecuteAsync(null);
     }
 
@@ -175,6 +191,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
         Results.Clear();
         _allResults.Clear();
         _filteredResults.Clear();
+        NeedsIndex = false;
         SetAllSourcesSearching();
         UpdateStatusMessage();
 
@@ -185,6 +202,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
 
             foreach (var sourceResult in sourceResults)
                 UpdateSourceState(sourceResult);
+            NeedsIndex = sourceResults.Any(r => r.Source == GlobalChartSource.QQGroup && r.Status == GlobalChartSourceStatus.Warning);
 
             _allResults.Clear();
             _allResults.AddRange(sourceResults
@@ -196,7 +214,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
 
             var mdenDecision = BuildMdenCandidateDecision();
             ApplyMdenCandidateDecision(mdenDecision);
-            ApplySourceFilter(resetPage: true);
+            SortResults();
             ApplyCurrentPage();
             StartMdenAutoDownloadIfEligible(mdenDecision);
         }
@@ -221,26 +239,15 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
     }
 
     [RelayCommand]
-    private void ToggleSourceFilter(GlobalChartSearchSourceState state)
-    {
-        if (state == null || IsLoading)
-            return;
-
-        SelectedSource = SelectedSource == state.Source ? null : state.Source;
-        ApplySourceFilter(resetPage: true);
-        ApplyCurrentPage();
-    }
-
-    [RelayCommand]
     private void ClearSearch()
     {
         _searchCts?.Cancel();
         _mdenSearchRequest = null;
         _mdenAutoDownloadStarted = false;
         _mdenCandidateStatus = string.Empty;
+        ClearResults();
         SearchDraftText = string.Empty;
         SearchText = string.Empty;
-        ClearResults();
         StatusMessage = I18nService.Instance["Search_Instructions"];
     }
 
@@ -315,6 +322,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
     [RelayCommand]
     private async Task TogglePreviewAsync(GlobalChartSearchResult result)
     {
+        if (!result.CanPreview) return;
         if (_playingResult == result)
         {
             StopPlayback();
@@ -328,13 +336,18 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
     [RelayCommand]
     private async Task DownloadChartAsync(GlobalChartSearchResult result)
     {
+        if (!result.CanDownload) return;
         if (!DotNetRuntimeHelper.IsDotNet6Installed())
         {
             await ShowMessageBoxAsync(I18nService.Instance["Str_404"] ?? "请先安装.net6环境！");
             return;
         }
 
-        await ExecuteDownloadAsync(result);
+        try { await ExecuteDownloadAsync(result); }
+        catch (Exception ex) when (result.MdmcChart is TimingZoneChart)
+        {
+            _notificationService.ShowFailure(I18nService.Instance["Download_Failed"], ex.Message);
+        }
     }
 
     private async Task ExecuteDownloadAsync(GlobalChartSearchResult result)
@@ -348,6 +361,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
 
     private MdmcChart? BuildDownloadChart(GlobalChartSearchResult result)
     {
+        if (result.MdmcChart is TimingZoneChart zone) return result.CanDownload ? zone : null;
         if (result.MdmcChart != null)
         {
             var chart = result.MdmcChart;
@@ -377,6 +391,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
         }
 
         var matches = _allResults
+            .Where(CanAutoDownloadMdenCandidate)
             .Where(result => IsStrongMdenCandidate(result, request))
             .ToList();
 
@@ -546,7 +561,9 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
         return true;
     }
 
-    private static bool CanAutoDownloadMdenCandidate(GlobalChartSearchResult result) => result.MdmcChart != null;
+    // Lobby matches are for interactive search, not automatic missing-chart downloads.
+    private static bool CanAutoDownloadMdenCandidate(GlobalChartSearchResult result) =>
+        result.Source != GlobalChartSource.Lobby && result.MdmcChart != null && result.CanDownload;
 
     private static string BuildMdenCandidateGroupKey(GlobalChartSearchResult result, MdenGlobalSearchRequest request)
     {
@@ -696,6 +713,15 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
 
         try
         {
+            if (result.MdmcChart is TimingZoneChart zone)
+            {
+                PreviewStatusText = string.Format(I18nService.Instance["Search_Buffering"], result.Title);
+                UpdateStatusMessage();
+                var preview = await TimingZoneService.PreviewAsync(zone.Id, ct);
+                await StartAudioStreamAsync(preview, ".mp3", result, ct);
+                return;
+            }
+
             string url;
             if (result.MdmcChart != null)
             {
@@ -749,8 +775,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
         IWaveProvider waveProvider = CreateWaveProvider(ms, ext);
 
         _waveOut = new WaveOutEvent();
-        _waveOut.Init(waveProvider);
-        _waveOut.Volume = (float)_configService.Config.ChartPreviewVolume;
+        _waveOut.Init(PreviewAudio.WithVolume(waveProvider, _configService.Config.ChartPreviewVolume));
 
         var cts = _stopCts = new CancellationTokenSource();
         _waveOut.PlaybackStopped += (_, _) =>
@@ -864,7 +889,8 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
         HasSearched = false;
         IsLoading = false;
         IsEmpty = true;
-        SelectedSource = null;
+        NeedsIndex = false;
+        IsEditingPageNumber = false;
         CurrentPage = 1;
         TotalPages = 1;
         foreach (var state in SourceStates)
@@ -872,19 +898,16 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
             state.Status = GlobalChartSourceStatus.Idle;
             state.Message = I18nService.Instance["Search_Wait"];
             state.ResultCount = 0;
-            state.IsSelected = false;
         }
     }
 
     private void SetAllSourcesSearching()
     {
-        SelectedSource = null;
         foreach (var state in SourceStates)
         {
             state.Status = GlobalChartSourceStatus.Searching;
             state.Message = I18nService.Instance["Search_Loading"];
             state.ResultCount = 0;
-            state.IsSelected = false;
         }
     }
 
@@ -899,25 +922,21 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
         state.Message = result.Message;
     }
 
-    private void ApplySourceFilter(bool resetPage)
+    private void SortResults()
     {
+        // 保留原始候选顺序，手动排序只改变分页展示，不参与联机缺谱自动匹配。
+        IEnumerable<GlobalChartSearchResult> ordered = SortIndex switch
+        {
+            1 => _allResults.OrderBy(r => r.Title, StringComparer.CurrentCultureIgnoreCase),
+            2 => _allResults.OrderBy(r => r.Artist, StringComparer.CurrentCultureIgnoreCase),
+            3 => _allResults.OrderByDescending(r => r.LikesCount),
+            _ => _allResults
+        };
         _filteredResults.Clear();
-        _filteredResults.AddRange(SelectedSource.HasValue
-            ? _allResults.Where(r => r.Source == SelectedSource.Value)
-            : _allResults);
-
-        foreach (var state in SourceStates)
-            state.IsSelected = SelectedSource == state.Source;
-
+        _filteredResults.AddRange(ordered);
         TotalPages = Math.Max(1, (int)Math.Ceiling((double)_filteredResults.Count / PageSize));
-        if (resetPage)
-        {
-            CurrentPage = 1;
-        }
-        else
-        {
-            CurrentPage = Math.Clamp(CurrentPage, 1, TotalPages);
-        }
+        CurrentPage = 1;
+        IsEditingPageNumber = false;
     }
 
     private void UpdateStatusMessage()
@@ -946,17 +965,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
             return;
         }
 
-        if (_filteredResults.Count == 0)
-        {
-            var sourceName = SourceStates.FirstOrDefault(s => s.Source == SelectedSource)?.DisplayName ?? I18nService.Instance["Search_Source"];
-            StatusMessage = WithSourceNotice(string.Format(I18nService.Instance["Search_SourceEmpty"], sourceName));
-            return;
-        }
-
-        var prefix = SelectedSource.HasValue
-            ? $"{SourceStates.FirstOrDefault(s => s.Source == SelectedSource)?.DisplayName} | "
-            : string.Empty;
-        StatusMessage = WithSourceNotice(string.Format(I18nService.Instance["Search_Page"], prefix, CurrentPage, TotalPages, _filteredResults.Count));
+        StatusMessage = WithSourceNotice(string.Format(Tr("Search_Page"), "", CurrentPage, TotalPages, _filteredResults.Count));
     }
 
     private string WithSourceNotice(string message)
@@ -1030,6 +1039,7 @@ public sealed partial class GlobalChartSearchViewModel : ObservableObject, IDisp
 
     private static int SourceOrder(GlobalChartSource source) => source switch
     {
+        GlobalChartSource.Lobby => 0,
         GlobalChartSource.QQGroup => 1,
         GlobalChartSource.Mdmc => 2,
         _ => 9

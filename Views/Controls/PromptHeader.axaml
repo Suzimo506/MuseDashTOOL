@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="using:MdModManager.Services" x:Class="MdModManager.Views.Controls.PromptHeader">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <Grid Background="Transparent" ColumnDefinitions="Auto,*" ColumnSpacing="12" PointerPressed="DragHeader">
+            <PathIcon Classes="PageMark"/>
+            <TextBlock Grid.Column="1" Text="{Binding $parent[Window].Title}" TextWrapping="Wrap"
+                       VerticalAlignment="Center" FontSize="20" FontWeight="Bold"
+                       Foreground="{DynamicResource ThemeTextMainBrush}"/>
+        </Grid>
+        <Button Grid.Column="1" Classes="dismiss" IsCancel="True" Click="Dismiss"
+                ToolTip.Tip="{Binding [Nav_Close], Source={x:Static i18n:I18nService.Instance}}"
+                AutomationProperties.Name="{Binding [Nav_Close], Source={x:Static i18n:I18nService.Instance}}">
+            <PathIcon Width="14" Height="14" Data="M0 1.5L1.5 0L8 6.5L14.5 0L16 1.5L9.5 8L16 14.5L14.5 16L8 9.5L1.5 16L0 14.5L6.5 8Z"/>
+        </Button>
+    </Grid>
+</UserControl>

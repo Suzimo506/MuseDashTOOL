@@ -1,0 +1,116 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MdModManager.ViewModels" xmlns:svc="using:MdModManager.Services"
+             xmlns:views="using:MdModManager.Views" xmlns:controls="using:MdModManager.Views.Controls"
+             x:Class="MdModManager.Views.ManagementChartDrawer" x:DataType="vm:ManagementViewModel">
+    <UserControl.Styles>
+        <StyleInclude Source="/Views/Controls/DrawerStyles.axaml"/>
+    </UserControl.Styles>
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Escape" Command="{Binding CloseChartCommand}"/>
+    </UserControl.KeyBindings>
+    <Border Background="{StaticResource DialogScrimBrush}" CornerRadius="14" ClipToBounds="True" PointerPressed="OnBackdropPressed">
+        <Border Classes="drawer" Classes.motion="{x:Static views:SponsorMotion.MotionEnabled}" IsVisible="{Binding ChartRow, Converter={x:Static ObjectConverters.IsNotNull}}"
+                Background="{DynamicResource DialogBgBrush}" HorizontalAlignment="Right" Width="576" Padding="20"
+                CornerRadius="14" BorderBrush="{DynamicResource ShellOutlineBrush}" BorderThickness="1">
+            <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
+            <Grid RowDefinitions="Auto,*" RowSpacing="16">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                        <TextBlock Classes="Heading" Text="{Binding [Zone_Info], Source={x:Static svc:I18nService.Instance}}"/>
+                        <TextBlock Text="{Binding ChartRow.Label}" Foreground="{DynamicResource SvgIconBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <Button Grid.Column="1" Name="CloseDetails" Classes="UploadAction" Padding="10" Command="{Binding CloseChartCommand}"
+                            ToolTip.Tip="{Binding [Draft_Close], Source={x:Static svc:I18nService.Instance}}"
+                            AutomationProperties.Name="{Binding [Draft_Close], Source={x:Static svc:I18nService.Instance}}">
+                        <Path Classes="ActionGlyph" Data="{StaticResource ActionClose}" Width="14" Height="14"/>
+                    </Button>
+                </Grid>
+                <StackPanel Grid.Row="1" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding ChartDetails, Converter={x:Static ObjectConverters.IsNull}}">
+                    <TextBlock Text="{Binding ChartRow.Title}" FontWeight="SemiBold" TextAlignment="Center"/>
+                    <controls:LoadingHint Classes="Sub" HorizontalAlignment="Center" IsVisible="{Binding ShowChartCommand.IsRunning}"
+                                          Text="{Binding [Zone_Loading], Source={x:Static svc:I18nService.Instance}}"/>
+                    <TextBlock Classes="Sub" HorizontalAlignment="Center" IsVisible="{Binding ChartFailed}" Text="{Binding [Detail_Failed], Source={x:Static svc:I18nService.Instance}}"/>
+                    <Button Classes="UploadAction" HorizontalAlignment="Center" IsVisible="{Binding ChartFailed}" Command="{Binding ShowChartCommand}" CommandParameter="{Binding ChartRow}"
+                            Content="{Binding [Nav_Retry], Source={x:Static svc:I18nService.Instance}}"/>
+                </StackPanel>
+                <ContentControl Grid.Row="1" Content="{Binding ChartDetails}" IsVisible="{Binding ChartDetails, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                    <ContentControl.ContentTemplate>
+                        <DataTemplate x:DataType="vm:ManagedChartDetails">
+                            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Spacing="16" Margin="0,0,10,0">
+                                    <Grid ColumnDefinitions="114,*" ColumnSpacing="18">
+                                        <Border CornerRadius="12" ClipToBounds="True" Width="114" Height="114">
+                                            <Panel>
+                                                <controls:AlbumSleeve Title="{Binding Chart.Title}"/>
+                                                <controls:ZoneImage Url="{Binding Chart.CustomCoverUrl}" Stretch="UniformToFill"/>
+                                                <Image Source="{Binding Cover}" Stretch="UniformToFill"/>
+                                            </Panel>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="7" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                                <TextBlock Foreground="{DynamicResource SvgIconBrush}" Text="{Binding Chart.Uid, StringFormat='#{0}'}"/>
+                                                <TextBlock Classes="Sub" Text="{Binding Chart.VersionText}"/>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Chart.Title}" FontSize="22" FontWeight="Bold"/>
+                                            <TextBlock Classes="Sub" Text="{Binding Chart.Artist}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <ItemsControl ItemsSource="{Binding Tags}" IsVisible="{Binding !!Tags.Length}">
+                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <Border CornerRadius="8" Padding="10,4" Margin="0,0,7,4" Background="{DynamicResource AccentSoftBrush}">
+                                                    <TextBlock FontSize="13" Foreground="{DynamicResource SvgIconBrush}" Text="{Binding}"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Grid ColumnDefinitions="*,*,96" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="5">
+                                        <TextBlock Classes="Sub" Text="{Binding [Zone_Uploader], Source={x:Static svc:I18nService.Instance}}"/>
+                                        <TextBlock Grid.Column="1" Classes="Sub" Text="{Binding [Zone_Time], Source={x:Static svc:I18nService.Instance}}"/>
+                                        <TextBlock Grid.Column="2" Classes="Sub" Text="BPM"/>
+                                        <TextBlock Grid.Row="1" Text="{Binding Uploader}"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="1" FontFamily="Segoe UI" Text="{Binding Chart.UploadedText}"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="2" FontFamily="Segoe UI" Text="{Binding Bpm}"/>
+                                    </Grid>
+                                    <Border Height="1" Background="{DynamicResource ShellDividerBrush}"/>
+                                    <StackPanel Spacing="10">
+                                        <Grid ColumnDefinitions="1.25*,1.6*,*" ColumnSpacing="12">
+                                            <TextBlock Classes="Sub" Text="{Binding [Draft_Diff], Source={x:Static svc:I18nService.Instance}}"/>
+                                            <TextBlock Grid.Column="1" Classes="Sub" Text="{Binding [Draft_Charter], Source={x:Static svc:I18nService.Instance}}"/>
+                                            <TextBlock Grid.Column="2" Classes="Sub" Text="{Binding [Draft_Scene], Source={x:Static svc:I18nService.Instance}}"/>
+                                        </Grid>
+                                        <ItemsControl ItemsSource="{Binding Levels}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="svc:DraftDifficulty">
+                                                    <Grid ColumnDefinitions="1.25*,1.6*,*" ColumnSpacing="12" Margin="0,0,0,9">
+                                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                                            <TextBlock Text="{Binding Name}"/>
+                                                            <TextBlock Grid.Column="1" Text="{Binding Level}" Foreground="{DynamicResource SvgIconBrush}" FontWeight="Bold"/>
+                                                        </Grid>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Charter}"/>
+                                                        <TextBlock Grid.Column="2" Text="{Binding Scene}"/>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                    <StackPanel Spacing="6" IsVisible="{Binding Chart.Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                        <TextBlock Classes="Sub" Text="{Binding [Chart_Description], Source={x:Static svc:I18nService.Instance}}"/>
+                                        <TextBlock Text="{Binding Chart.Description}" LineHeight="23"/>
+                                    </StackPanel>
+                                    <StackPanel Spacing="5">
+                                        <TextBlock Classes="Sub" Text="SHA-256"/>
+                                        <SelectableTextBlock Text="{Binding Chart.Id}" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap"
+                                                             Foreground="{DynamicResource CardTextSubBrush}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                </ContentControl>
+            </Grid>
+        </Border>
+    </Border>
+</UserControl>

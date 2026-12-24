@@ -4,8 +4,6 @@
         xmlns:vm="using:MdModManager.ViewModels"
         xmlns:models="using:MdModManager.Models"
         xmlns:controls="using:MdModManager.Views.Controls"
-        xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
-        xmlns:animated="clr-namespace:AnimatedImage.Avalonia;assembly=AnimatedImage.Avalonia"
         x:Class="MdModManager.Views.ChartBlindBoxView"
         x:DataType="vm:ChartBlindBoxViewModel"
         ClipToBounds="False"
@@ -37,7 +35,6 @@
             </Setter>
         </Style>
         <Style Selector="Button.Filter:pointerover, Button.Filter:focus-visible">
-            <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
         </Style>
         <Style Selector="Button.Filter.selected">
@@ -131,89 +128,43 @@
                            Foreground="{DynamicResource ThemeTextMainBrush}" TextAlignment="Center"/>
             </StackPanel>
 
-            <!-- 两行均分可用高度，封面让出操作区，四周预留上浮空间 -->
-            <ItemsControl ItemsSource="{Binding Charts}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <UniformGrid Columns="5" Rows="2"/>
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="models:MdmcChart">
-                        <Border Classes="Card" Margin="6,7" Padding="7">
-                            <Grid RowDefinitions="*,Auto">
-                                <Border Background="{DynamicResource ControlBgBrush}" CornerRadius="11" ClipToBounds="True">
-                                    <Panel>
-                                        <Panel Classes="CoverArt">
-                                            <controls:AlbumSleeve Title="{Binding Title}"/>
-                                            <Image IsVisible="{Binding ShouldShowAnimatedCover}" Stretch="UniformToFill"
-                                                   animated:ImageBehavior.AnimatedSource="{Binding AnimatedDisplayCoverSource}"/>
-                                            <asyncImageLoader:AdvancedImage Loader="{Binding CoverLoader}" Source="{Binding DisplayCoverSource}"
-                                                                            IsVisible="{Binding ShouldShowStaticCover}" Stretch="UniformToFill"/>
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <ItemsControl VerticalAlignment="Top" ItemsSource="{Binding Charts}">
+                    <ItemsControl.ItemsPanel><StaticResource ResourceKey="ChartPanel"/></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="models:MdmcChart">
+                            <Border Classes="Card ChartTile" Margin="5,4,5,8" VerticalAlignment="Top" ClipToBounds="True">
+                                <Panel>
+                                    <ContentControl Content="{Binding Features}" ContentTemplate="{StaticResource ChartBackdrop}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" IsHitTestVisible="False"/>
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="12,4" MinHeight="104">
+                                        <StackPanel VerticalAlignment="Center" Spacing="4">
+                                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource DownloadFace}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"/>
+                                            <Border Margin="116,0,0,0" HorizontalAlignment="Left"><TextBlock Text="{Binding SourceCategoryName}" MaxWidth="159" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SourceCategoryName}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource CardTextSubBrush}"/></Border>
+                                        </StackPanel>
+                                        <Panel Width="104" Height="104" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                            <Button Classes="listen" Classes.playing="{Binding IsPlaying}"
+                                                Command="{Binding $parent[UserControl].((vm:ChartBlindBoxViewModel)DataContext).TogglePreviewCommand}" CommandParameter="{Binding}"
+                                                ToolTip.Tip="{Binding [Str_031], Source={x:Static i18n:I18nService.Instance}}"/>
                                         </Panel>
-                                        <Border Background="#D912101C" CornerRadius="8" Padding="8,4" Margin="7"
-                                                HorizontalAlignment="Left" VerticalAlignment="Top"
-                                                IsVisible="{Binding SourceCategoryName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                            <TextBlock Text="{Binding SourceCategoryName}" FontSize="11" FontWeight="Medium"
-                                                       Foreground="White" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SourceCategoryName}"/>
-                                        </Border>
-                                        <Border IsVisible="{Binding IsPlaying}" Background="#A512101C">
-                                            <TextBlock Text="{Binding [Str_030], Source={x:Static i18n:I18nService.Instance}}"
-                                                       FontSize="14" FontWeight="Bold" Foreground="White"
-                                                       VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                                        </Border>
-                                    </Panel>
-                                </Border>
-                                <Grid Grid.Row="1" RowDefinitions="25,19,19,28,Auto" Margin="5,7,5,5">
-                                    <TextBlock Text="{Binding Title}" FontWeight="Bold" Foreground="{DynamicResource CardTextMainBrush}"
-                                               FontSize="16" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Title}"/>
-                                    <TextBlock Grid.Row="1" Classes="Detail" Text="{Binding DisplayArtist}" ToolTip.Tip="{Binding DisplayArtist}"/>
-                                    <TextBlock Grid.Row="2" Classes="Detail" Text="{Binding DisplayCharter}" ToolTip.Tip="{Binding DisplayCharter}"/>
-                                    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="4">
-                                        <TextBlock Classes="Detail" Text="{Binding Bpm, StringFormat='BPM \{0\}'}" ToolTip.Tip="{Binding Bpm}"
-                                                   IsVisible="{Binding Bpm, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                                        <Viewbox Grid.Column="1" StretchDirection="DownOnly" MaxWidth="101" VerticalAlignment="Center">
-                                            <ItemsControl ItemsSource="{Binding DifficultyLabels}">
-                                                <ItemsControl.ItemsPanel>
-                                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate>
-                                                </ItemsControl.ItemsPanel>
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="6" Padding="6,2">
-                                                            <TextBlock Text="{Binding}" Foreground="{DynamicResource SvgIconBrush}" FontSize="11" FontWeight="SemiBold"/>
-                                                        </Border>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </Viewbox>
+                                        <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto" VerticalAlignment="Center" RowSpacing="5">
+                                            <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right">
+                                                <Button Classes="ChartAction download" AutomationProperties.Name="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}"
+                                                    Command="{Binding $parent[UserControl].((vm:ChartBlindBoxViewModel)DataContext).DownloadChartCommand}" CommandParameter="{Binding}"
+                                                    ToolTip.Tip="{Binding [Str_033], Source={x:Static i18n:I18nService.Instance}}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                                        <PathIcon Data="M8 1H10V11L14 7L15.5 8.5L9 15L2.5 8.5L4 7L8 11ZM1 16H17V18H1Z" Width="15" Height="15"/>
+                                                        <TextBlock Text="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </Button>
+                                            </StackPanel>
+                                        </Grid>
                                     </Grid>
-                                    <Grid Grid.Row="4" ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,5,0,0">
-                                        <Button Classes="ChartAction preview" Classes.playing="{Binding IsPlaying}"
-                                                Command="{Binding $parent[UserControl].((vm:ChartBlindBoxViewModel)DataContext).TogglePreviewCommand}"
-                                                CommandParameter="{Binding}" ToolTip.Tip="{Binding [Str_031], Source={x:Static i18n:I18nService.Instance}}">
-                                            <Panel>
-                                                <PathIcon IsVisible="{Binding !IsPlaying}" Data="M2 1Q2 -1 4 0L16 7Q18 8 16 9L4 16Q2 17 2 15Z" Width="13" Height="13"/>
-                                                <PathIcon IsVisible="{Binding IsPlaying}" Data="M2 0H12Q14 0 14 2V12Q14 14 12 14H2Q0 14 0 12V2Q0 0 2 0Z" Width="12" Height="12"/>
-                                            </Panel>
-                                        </Button>
-                                        <Button Grid.Column="1" Classes="ChartAction download"
-                                                Command="{Binding $parent[UserControl].((vm:ChartBlindBoxViewModel)DataContext).DownloadChartCommand}"
-                                                CommandParameter="{Binding}" ToolTip.Tip="{Binding [Str_033], Source={x:Static i18n:I18nService.Instance}}">
-                                            <Viewbox StretchDirection="DownOnly" Margin="4,0">
-                                                <StackPanel Orientation="Horizontal" Spacing="7">
-                                                    <PathIcon Data="M8 1H10V11L14 7L15.5 8.5L9 15L2.5 8.5L4 7L8 11ZM1 16H17V18H1Z" Width="15" Height="15"/>
-                                                    <TextBlock Text="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}" FontSize="13"
-                                                               FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                                </StackPanel>
-                                            </Viewbox>
-                                        </Button>
-                                    </Grid>
-                                </Grid>
-                            </Grid>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+                                </Panel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
         </Grid>
 
         <TextBlock Grid.Row="2" Text="{Binding [Str_047], Source={x:Static i18n:I18nService.Instance}}"

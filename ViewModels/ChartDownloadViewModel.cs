@@ -36,17 +36,19 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
     }
 
     // ── 谱面列表 ─────────────────────────────────────────────────────────────
-    public ObservableCollection<MdmcChart> Charts { get; } = new();
+    [ObservableProperty] private ObservableCollection<MdmcChart> _charts = new();
 
     [ObservableProperty] 
     [NotifyPropertyChangedFor(nameof(CanLoadNext))]
     [NotifyPropertyChangedFor(nameof(CanLoadPrev))]
+    [NotifyPropertyChangedFor(nameof(ShowLoading))]
     private bool _isLoading = false;
+    public bool ShowLoading => IsLoading && IsEmpty;
 
     [ObservableProperty] private bool _isLoadingMore = false;
     [ObservableProperty] private string _statusMessage = I18nService.Instance["Charts_Init"];
     [ObservableProperty] private string _previewStatusText = string.Empty;
-    [ObservableProperty] private bool _isEmpty = true;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowLoading))] private bool _isEmpty = true;
     [ObservableProperty] private int _todayUpdatesCount = 0;
 
     // ── 搜索 ──────────────────────────────────────────────────────────────────
@@ -146,13 +148,14 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
     
     private double _currentScrollY = 0;
     private const int Columns = 4;
-    private const int PageSize = 15;
+    private const int PageSize = 12;
 
     public bool CanLoadNext => CurrentPage < TotalPages && !IsLoading;
     public bool CanLoadPrev => CurrentPage > 1 && !IsLoading;
 
     // ── 音频播放 ──────────────────────────────────────────────────────────────
     private IWavePlayer? _waveOut;
+    private PreviewSpectrum? _hoverPreview;
     private MdmcChart? _playingChart;
     private CancellationTokenSource? _stopCts;
     private CancellationTokenSource? _loadCts;  // 用于取消正在下载的音频
@@ -232,7 +235,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
 
             try 
             {
-                var result = await _downloadService.FetchChartsAsync(1, opt.Value, "desc", "", !ShowUnranked);
+                var result = await _downloadService.FetchChartsAsync(1, opt.Value, "desc", "", !ShowUnranked, pageSize: PageSize);
                 if (result.charts.Count > 0)
                 {
                     AddToCache(key, result);
@@ -437,8 +440,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
     {
         if (CanLoadNext)
         {
-            CurrentPage++;
-            await ReloadAsync();
+            await ReloadAsync(targetPage: CurrentPage + 1);
         }
     }
 
@@ -447,24 +449,15 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
     {
         if (CanLoadPrev)
         {
-            CurrentPage--;
-            await ReloadAsync();
+            await ReloadAsync(targetPage: CurrentPage - 1);
         }
     }
 
     [RelayCommand]
-    private async Task LoadFirstPageAsync()
-    {
-        CurrentPage = 1;
-        await ReloadAsync();
-    }
+    private Task LoadFirstPageAsync() => ReloadAsync(targetPage: 1);
 
     [RelayCommand]
-    private async Task LoadLastPageAsync()
-    {
-        CurrentPage = TotalPages;
-        await ReloadAsync();
-    }
+    private Task LoadLastPageAsync() => ReloadAsync(targetPage: TotalPages);
 
     /// <summary>强制重新加载当前页面（跳过缓存）</summary>
     [RelayCommand]
@@ -504,8 +497,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
             // 限制页码范围在 1 到 TotalPages 之间
             targetPage = Math.Clamp(targetPage, 1, TotalPages);
             
-            CurrentPage = targetPage;
-            await ReloadAsync();
+            await ReloadAsync(targetPage: targetPage);
         }
     }
 
@@ -560,15 +552,16 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
 
     // ── 私有辅助方法 ──────────────────────────────────────────────────────────
 
-    private async Task ReloadAsync(CancellationToken externalCt = default, bool force = false)
+    private async Task ReloadAsync(CancellationToken externalCt = default, bool force = false, int? targetPage = null)
     {
+        int page = targetPage ?? CurrentPage;
         int myId = Interlocked.Increment(ref _currentLoadId);
         
         // 1. 获取请求参数并计算 Key
         var sort  = SortOptions[SelectedSortIndex].Value;
         var order = IsAscending ? "asc" : "desc";
         var query = SearchText.Trim();
-        var cacheKey = GetCacheKey(CurrentPage, sort, order, query, !ShowUnranked);
+        var cacheKey = GetCacheKey(page, sort, order, query, !ShowUnranked);
 
         // 核心修复：无论是否提前返回，只要发起了新的 ReloadAsync，必须立刻取消上一个未完成的后台请求
         // 否则如果触发提前返回，后台请求不会被取消，会在完成后强行篡改 UI 数据，导致 UI 与页码脱节
@@ -603,19 +596,19 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
                 // 更新 LRU 顺序
                 _cacheKeys.Remove(cacheKey);
                 _cacheKeys.Add(cacheKey);
-                RuntimeLog.Write("ChartDownloadVM", $"Page {CurrentPage} hit cache: {cacheKey}");
+                RuntimeLog.Write("ChartDownloadVM", $"Page {page} hit cache: {cacheKey}");
             }
             else
             {
                 // 仅在需要从网络获取时才显示“正在加载”
                 IsLoading = true;
-                StatusMessage = I18nService.Instance["Charts_Loading"];
+                if (IsEmpty) StatusMessage = I18nService.Instance["Charts_Loading"];
 
                 var result = await _downloadService.FetchChartsAsync(
-                    CurrentPage, sort, order, query, !ShowUnranked, ct);
+                    page, sort, order, query, !ShowUnranked, ct, PageSize);
                 charts = result.charts;
                 totalPages = result.totalPages;
-                if (charts.Count == 0 && !string.IsNullOrWhiteSpace(query))
+                if (charts.Count == 0 && targetPage == null && !string.IsNullOrWhiteSpace(query))
                 {
                     // 仅在搜索模式下尝试恢复
                     var recovered = await TryRecoverEmptyResultAsync(sort, order, ct);
@@ -625,10 +618,11 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
                         totalPages = recovered.Value.totalPages;
                     }
                 }
-                else if (charts.Count == 0 && CurrentPage > 1)
+                else if (charts.Count == 0 && page > 1)
                 {
                     // 非搜索模式下，如果第 2 页及以后返回空，提示用户手动重试
                     _notificationService.ShowFailure(I18nService.Instance["Charts_PageError"], I18nService.Instance["Charts_EmptyResponse"]);
+                    if (targetPage != null) return;
                 }
 
                 // 加入缓存
@@ -639,8 +633,9 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
 
             // 4. 更新 UI 数据
             TotalPages = Math.Max(1, totalPages);
-            Charts.Clear(); 
-            foreach (var c in charts) Charts.Add(c);
+            foreach (var c in charts) c.SearchText = SearchText;
+            Charts = new(charts);
+            CurrentPage = page;
 
             IsEmpty = Charts.Count == 0;
             _lastLoadedKey = cacheKey; // 标记当前页面已就绪
@@ -684,7 +679,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
             }
         }
 
-        var retry = await _downloadService.FetchChartsAsync(1, sort, order, string.Empty, !ShowUnranked, ct);
+        var retry = await _downloadService.FetchChartsAsync(1, sort, order, string.Empty, !ShowUnranked, ct, PageSize);
         if (retry.charts.Count > 0)
         {
             RuntimeLog.Write("ChartDownloadVM", $"Recovered empty result by retry for sort={sort}, count={retry.charts.Count}.");
@@ -714,7 +709,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (IsLoading)
+        if (ShowLoading)
         {
             StatusMessage = I18nService.Instance["Charts_Loading"];
             return;
@@ -801,6 +796,23 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
         }
     }
 
+    internal async Task StartHoverAsync(MdmcChart chart, PreviewSpectrum preview)
+    {
+        StopPlayback();
+        _hoverPreview = preview;
+        try { await PlayDemoAsync(chart); }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            if (!preview.Playing) StopHover(preview);
+        }
+    }
+
+    internal void StopHover(PreviewSpectrum preview)
+    {
+        if (_hoverPreview == preview) StopPlayback();
+    }
+
     private async Task PlayDemoAsync(MdmcChart chart)
     {
         // 取消之前的加载请求
@@ -828,8 +840,10 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
             {
                 if (!ct.IsCancellationRequested)
                 {
+                    var hovering = _hoverPreview != null;
                     StopPlayback();
                     RuntimeLog.Write("TimingPreview", $"{stage}失败：{ex.GetType().Name} (0x{ex.HResult:X8})，{ex.TargetSite?.Name}");
+                    if (hovering) return;
                     _notificationService.ShowFailure(I18nService.Instance["Preview_Failed"], (stage, ex) switch
                     {
                         ("请求音频", OperationCanceledException) => I18nService.Instance["Preview_Timeout"],
@@ -861,6 +875,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
                 string ext = Path.GetExtension(url ?? string.Empty);
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
+                    if (ct.IsCancellationRequested) return;
                     PreviewStatusText = string.Format(I18nService.Instance["Preview_Buffer"], chart.Title);
                     UpdateStatusMessage();
                 });
@@ -897,9 +912,9 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
             {
                 retryCount++;
                 RuntimeLog.Write("ChartDownloadVM", $"Preview attempt {retryCount} failed: {ex.Message}");
-                if (retryCount < 2 && HttpHelper.UseOptimizedIps)
+                if (ct.IsCancellationRequested || _hoverPreview != null) return;
+                if (retryCount < 2)
                 {
-                    HttpHelper.InvalidateFastestIp();
                     await Task.Delay(500, ct);
                     continue;
                 }
@@ -944,19 +959,21 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
         IWaveProvider waveProvider = isZone
             ? new RawSourceWaveStream(ms, new WaveFormat(44100, 16, 2))
             : CreateWaveProvider(ms, ext);
+        var hover = _hoverPreview;
+        var playback = hover?.Tap(waveProvider) ?? waveProvider;
+        if (!isZone) playback = PreviewAudio.WithVolume(playback, _configService.Config.ChartPreviewVolume);
         IWavePlayer output = new WaveOutEvent();
         try
         {
-            try { output.Init(waveProvider); }
+            try { output.Init(playback); }
             catch (Exception e) when (isZone)
             {
                 RuntimeLog.Write("TimingPreview", $"WaveOut 初始化失败，改用 WASAPI：{e.GetType().Name}");
                 output.Dispose();
                 ms.Position = 0;
                 output = new WasapiOut();
-                output.Init(waveProvider);
+                output.Init(playback);
             }
-            if (!isZone) output.Volume = (float)_configService.Config.ChartPreviewVolume;
             _waveOut = output;
         }
         catch
@@ -978,7 +995,8 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
                     if (cts.IsCancellationRequested) return;
                     if (_playingChart == chart)
                     {
-                        if (isZone && args.Exception is { } error)
+                        if (hover != null) StopHover(hover);
+                        else if (isZone && args.Exception is { } error)
                         {
                             RuntimeLog.Write("TimingPreview", $"播放中断：{error.GetType().Name} (0x{error.HResult:X8})");
                             _notificationService.ShowFailure(I18nService.Instance["Preview_Failed"], I18nService.Instance["Preview_Stopped"]);
@@ -993,7 +1011,11 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
             ms.Dispose();
         };
 
-        try { output.Play(); }
+        try
+        {
+            output.Play();
+            hover?.Start(output);
+        }
         catch
         {
             (provider as IDisposable)?.Dispose();
@@ -1005,6 +1027,7 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
 
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
+            if (ct.IsCancellationRequested) return;
             PreviewStatusText = string.Format(I18nService.Instance["Preview_Play"], chart.Title);
             UpdateStatusMessage();
         });
@@ -1025,6 +1048,8 @@ public partial class ChartDownloadViewModel : ObservableObject, IDisposable
 
     public void StopPlayback()
     {
+        _hoverPreview?.Stop();
+        _hoverPreview = null;
         // 如果正在加载音频，立刻取消加载以释放 HTTP 连接
         _loadCts?.Cancel();
         _loadCts = null;

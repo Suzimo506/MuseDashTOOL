@@ -26,7 +26,7 @@ public partial class DesignerCategory : CommunityToolkit.Mvvm.ComponentModel.Obs
     public bool IsVirtualGroup => SubCategories.Count > 0;
 }
 
-public class DesignerChart
+public class DesignerChart : ChartFeatureSource
 {
     [JsonPropertyName("id")]
     public string Id { get; set; } = string.Empty;

@@ -1,72 +1,33 @@
-<Window xmlns:i18n="using:MdModManager.Services" xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:i18n="using:MdModManager.Services" xmlns:controls="using:MdModManager.Views.Controls"
         x:Class="MdModManager.Views.MessageBox"
         Title="{Binding [Str_167], Source={x:Static i18n:I18nService.Instance}}"
-        Width="400" Height="220"
-        MinWidth="400" MinHeight="180"
-        CanResize="False"
-        WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource DialogBgBrush}"
-        Foreground="{DynamicResource ThemeTextMainBrush}"
-        SystemDecorations="Full">
-
-    <Grid RowDefinitions="*, Auto, Auto" Margin="24">
-        <!-- 提示文本 -->
-        <ScrollViewer Grid.Row="0"
-                      HorizontalScrollBarVisibility="Disabled"
-                      VerticalScrollBarVisibility="Auto">
-            <TextBlock x:Name="MessageText"
-                       Text="{Binding [Str_168], Source={x:Static i18n:I18nService.Instance}}"
-                       TextWrapping="Wrap"
-                       FontSize="15"
-                       Foreground="{DynamicResource ThemeTextMainBrush}"
-                       VerticalAlignment="Center"
-                       HorizontalAlignment="Center"
-                       TextAlignment="Center"/>
-        </ScrollViewer>
-
-        <Border x:Name="MessageImageHost"
-                Grid.Row="1"
-                IsVisible="False"
-                Margin="0,16,0,0"
-                CornerRadius="12"
-                ClipToBounds="True"
-                HorizontalAlignment="Center"
-                Background="{DynamicResource ControlBgBrush}">
-            <Image x:Name="MessageImage"
-                   Width="480"
-                   MaxHeight="260"
-                   Stretch="Uniform"/>
-        </Border>
-
-        <!-- 底部按钮区 -->
-        <StackPanel x:Name="ButtonPanel"
-                    Grid.Row="2"
-                    Orientation="Horizontal"
-                    Spacing="16"
-                    HorizontalAlignment="Center"
-                    Margin="0,16,0,0">
-            <Button x:Name="CancelButton"
-                    Content="{Binding [Str_086], Source={x:Static i18n:I18nService.Instance}}"
-                    Width="100"
-                    Height="32"
-                    HorizontalContentAlignment="Center"
-                    VerticalContentAlignment="Center"
-                    Background="{DynamicResource ControlBgBrush}"
-                    Foreground="{DynamicResource ThemeTextMainBrush}"
-                    CornerRadius="10"
-                    IsVisible="False"
-                    Click="OnCancelClick"/>
-            <Button x:Name="ConfirmButton"
-                    Content="{Binding [Str_144], Source={x:Static i18n:I18nService.Instance}}"
-                    Width="100"
-                    Height="32"
-                    HorizontalContentAlignment="Center"
-                    VerticalContentAlignment="Center"
-                    Background="{DynamicResource ThemeAccentBrush}"
-                    Foreground="White"
-                    CornerRadius="10"
-                    Click="OnConfirmClick"/>
-        </StackPanel>
-    </Grid>
+        Width="480" SizeToContent="Height" CanResize="False" WindowStartupLocation="CenterOwner"
+        SystemDecorations="None" Background="Transparent" TransparencyLevelHint="Transparent"
+        Foreground="{DynamicResource ThemeTextMainBrush}" ShowInTaskbar="False">
+    <Window.Styles>
+        <StyleInclude Source="/Views/Controls/PromptStyles.axaml"/>
+    </Window.Styles>
+    <Border Classes="prompt">
+        <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="16">
+            <controls:PromptHeader/>
+            <ScrollViewer Grid.Row="1" MaxHeight="380" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="16">
+                    <TextBlock x:Name="MessageText" Classes="body"
+                               Text="{Binding [Str_168], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <Border x:Name="MessageImageHost" IsVisible="False" CornerRadius="12"
+                            ClipToBounds="True" HorizontalAlignment="Center">
+                        <Image x:Name="MessageImage" Width="480" MaxHeight="260" Stretch="Uniform"/>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+            <StackPanel x:Name="ButtonPanel" Grid.Row="2" Orientation="Horizontal" Spacing="10"
+                        HorizontalAlignment="Right" Margin="0,8,0,0">
+                <Button x:Name="CancelButton" Classes="action" IsVisible="False" Click="OnCancelClick"
+                        Content="{Binding [Str_086], Source={x:Static i18n:I18nService.Instance}}"/>
+                <Button x:Name="ConfirmButton" Classes="action primary" Click="OnConfirmClick"
+                        Content="{Binding [Str_144], Source={x:Static i18n:I18nService.Instance}}"/>
+            </StackPanel>
+        </Grid>
+    </Border>
 </Window>

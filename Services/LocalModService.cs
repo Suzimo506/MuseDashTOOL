@@ -193,7 +193,7 @@ public class LocalModService : ILocalModService
         return remoteWords.Any(w => localWords.Contains(w));
     }
 
-    private LocalMod? ParseModFile(string filePath)
+    internal static LocalMod? ParseModFile(string filePath)
     {
         try
         {

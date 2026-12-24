@@ -1,0 +1,320 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:MdModManager.ViewModels" xmlns:i18n="using:MdModManager.Services"
+    xmlns:loader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
+    xmlns:controls="using:MdModManager.Views.Controls"
+    xmlns:models="using:MdModManager.Models"
+    x:Class="MdModManager.Views.ZoneDetailsView" x:DataType="vm:ZoneDetailsViewModel">
+    <UserControl.Styles>
+        <Style Selector="Border.avatar PathIcon">
+            <Setter Property="Width" Value="14"/>
+            <Setter Property="Height" Value="14"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="Data" Value="M12 2A5 5 0 1 0 12 12A5 5 0 1 0 12 2ZM3 22V20C3 12 21 12 21 20V22Z"/>
+        </Style>
+        <Style Selector="Border.avatar">
+            <Setter Property="Width" Value="26"/>
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="CornerRadius" Value="13"/>
+            <Setter Property="ClipToBounds" Value="True"/>
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+        </Style>
+        <StyleInclude Source="/Views/Controls/ChartCardStyles.axaml"/>
+        <StyleInclude Source="/Views/Controls/ChartTagStyles.axaml"/>
+        <Style Selector="Button.ChartAction">
+            <Setter Property="MinWidth" Value="78"/>
+        </Style>
+        <Style Selector="Button.ChartAction.send">
+            <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style Selector="Button.ChartAction.send:pointerover, Button.ChartAction.send:focus-visible">
+            <Setter Property="Background" Value="{DynamicResource SvgIconHoverBrush}"/>
+        </Style>
+        <Style Selector="Button.ChartAction.download">
+            <Setter Property="MinWidth" Value="54"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.chartTag.detail">
+            <Setter Property="Padding" Value="9,3"/>
+            <Setter Property="Margin" Value="0,3,6,3"/>
+        </Style>
+        <Style Selector="Border.section">
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+            <Setter Property="Padding" Value="20,16"/>
+        </Style>
+        <Style Selector="TextBlock.heading">
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="Foreground" Value="{DynamicResource CardTextMainBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.sub">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="{DynamicResource CardTextSubBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="Button.link">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style Selector="Button.link:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+        </Style>
+        <Style Selector="Button.author:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource NavPressedBrush}"/>
+        </Style>
+    </UserControl.Styles>
+    <Panel>
+    <Grid x:Name="DetailContent" RowDefinitions="Auto,Auto,*" Margin="0,0,0,4">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Margin="0,0,0,12">
+            <Button x:Name="BackButton" Theme="{StaticResource ZoneBackButton}" Click="Close" Content="{Binding [Detail_Back], Source={x:Static i18n:I18nService.Instance}}"/>
+            <TextBlock Grid.Column="1" Classes="heading" Text="{Binding [Detail_Title], Source={x:Static i18n:I18nService.Instance}}"/>
+            <Button Grid.Column="2" x:Name="ReportButton" Classes="link" Click="Report" AutomationProperties.Name="{Binding [Report_Title], Source={x:Static i18n:I18nService.Instance}}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Path Data="M3 22V3M3 4Q7 1 12 4T21 4V15Q17 18 12 15T3 15" Width="16" Height="16"
+                          StrokeThickness="1.6" Stroke="{DynamicResource SoftDangerBrush}" Stretch="Uniform" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding [Report_Button], Source={x:Static i18n:I18nService.Instance}}" Foreground="{DynamicResource SoftDangerBrush}"/>
+                </StackPanel>
+            </Button>
+        </Grid>
+        <Border Grid.Row="1" Classes="section" Padding="20,16">
+            <Grid ColumnSpacing="18">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="134"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="1"/>
+                    <ColumnDefinition Width="1.3*" MinWidth="354" MaxWidth="564"/>
+                </Grid.ColumnDefinitions>
+                <Panel Width="134" Height="134" VerticalAlignment="Center">
+                    <Border CornerRadius="67" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
+                        <Panel>
+                            <PathIcon IsVisible="{Binding !Chart.HasDisplayCoverSource}" Width="44" Height="44" Foreground="{DynamicResource SvgIconBrush}" Data="M9 3L21 1V16A4 4 0 1 1 19 12.54V6L9 8V19A4 4 0 1 1 7 15.54V3.4Z"/>
+                            <loader:AdvancedImage Loader="{Binding Chart.CoverLoader}" Source="{Binding Chart.DisplayCoverSource}" Stretch="UniformToFill"/>
+                        </Panel>
+                    </Border>
+                    <ContentControl Content="{Binding Chart.DisplayFeatures}" ContentTemplate="{StaticResource TimingBadge}"
+                                    HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                    <Button Classes="listen" Classes.playing="{Binding Chart.IsPlaying}" IsVisible="{Binding CanListen}"
+                            Command="{Binding PreviewCommand}" ToolTip.Tip="{Binding [Zone_Preview], Source={x:Static i18n:I18nService.Instance}}"/>
+                </Panel>
+                <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock Classes="heading" FontSize="24" Text="{Binding Chart.Title}" ToolTip.Tip="{Binding Chart.Title}" TextTrimming="CharacterEllipsis"/>
+                    <Grid ColumnDefinitions="Auto,Auto,*">
+                        <TextBlock Classes="sub" FontSize="14" MaxWidth="154" Text="{Binding Chart.DisplayArtist}" ToolTip.Tip="{Binding Chart.Artist}"/>
+                        <Border Grid.Column="1" Width="1" Height="12" Margin="10,0" Background="{DynamicResource ShellOutlineBrush}">
+                            <Border.IsVisible>
+                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                    <Binding Path="Chart.DisplayArtist" Converter="{x:Static StringConverters.IsNotNullOrEmpty}"/>
+                                    <Binding Path="Chart.DisplayCharter" Converter="{x:Static StringConverters.IsNotNullOrEmpty}"/>
+                                </MultiBinding>
+                            </Border.IsVisible>
+                        </Border>
+                        <TextBlock Grid.Column="2" Classes="sub" FontSize="14" Text="{Binding Chart.DisplayCharter}"
+                                   Foreground="{DynamicResource SvgIconBrush}" ToolTip.Tip="{Binding Chart.Charter}"/>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding HasRhythmInfo}">
+                        <TextBlock Classes="sub" FontWeight="SemiBold" MaxWidth="124" TextTrimming="CharacterEllipsis"
+                                   Text="{Binding Chart.Bpm, StringFormat='BPM {0}'}" ToolTip.Tip="{Binding Chart.Bpm}"
+                                   IsVisible="{Binding Chart.Bpm, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        <Path IsVisible="{Binding Chart.DisplayFeatures.HasTalk}" Data="{StaticResource TalkMark}" Stroke="#FFBA76"
+                              Width="17" Height="16" VerticalAlignment="Center" StrokeThickness="1.6" StrokeJoin="Round" Stretch="Uniform"
+                              AutomationProperties.Name="{Binding [Tag_Talk], Source={x:Static i18n:I18nService.Instance}}"
+                              ToolTip.Tip="{Binding [Tag_Talk], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <Path IsVisible="{Binding Chart.DisplayFeatures.HasVideo}" Data="{StaticResource FilmMark}" Stroke="#63DDF7"
+                              Width="19" Height="16" VerticalAlignment="Center" StrokeThickness="1.6" StrokeJoin="Round" Stretch="Uniform"
+                              AutomationProperties.Name="{Binding [Tag_Video], Source={x:Static i18n:I18nService.Instance}}"
+                              ToolTip.Tip="{Binding [Tag_Video], Source={x:Static i18n:I18nService.Instance}}"/>
+                    </StackPanel>
+                    <TextBlock Margin="-5,2,0,0" IsVisible="{Binding HasDescription}"
+                               Text="{Binding Chart.Description, StringFormat='「{0}」'}" TextWrapping="Wrap" LineHeight="21"
+                               FontSize="14" FontStyle="Italic" Foreground="{DynamicResource CardTextSubBrush}"/>
+                </StackPanel>
+                <Border Grid.Column="2" Background="{DynamicResource ShellDividerBrush}" Margin="0,4"/>
+                <Grid Grid.Column="3" RowDefinitions="Auto,Auto,Auto" VerticalAlignment="Center">
+                    <Grid ColumnDefinitions="Auto,*,Auto,1.05*,Auto" ColumnSpacing="8">
+                        <TextBlock Grid.ColumnSpan="2" IsVisible="{Binding !HasUploader}" VerticalAlignment="Center"
+                                   FontSize="12" Foreground="{DynamicResource ThemeTextTertiaryBrush}"
+                                   Text="{Binding [Mod_NetworkSource], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <TextBlock Classes="sub" IsVisible="{Binding HasUploader}" Text="{Binding [Zone_Uploader], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <Button Grid.Column="1" x:Name="AuthorButton" IsVisible="{Binding HasUploader}" Classes="link author" Click="ShowAuthor" HorizontalAlignment="Left" Padding="3,3,10,3"
+                                CornerRadius="18" Background="{DynamicResource AccentSoftBrush}" AutomationProperties.Name="{Binding Chart.Uploader}"
+                                ToolTip.Tip="{Binding [Assets_Public], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="26,*,Auto" ColumnSpacing="7">
+                                <Border Width="26" Height="26" CornerRadius="13" Background="{DynamicResource CardBgBrush}">
+                                    <TextBlock Text="{Binding UploaderInitial}" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" Foreground="{DynamicResource SvgIconBrush}"/>
+                                </Border>
+                                <TextBlock Grid.Column="1" Classes="sub" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource SvgIconBrush}"
+                                           Text="{Binding Chart.Uploader}" ToolTip.Tip="{Binding Chart.Uploader}"/>
+                                <Path Grid.Column="2" Classes="ActionGlyph" Width="6" Height="10" Data="M5 3L12 10L5 17" Stroke="{DynamicResource SvgIconBrush}"/>
+                            </Grid>
+                        </Button>
+                        <controls:ZoneLikeButton Grid.Column="2" Classes="detail" DataContext="{Binding Chart}" IsVisible="{Binding ShowZoneStats}" VerticalAlignment="Center"/>
+                        <Viewbox Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" StretchDirection="DownOnly">
+                            <ToolTip.Tip>
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock IsVisible="{Binding Chart.ShowZoneStats}" Text="{Binding [Zone_Count], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    <TextBlock IsVisible="{Binding Chart.ShowZoneStats}" Text="{Binding Chart.DownloadCountText}"/>
+                                    <TextBlock Text="{Binding Chart.ZoneSizeText}"/>
+                                </StackPanel>
+                            </ToolTip.Tip>
+                            <StackPanel Orientation="Horizontal">
+                                <StackPanel IsVisible="{Binding Chart.ShowZoneStats}" Orientation="Horizontal" Spacing="4" Margin="0,0,8,0">
+                                    <PathIcon Width="12" Height="12" Foreground="#86CDF5"
+                                        Data="F0 M6 21 A6 6 0 0 1 5 9 A7.5 7.5 0 0 1 19.5 10 A5.5 5.5 0 0 1 18.5 21 Z M11 8 H13 V14 H16.5 L12 18.5 L7.5 14 H11 Z"/>
+                                    <TextBlock Classes="sub" Text="{Binding Chart.DownloadCountText}"/>
+                                </StackPanel>
+                                <TextBlock Classes="sub" Text="{Binding Chart.ZoneSizeText}"/>
+                            </StackPanel>
+                        </Viewbox>
+                        <Button Grid.Column="4" Classes="ChartAction download" Command="{Binding DownloadCommand}" IsEnabled="{Binding Chart.TransfersEnabled}"
+                                AutomationProperties.Name="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}">
+                            <TextBlock Margin="9,0" FontSize="13" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                       Text="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}"/>
+                        </Button>
+                    </Grid>
+                    <ItemsControl Grid.Row="1" Margin="0,9,0,0" Classes="tagList" ItemsSource="{Binding Tags}" IsVisible="{Binding !!Tags.Length}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:ChartTag">
+                                <Button Classes="chartTag detail"
+                                        Content="{Binding Label}" ToolTip.Tip="{Binding Label}" Click="ChooseTag"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Grid.Row="2" Classes="sub" Text="{Binding TransferError}" ToolTip.Tip="{Binding TransferError}" IsVisible="{Binding TransferError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                </Grid>
+            </Grid>
+        </Border>
+        <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="16" Margin="0,12,0,0">
+            <Border Classes="section">
+                <Grid RowDefinitions="Auto,*" RowSpacing="8">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" MinHeight="34">
+                        <TextBlock Classes="heading" Text="{Binding [Detail_Rank], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <ListBox Grid.Column="1" IsVisible="{Binding HasLevels}" HorizontalAlignment="Right" ItemsSource="{Binding Levels}" SelectedItem="{Binding Level, Mode=TwoWay}" SelectionMode="Single,AlwaysSelected"
+                                 Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 ScrollViewer.VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="{Binding [Zone_Level], Source={x:Static i18n:I18nService.Instance}}">
+                            <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                            <ListBox.Styles>
+                                <Style Selector="ListBoxItem">
+                                    <Setter Property="Cursor" Value="Hand"/>
+                                    <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource CardTextSubBrush}"/>
+                                    <Setter Property="BorderBrush" Value="Transparent"/>
+                                    <Setter Property="Template">
+                                        <ControlTemplate>
+                                            <Border CornerRadius="9" Padding="8,4" MinWidth="46" MinHeight="30" Margin="4,2,0,2"
+                                                    BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}">
+                                                <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Setter>
+                                </Style>
+                                <Style Selector="ListBoxItem:selected, ListBoxItem:pointerover">
+                                    <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+                                    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                                </Style>
+                                <Style Selector="ListBoxItem:selected">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/>
+                                </Style>
+                            </ListBox.Styles>
+                            <ListBox.ItemTemplate><DataTemplate x:DataType="vm:ZoneLevel">
+                                <TextBlock Text="{Binding Caption}" Foreground="{Binding $parent[ListBoxItem].Foreground}" FontSize="13" FontWeight="SemiBold"
+                                           MaxWidth="84" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Caption}"/>
+                            </DataTemplate></ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Scores}">
+                            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:RankLine">
+                                <Grid ColumnDefinitions="24,26,*,Auto,72" ColumnSpacing="8" Height="38" Margin="0,0,12,0">
+                                    <TextBlock VerticalAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource SvgIconBrush}" Text="{Binding Position}"/>
+                                    <Border Grid.Column="1" Classes="avatar">
+                                        <Panel>
+                                            <PathIcon IsVisible="{Binding Portrait, Converter={x:Static ObjectConverters.IsNull}}"/>
+                                            <controls:CommunityAvatar Portrait="{Binding Portrait}" Stretch="UniformToFill"/>
+                                        </Panel>
+                                    </Border>
+                                    <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding Player}" ToolTip.Tip="{Binding Player}" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="3" VerticalAlignment="Center" Text="{Binding Points}" FontWeight="SemiBold"/>
+                                    <TextBlock Grid.Column="4" Classes="sub" HorizontalAlignment="Right" Text="{Binding Accuracy}"/>
+                                </Grid>
+                            </DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <TextBlock Grid.Row="1" HorizontalAlignment="Center" Margin="0,0,0,48" Classes="sub" Text="{Binding RankStatus}" IsHitTestVisible="False"/>
+                </Grid>
+            </Border>
+            <Border Grid.Column="1" Classes="section">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+                    <Grid MinHeight="34">
+                        <TextBlock Classes="heading" Text="{Binding [Detail_Comment], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <Button Classes="link" HorizontalAlignment="Right" Command="{Binding RefreshCommand}" IsEnabled="{Binding !Sending}"
+                                Content="{Binding [Assets_Refresh], Source={x:Static i18n:I18nService.Instance}}"/>
+                    </Grid>
+                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Comments}" Margin="0,0,10,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:CompileBindings="False">
+                                    <Grid ColumnDefinitions="Auto,Auto,*" Margin="0,4,0,12">
+                                        <TextBlock Classes="sub" Text="↳" Margin="0,0,8,0" VerticalAlignment="Top" IsVisible="{Binding Reply}"/>
+                                        <Button Grid.Column="1" Classes="link" Padding="0" Margin="0,0,8,0" VerticalAlignment="Top"
+                                                Click="OpenCommenter"
+                                                IsHitTestVisible="{Binding Linked}" Focusable="{Binding Linked}" AutomationProperties.Name="{Binding Author}"
+                                                ToolTip.Tip="{Binding [Assets_Public], Source={x:Static i18n:I18nService.Instance}}">
+                                            <Border Classes="avatar" Width="32" Height="32" CornerRadius="16">
+                                                <Panel>
+                                                    <PathIcon/>
+                                                    <controls:CommunityAvatar Portrait="{Binding Portrait}" Stretch="UniformToFill"/>
+                                                </Panel>
+                                            </Border>
+                                        </Button>
+                                        <StackPanel Grid.Column="2" Spacing="4">
+                                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                                <TextBlock Text="{Binding Author}" VerticalAlignment="Center" Foreground="{DynamicResource SvgIconBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="1" Classes="sub" Text="{Binding Time}" FontSize="11"/>
+                                                <Button Grid.Column="2" Classes="link" Padding="3,2" FontSize="12" Click="Reply" IsVisible="{Binding CanReply}"
+                                                        Content="{Binding [Detail_Reply], Source={x:Static i18n:I18nService.Instance}}"/>
+                                            </Grid>
+                                            <TextBlock TextWrapping="Wrap" Text="{Binding Text}" FontSize="14"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <TextBlock Grid.Row="1" Classes="sub" HorizontalAlignment="Center" TextWrapping="Wrap" Text="{Binding CommentStatus}" IsHitTestVisible="False"/>
+                    <StackPanel Grid.Row="2" Spacing="4">
+                    <TextBlock Classes="sub" Text="{Binding SendStatus}" TextWrapping="Wrap" IsVisible="{Binding SendStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding ReplyTo, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <TextBlock Classes="sub" Text="{Binding ReplyLabel}"/>
+                        <Button Classes="link" Grid.Column="1" Padding="6,1" Content="×" Command="{Binding CancelReplyCommand}" IsEnabled="{Binding !Sending}"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBox Name="CommentInput" IsReadOnly="{Binding Sending}" Text="{Binding Draft, Mode=TwoWay}" MaxLength="160" MinHeight="38" MaxHeight="88"
+                                 TextWrapping="Wrap" AcceptsReturn="True" CornerRadius="10" VerticalContentAlignment="Center"
+                                 Watermark="{Binding [Detail_Draft], Source={x:Static i18n:I18nService.Instance}}">
+                            <TextBox.InnerRightContent>
+                                <TextBlock Classes="sub" FontSize="12" Margin="4,0,8,0" Text="{Binding Draft.Length, StringFormat='{}{0}/160'}"/>
+                            </TextBox.InnerRightContent>
+                        </TextBox>
+                        <Button Grid.Column="1" Command="{Binding SendCommand}" IsEnabled="{Binding CanSend}" Classes="ChartAction send" VerticalAlignment="Bottom" Height="38"
+                                Content="{Binding [Detail_Send], Source={x:Static i18n:I18nService.Instance}}"/>
+                    </Grid>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+    <ContentControl x:Name="AuthorHost" IsVisible="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+    </Panel>
+</UserControl>

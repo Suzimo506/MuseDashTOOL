@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MdModManager.Models;
@@ -9,6 +10,7 @@ namespace MdModManager.ViewModels;
 public partial class ReplayManagerViewModel : ObservableObject, IDisposable
 {
     private const int PageSize = 16;
+    private const int PreviewBatchSize = 4;
     private readonly ReplayService _service;
     private readonly IConfigService _config;
     private readonly IGamePathService _gamePath;
@@ -98,15 +100,41 @@ public partial class ReplayManagerViewModel : ObservableObject, IDisposable
 
     private async Task LoadCoreAsync(string path, CancellationToken cancellation)
     {
-        Status = L("Replay_Loading");
-        var result = await Task.Run(() => _service.Load(path, cancellation), cancellation);
-        if (_disposed) return;
-        _all = result.ToList();
-        _loadedGamePath = path;
-        ApplyFilter();
-        var invalid = _all.Count(r => !r.IsValid);
-        Status = string.Format(L("Replay_Count"), _all.Count, invalid);
+        // Keep existing cards during refresh/import. On first entry publish small
+        // batches in file order while the worker reads and sorts the full library.
+        var preview = _all.Count == 0;
+        var batch = new List<ReplayInfo>(PreviewBatchSize);
+        int published = 0;
+        void OnRead(ReplayInfo replay)
+        {
+            if (published >= PageSize) return;
+            batch.Add(replay);
+            if (batch.Count < PreviewBatchSize) return;
+            var cards = batch.ToArray();
+            batch.Clear();
+            published += cards.Length;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_disposed || cancellation.IsCancellationRequested) return;
+                _all.AddRange(cards);
+                ApplyFilter(resetScroll: false);
+            }, DispatcherPriority.Background);
+        }
+
+        if (preview) Status = "";
+        var result = await Task.Run(() => _service.Load(path, cancellation, preview ? OnRead : null), cancellation);
+        // Same queue priority as the batches: a fast cache hit must not overtake them.
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            if (_disposed || cancellation.IsCancellationRequested) return;
+            _all = result.ToList();
+            _loadedGamePath = path;
+            ApplyFilter(resetScroll: false);
+            Status = string.Format(L("Replay_Count"), _all.Count, _all.Count(r => !r.IsValid));
+        }, DispatcherPriority.Background);
     }
+
+    partial void OnIsBusyChanged(bool value) => IsEmpty = !value && Replays.Count == 0;
 
     partial void OnSearchTextChanged(string value)
     {
@@ -114,21 +142,29 @@ public partial class ReplayManagerViewModel : ObservableObject, IDisposable
         ApplyFilter();
     }
 
-    private void ApplyFilter()
+    private void ApplyFilter(bool resetScroll = true)
     {
         var search = SearchText.Trim();
-        _filtered = _all.Where(r => Helpers.SearchHelper.IsMatch(r.SearchText, search, true)).ToList();
+        _filtered = search.Length == 0 ? _all
+            : _all.Where(r => Helpers.SearchHelper.IsMatch(r.SearchText, search, true)).ToList();
         TotalPages = Math.Max(1, (_filtered.Count + PageSize - 1) / PageSize);
         CurrentPage = Math.Clamp(CurrentPage, 1, TotalPages);
-        ShowPage();
+        ShowPage(resetScroll);
     }
 
-    private void ShowPage()
+    private void ShowPage(bool resetScroll = true)
     {
-        Replays.Clear();
-        foreach (var replay in _filtered.Skip((CurrentPage - 1) * PageSize).Take(PageSize)) Replays.Add(replay);
-        IsEmpty = Replays.Count == 0;
-        PageChanged?.Invoke(this, EventArgs.Empty);
+        int start = (CurrentPage - 1) * PageSize;
+        int count = Math.Min(PageSize, _filtered.Count - start);
+        while (Replays.Count > count) Replays.RemoveAt(Replays.Count - 1);
+        for (int i = 0; i < count; i++)
+        {
+            var card = _filtered[start + i];
+            if (i == Replays.Count) Replays.Add(card);
+            else if (Replays[i] != card) Replays[i] = card;
+        }
+        IsEmpty = !IsBusy && count == 0;
+        if (resetScroll) PageChanged?.Invoke(this, EventArgs.Empty);
     }
 
     [RelayCommand] private void Previous() { if (CanPrevious) { CurrentPage--; ShowPage(); } }

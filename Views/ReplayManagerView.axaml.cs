@@ -81,6 +81,14 @@ public partial class ReplayManagerView : UserControl
         await vm.ImportAsync(files.Select(f => f.TryGetLocalPath()).OfType<string>());
     }
 
+    private void OnShareClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: ReplayInfo { CanUpload: true } replay } &&
+            DataContext is ReplayManagerViewModel { CanEdit: true } &&
+            TopLevel.GetTopLevel(this) is MainWindow { DataContext: MainWindowViewModel main })
+            main.PreviewReplayUpload(replay.FilePath);
+    }
+
     private async void OnDeleteClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: ReplayInfo replay } || DataContext is not ReplayManagerViewModel { IsBusy: false } vm) return;

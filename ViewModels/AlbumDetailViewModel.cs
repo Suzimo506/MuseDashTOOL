@@ -453,6 +453,7 @@ public partial class AlbumDetailViewModel : ObservableObject, IDisposable
             _allFullIndex.Add(new MdmcChart
             {
                 Id = string.IsNullOrWhiteSpace(c.Id) ? c.DownloadUrl : c.Id,
+                Features = c.Features,
                 Title = c.Title,
                 Artist = c.Artist,
                 Charter = c.Author,

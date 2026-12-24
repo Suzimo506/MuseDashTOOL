@@ -1,101 +1,139 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.DependencyInjection;
+using CommunityToolkit.Mvvm.Input;
+using MdModManager.Models;
 using MdModManager.Services;
-using System;
-using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
 
 namespace MdModManager.ViewModels;
 
-// 欢迎页视图模型
+public sealed record HomeStory(string Title, string Content, int Scene, string? Url, string? ImageUrl = null)
+{
+    private static Uri? WebUri(string? value) => Uri.TryCreate(value, UriKind.Absolute, out var uri)
+        && uri.Scheme is "http" or "https" && uri.Host.Length > 0 && uri.UserInfo.Length == 0
+        ? uri : null;
+
+    public Uri? Link { get; } = WebUri(Url);
+    public string? RemoteImage { get; } = WebUri(ImageUrl)?.AbsoluteUri;
+    public bool HasLink => Link != null;
+}
+
 public partial class WelcomeViewModel : ViewModelBase
 {
-    private readonly IConfigService? _configService;
-    private readonly IGamePathService? _gamePathService;
-    private readonly ILocalModService? _localModService;
-    private readonly IChartService? _chartService;
-    private readonly INotificationService? _notificationService;
-    private readonly IModCatalogService? _modCatalogService;
-    private readonly INewsService? _newsService;
+    private readonly INewsService? _newsService = Ioc.Default.GetService<INewsService>();
+    private IReadOnlyList<NoticeInfo> _announcements = [];
+    private List<HomeStory> _stories = [];
+    private int _position;
+    private string? _newsImageUrl;
+    private int _newsScene = 7;
 
-    // 问候语
-    [ObservableProperty]
-    private string _greetingText = Services.I18nService.Instance["Str_383"];
+    [ObservableProperty] private string _greetingText = I18nService.Instance["Str_383"];
+    public string SubtitleText => I18nService.Instance["Str_382"];
 
-    // 副标题
-    [ObservableProperty]
-    private string _subtitleText = Services.I18nService.Instance["Str_382"];
+    [ObservableProperty] private string _newsTitle = "";
+    [ObservableProperty] private string _newsContent = "";
+    [ObservableProperty] private string _newsUrl = "";
+    [ObservableProperty] private bool _hasNews;
 
-    // 游戏路径
-    [ObservableProperty]
-    private string _gamePath = "";
+    [ObservableProperty] private string _gamePath = "—";
+    [ObservableProperty] private string _melonLoaderVersion = "—";
+    [ObservableProperty] private string _totalMods = "—";
+    [ObservableProperty] private string _modSummary = "";
+    [ObservableProperty] private string _totalCharts = "—";
 
-    // 游戏路径是否有效
-    [ObservableProperty]
-    private bool _isGamePathValid;
+    public HomeStory? CurrentStory => _stories.Count == 0 ? null : _stories[_position];
+    public bool HasStories => _stories.Count > 0;
+    public bool CanRotate => _stories.Count > 1;
 
-    // MelonLoader 是否已安装
-    [ObservableProperty]
-    private bool _isMelonLoaderInstalled;
-
-    // MelonLoader 版本号
-    [ObservableProperty]
-    private string _melonLoaderVersion = "";
-
-    // 本地 Mod 总数
-    [ObservableProperty]
-    private int _totalMods;
-
-    // 已启用 Mod 数
-    [ObservableProperty]
-    private int _enabledMods;
-
-    // 已禁用 Mod 数
-    [ObservableProperty]
-    private int _disabledMods;
-
-    // 本地谱面总数
-    [ObservableProperty]
-    private int _totalCharts;
-
-    // 新闻标题
-    [ObservableProperty]
-    private string _newsTitle = "";
-
-    // 新闻正文
-    [ObservableProperty]
-    private string _newsContent = "";
-
-    // 新闻链接
-    [ObservableProperty]
-    private string _newsUrl = "";
-
-    // 是否有新闻
-    [ObservableProperty]
-    private bool _hasNews;
-
-    // 是否有新闻链接
-    public bool HasNewsUrl => !string.IsNullOrWhiteSpace(NewsUrl);
-
-    public WelcomeViewModel()
+    internal void SetAnnouncements(IReadOnlyList<NoticeInfo> notices)
     {
-        _configService = Ioc.Default.GetService<IConfigService>();
-        _gamePathService = Ioc.Default.GetService<IGamePathService>();
-        _localModService = Ioc.Default.GetService<ILocalModService>();
-        _chartService = Ioc.Default.GetService<IChartService>();
-        _notificationService = Ioc.Default.GetService<INotificationService>();
-        _modCatalogService = Ioc.Default.GetService<IModCatalogService>();
-        _newsService = Ioc.Default.GetService<INewsService>();
+        _announcements = notices;
+        RefreshStories();
     }
 
-    // 初始化欢迎页数据
-    public async Task InitializeAsync()
+    partial void OnHasNewsChanged(bool value) => RefreshStories(first: true);
+
+    private void RefreshStories(bool first = false)
+    {
+        var previous = CurrentStory;
+        int[] scenes = [8, 12, 6, 2];
+        var entries = new List<HomeStory>();
+        if (HasNews && !string.IsNullOrWhiteSpace(NewsTitle))
+            entries.Add(new(NewsTitle, NewsContent, _newsScene, NewsUrl, _newsImageUrl));
+        int i = 0;
+        foreach (var notice in _announcements)
+            entries.Add(new(notice.DisplayTitle, notice.DisplayContent, scenes[i++ % scenes.Length], notice.Url, notice.ImageUrl));
+
+        _stories = entries;
+        _position = first || previous == null ? 0 : Math.Max(0, entries.IndexOf(previous));
+        OnPropertyChanged(nameof(HasStories));
+        OnPropertyChanged(nameof(CanRotate));
+        OnPropertyChanged(nameof(CurrentStory));
+    }
+
+    internal void AdvanceStory(bool previous)
+    {
+        if (!CanRotate) return;
+        _position = (_position + (previous ? _stories.Count - 1 : 1)) % _stories.Count;
+        OnPropertyChanged(nameof(CurrentStory));
+    }
+
+    public Task InitializeAsync()
     {
         UpdateGreeting();
         _ = LoadNewsAsync();
-        await LoadStatsAsync();
+        _ = RefreshStatusCommand.ExecuteAsync(null);
+        return Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private async Task RefreshStatusAsync()
+    {
+        var path = Ioc.Default.GetService<IConfigService>()?.Config.GamePath;
+        var paths = Ioc.Default.GetService<IGamePathService>();
+        var language = I18nService.Instance;
+        GamePath = string.IsNullOrWhiteSpace(path) ? language["Home_NoGame"] : path;
+        if (string.IsNullOrWhiteSpace(path) || paths == null || !await Task.Run(() => paths.IsValidGamePath(path)))
+        {
+            MelonLoaderVersion = TotalMods = TotalCharts = "—";
+            ModSummary = "";
+            return;
+        }
+
+        var stats = await Task.Run(() =>
+        {
+            var version = MelonLoaderService.ReadVersion(path);
+            int? enabled = null, disabled = null, charts = null;
+            try
+            {
+                var mods = Path.Combine(path, "Mods");
+                enabled = Directory.Exists(mods) ? Directory.EnumerateFiles(mods, "*.dll").Count() : 0;
+                disabled = Directory.Exists(mods) ? Directory.EnumerateFiles(mods, "*.disabled").Count() : 0;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                RuntimeLog.Write("Home", $"读取模组数量失败：{ex.GetType().Name}");
+            }
+            try
+            {
+                var albums = Path.Combine(path, "Custom_Albums");
+                charts = Directory.Exists(albums) ? Directory.EnumerateFiles(albums, "*.mdm", new EnumerationOptions
+                {
+                    RecurseSubdirectories = true,
+                    IgnoreInaccessible = true,
+                    AttributesToSkip = FileAttributes.ReparsePoint
+                }).Count() : 0;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                RuntimeLog.Write("Home", $"读取谱面数量失败：{ex.GetType().Name}");
+            }
+            return (version, enabled, disabled, charts);
+        });
+        MelonLoaderVersion = stats.version ?? language["Str_388"];
+        TotalMods = (stats.enabled + stats.disabled)?.ToString() ?? "—";
+        ModSummary = stats.enabled.HasValue && stats.disabled.HasValue
+            ? string.Format(language["Home_ModSummary"], stats.enabled, stats.disabled) : "";
+        TotalCharts = stats.charts?.ToString("N0") ?? "—";
     }
 
     // 根据系统时间设置问候语
@@ -133,6 +171,8 @@ public partial class WelcomeViewModel : ViewModelBase
         GreetingText = $"{timeGreeting}{separator}{Services.I18nService.Instance["Str_383"]}";
     }
 
+    private const string LaunchImageHash = "4877983ecc493a6a4433cf9d54c035e671501e6c95f12d58609644e75ac8a346";
+
     // 异步加载新闻
     private async Task LoadNewsAsync()
     {
@@ -146,160 +186,15 @@ public partial class WelcomeViewModel : ViewModelBase
                 NewsTitle = news.DisplayTitle;
                 NewsContent = news.DisplayContent;
                 NewsUrl = news.Url;
-                HasNews = true;
-                OnPropertyChanged(nameof(HasNewsUrl));
+                _newsImageUrl = news.ImageUrl;
+                _newsScene = news.Revision < 0 || news.ImageSha == LaunchImageHash ? 0 : 7;
+                if (HasNews) RefreshStories(first: true);
+                else HasNews = true;
             }
         }
         catch
         {
             // 新闻加载失败不影响主流程
-        }
-    }
-
-    // 异步加载统计数据
-    private async Task LoadStatsAsync()
-    {
-        if (_configService == null) return;
-        var gamePath = _configService.Config.GamePath;
-        GamePath = gamePath;
-        IsGamePathValid = _gamePathService != null && await Task.Run(() => _gamePathService.IsValidGamePath(gamePath));
-
-        if (!IsGamePathValid) return;
-
-        await Task.Run(() =>
-        {
-            // 检测 MelonLoader 版本
-            var mlService = Ioc.Default.GetService<IMelonLoaderService>();
-            var mlVersion = mlService?.GetCurrentVersion();
-            IsMelonLoaderInstalled = !string.IsNullOrEmpty(mlVersion);
-            MelonLoaderVersion = mlVersion ?? Services.I18nService.Instance["Str_388"];
-
-            // 统计 Mod 数量
-            try
-            {
-                var modsDir = Path.Combine(gamePath, "Mods");
-                if (Directory.Exists(modsDir))
-                {
-                    var dllFiles = Directory.GetFiles(modsDir, "*.dll");
-                    var disabledFiles = Directory.GetFiles(modsDir, "*.disabled");
-                    EnabledMods = dllFiles.Length;
-                    DisabledMods = disabledFiles.Length;
-                    TotalMods = EnabledMods + DisabledMods;
-                }
-            }
-            catch
-            {
-                // 目录访问失败时保持默认值
-            }
-
-            // 统计谱面数量
-            try
-            {
-                var customAlbumsDir = Path.Combine(gamePath, "Custom_Albums");
-                TotalCharts = CountMdmFilesRecursively(customAlbumsDir);
-            }
-            catch
-            {
-                // 目录访问失败时保持默认值
-            }
-        });
-    }
-
-    private static int CountMdmFilesRecursively(string rootDir)
-    {
-        if (string.IsNullOrWhiteSpace(rootDir) || !Directory.Exists(rootDir))
-        {
-            return 0;
-        }
-
-        var count = 0;
-        var pendingDirs = new System.Collections.Generic.Stack<string>();
-        pendingDirs.Push(rootDir);
-
-        while (pendingDirs.Count > 0)
-        {
-            var currentDir = pendingDirs.Pop();
-
-            try
-            {
-                count += Directory.EnumerateFiles(currentDir, "*.mdm", SearchOption.TopDirectoryOnly).Count();
-            }
-            catch
-            {
-                // 单个目录读不到时跳过，不影响其它目录统计
-            }
-
-            try
-            {
-                foreach (var subDir in Directory.EnumerateDirectories(currentDir))
-                {
-                    pendingDirs.Push(subDir);
-                }
-            }
-            catch
-            {
-                // 单个目录枚举失败时跳过
-            }
-        }
-
-        return count;
-    }
-
-    // 快捷导航命令
-    [RelayCommand]
-    private async Task NavigateToAsync(string target)
-    {
-        var desktop = Avalonia.Application.Current?.ApplicationLifetime
-            as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime;
-        if (desktop?.MainWindow?.DataContext is not MainWindowViewModel mainVm) return;
-
-        switch (target)
-        {
-            case "ModManager":
-                await mainVm.NavigateToModManagerCommand.ExecuteAsync(null);
-                break;
-            case "ChartManager":
-                await mainVm.NavigateToChartManagerCommand.ExecuteAsync(null);
-                break;
-            case "ChartDownload":
-                await mainVm.NavigateToChartDownloadCommand.ExecuteAsync(null);
-                break;
-            case "Tutorial":
-                await mainVm.NavigateToTutorialCommand.ExecuteAsync(null);
-                break;
-            case "Settings":
-                await mainVm.NavigateToSettingsCommand.ExecuteAsync(null);
-                break;
-            case "Sponsor":
-                await mainVm.NavigateToSponsorCommand.ExecuteAsync(true);
-                break;
-        }
-    }
-
-    // 打开外部链接
-    [RelayCommand]
-    private void OpenUrl(string url)
-    {
-        if (string.IsNullOrEmpty(url)) return;
-        try
-        {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
-        }
-        catch
-        {
-            // 忽略打开失败的异常
-        }
-    }
-
-    // 启动游戏
-    [RelayCommand]
-    private async Task LaunchGameAsync()
-    {
-        var desktop = Avalonia.Application.Current?.ApplicationLifetime
-            as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime;
-        if (desktop?.MainWindow?.DataContext is MainWindowViewModel mainVm)
-        {
-            await mainVm.LaunchGameCommand.ExecuteAsync(null);
         }
     }
 }

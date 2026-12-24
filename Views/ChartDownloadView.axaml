@@ -84,7 +84,7 @@
                 </ControlTemplate>
             </Setter>
         </Style>
-        <Style Selector="Button.SortBtn:pointerover /template/ ContentPresenter#MySortPresenter"><Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/></Style>
+        <Style Selector="Button.SortBtn:pointerover /template/ ContentPresenter#MySortPresenter"><Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/></Style>
         <Style Selector="Button.SortBtn:pressed /template/ ContentPresenter#MySortPresenter"><Setter Property="Background" Value="{DynamicResource ControlPressedBgBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/></Style>
         <Style Selector="Button.SortBtn.Active"><Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/><Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/><Setter Property="FontWeight" Value="Bold"/></Style>
         <Style Selector="ToggleButton.FilterBtn">
@@ -103,7 +103,7 @@
                 </ControlTemplate>
             </Setter>
         </Style>
-        <Style Selector="ToggleButton.FilterBtn:pointerover /template/ ContentPresenter#MyFilterPresenter"><Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/></Style>
+        <Style Selector="ToggleButton.FilterBtn:pointerover /template/ ContentPresenter#MyFilterPresenter"><Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/></Style>
         <Style Selector="ToggleButton.FilterBtn:pressed /template/ ContentPresenter#MyFilterPresenter"><Setter Property="Background" Value="{DynamicResource ControlPressedBgBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/></Style>
         <Style Selector="ToggleButton.FilterBtn:checked"><Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/><Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/><Setter Property="FontWeight" Value="Bold"/></Style>
     </UserControl.Styles>
@@ -120,21 +120,17 @@
                     <TextBlock Text="{Binding StatusMessage}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource ThemeTextSubBrush}"/>
                 </StackPanel>
 
-                <!-- 数据来源提示 (点击跳转) -->
-                <Button Grid.Column="1" 
-                        Command="{Binding OpenMdmcWebsiteCommand}"
-                        Theme="{StaticResource RobustPlainIconBtn}"
-                        HorizontalAlignment="Right"
-                        VerticalAlignment="Center"
-                        Margin="0">
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                        <TextBlock Text="{Binding [Str_049], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}"/>
-                        <TextBlock Text="{Binding [Str_050], Source={x:Static i18n:I18nService.Instance}}" FontSize="11" Foreground="{DynamicResource SvgIconBrush}" Opacity="0.8"/>
-                    </StackPanel>
-                    <ToolTip.Tip>
-                        <TextBlock Text="{Binding [Str_051], Source={x:Static i18n:I18nService.Instance}}"/>
-                    </ToolTip.Tip>
-                </Button>
+                <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" Spacing="4">
+                    <Button Command="{Binding OpenMdmcWebsiteCommand}" Theme="{StaticResource RobustPlainIconBtn}"
+                            HorizontalAlignment="Right" ToolTip.Tip="{Binding [Str_051], Source={x:Static i18n:I18nService.Instance}}">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <TextBlock Text="{Binding [Str_049], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}"/>
+                            <TextBlock Text="{Binding [Str_050], Source={x:Static i18n:I18nService.Instance}}" FontSize="11" Foreground="{DynamicResource SvgIconBrush}" Opacity="0.8"/>
+                        </StackPanel>
+                    </Button>
+                    <TextBlock Text="{Binding [Mdmc_DownloadNotice], Source={x:Static i18n:I18nService.Instance}}"
+                               FontSize="12" Foreground="#FF6868" TextAlignment="Right" TextWrapping="Wrap"/>
+                </StackPanel>
             </Grid>
 
             <!-- 工具栏：搜索 + 顶部分页栏 + 排序方式 (Row 1) -->
@@ -212,7 +208,7 @@
             <!-- 主体区域 (Row 2) -->
             <Grid Grid.Row="2" PointerPressed="OnBackgroundPointerPressed" Background="Transparent">
                 <!-- 加载中 -->
-                <StackPanel IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16"><TextBlock Text="{Binding [Str_059], Source={x:Static i18n:I18nService.Instance}}" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextMainBrush}" HorizontalAlignment="Center"/></StackPanel>
+                <StackPanel IsVisible="{Binding ShowLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16"><TextBlock Text="{Binding [Str_059], Source={x:Static i18n:I18nService.Instance}}" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextMainBrush}" HorizontalAlignment="Center"/></StackPanel>
 
                 <!-- 空状态 (在搜索无果或加载失败时显示) -->
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="20">
@@ -237,82 +233,40 @@
                 <!-- 谱面列表滚动区域 -->
                 <ScrollViewer x:Name="ChartScrollViewer" IsVisible="{Binding !IsEmpty}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                     <Grid RowDefinitions="*,Auto">
-                        <ItemsControl ItemsSource="{Binding Charts}" Grid.Row="0" Margin="0,6,0,0">
-                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ChartGridColumns}" HorizontalAlignment="Stretch"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl VerticalAlignment="Top" ItemsSource="{Binding Charts}" Grid.Row="0" Margin="0,6,0,0">
+                            <ItemsControl.ItemsPanel><StaticResource ResourceKey="ChartPanel"/></ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="models:MdmcChart">
-                                    <Border Classes="Card" Margin="8,4,8,12" VerticalAlignment="Top" ClipToBounds="True">
-                                        <Grid RowDefinitions="Auto,*">
-                                            <Border Grid.Row="0" Height="151" Margin="7,7,7,0" ClipToBounds="True" CornerRadius="11" Background="{DynamicResource ControlBgBrush}">
-                                                <Panel>
-                                                    <Panel Classes="CoverArt">
-                                                        <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="11">
-                                                        <PathIcon Data="M9 3L21 1V16A4 4 0 1 1 19 12.54V6L9 8V19A4 4 0 1 1 7 15.54V3.4Z"
-                                                                  Width="42" Height="42" Foreground="{DynamicResource ThemeAccentBrush}" Opacity="0.55"/>
-                                                    </Border>
-                                                        <Image IsVisible="{Binding HasAnimatedDisplayCoverSource}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" animated:ImageBehavior.AnimatedSource="{Binding AnimatedDisplayCoverSource}" />
-                                                        <asyncImageLoader:AdvancedImage Source="{Binding StaticDisplayCoverSource}" IsVisible="{Binding HasStaticDisplayCoverSource}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                    </Panel>
-                                                    <Border IsVisible="{Binding IsPlaying}" Background="#A512101C" CornerRadius="11"><TextBlock Text="{Binding [Str_030], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
-                                                    <Border Background="#D212101C" CornerRadius="8" Padding="8,3" Margin="0,0,8,8" HorizontalAlignment="Right" VerticalAlignment="Bottom"><StackPanel Orientation="Horizontal" Spacing="4"><TextBlock Text="♥" FontSize="12" Foreground="#FF94B9" VerticalAlignment="Center"/><TextBlock Text="{Binding LikesCount}" FontSize="11" Foreground="White" VerticalAlignment="Center"/></StackPanel></Border>
-                                                    <Border IsVisible="{Binding Ranked}" Background="#D219362F" CornerRadius="8" Padding="8,3" Margin="8,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom"><TextBlock Text="{Binding [Str_063], Source={x:Static i18n:I18nService.Instance}}" FontSize="10" Foreground="#92FFD8"/></Border>
+                                    <Border Classes="Card ChartTile" Margin="5,4,5,8" VerticalAlignment="Top" ClipToBounds="True">
+                                        <Panel>
+                                            <ContentControl Content="{Binding Features}" ContentTemplate="{StaticResource ChartBackdrop}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" IsHitTestVisible="False"/>
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="12,4" MinHeight="104">
+                                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource DownloadFace}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"/>
+                                                <Panel Width="104" Height="104" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                                    <Button Classes="listen" Classes.playing="{Binding IsPlaying}"
+                                                        Command="{Binding $parent[UserControl].((vm:ChartDownloadViewModel)DataContext).TogglePreviewCommand}" CommandParameter="{Binding}"
+                                                        ToolTip.Tip="{Binding [Str_031], Source={x:Static i18n:I18nService.Instance}}"/>
                                                 </Panel>
-                                            </Border>
-                                            <StackPanel Grid.Row="1" Margin="13,10,13,12" Spacing="4">
-                                                <controls:MarqueeText Text="{Binding Title}" HighlightText="{Binding Title}" SearchText="{Binding $parent[UserControl].((vm:ChartDownloadViewModel)DataContext).SearchText}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource CardTextMainBrush}" Height="24" IsScrollingEnabled="{Binding $parent[UserControl].((vm:ChartDownloadViewModel)DataContext).EnableMarquee}" ToolTip.Tip="{Binding Title}"/>
-                                                <StackPanel MinHeight="39" Spacing="3">
-                                                    <!-- 曲师 -->
-                                                    <TextBlock Text="{Binding DisplayArtist}"
-                                                               helpers:TextBlockHelper.HighlightText="{Binding DisplayArtist}"
-                                                               helpers:TextBlockHelper.SearchText="{Binding $parent[UserControl].((vm:ChartDownloadViewModel)DataContext).SearchText}"
-                                                               IsVisible="{Binding DisplayArtist, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                                               FontSize="12" Foreground="{DynamicResource CardTextSubBrush}"
-                                                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                                               ToolTip.Tip="{Binding DisplayArtist}"/>
-                                                    <!-- 谱师 -->
-                                                    <TextBlock Text="{Binding DisplayCharter}"
-                                                               helpers:TextBlockHelper.HighlightText="{Binding DisplayCharter}"
-                                                               helpers:TextBlockHelper.SearchText="{Binding $parent[UserControl].((vm:ChartDownloadViewModel)DataContext).SearchText}"
-                                                               IsVisible="{Binding DisplayCharter, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                                               FontSize="12" Foreground="{DynamicResource CardTextSubBrush}"
-                                                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                                               ToolTip.Tip="{Binding DisplayCharter}"/>
-                                                </StackPanel>
-                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="5" MinHeight="22" Margin="0,1,0,4">
-                                                    <TextBlock Text="{Binding Bpm, StringFormat='BPM: \{0\}'}" VerticalAlignment="Center" MaxWidth="80"
-                                                               FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource CardTextSubBrush}"
-                                                               IsVisible="{Binding Bpm, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                                                    <ItemsControl Grid.Column="1" ItemsSource="{Binding DifficultyLabels}" VerticalAlignment="Center">
-                                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Right"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                                        <ItemsControl.ItemTemplate>
-                                                            <DataTemplate>
-                                                                <Border CornerRadius="5" Padding="5,2" Margin="3,1,0,1" Background="{DynamicResource AccentSoftBrush}">
-                                                                    <TextBlock Text="{Binding}" Foreground="{DynamicResource ThemeAccentBrush}" FontSize="11" FontWeight="SemiBold"/>
-                                                                </Border>
-                                                            </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                    </ItemsControl>
-                                                </Grid>
-                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,2,0,0">
-                                                    <Button Classes="ChartAction preview" Classes.playing="{Binding IsPlaying}"
-                                                            Command="{Binding $parent[UserControl].((vm:ChartDownloadViewModel)DataContext).TogglePreviewCommand}" CommandParameter="{Binding}"
-                                                            ToolTip.Tip="{Binding [Str_031], Source={x:Static i18n:I18nService.Instance}}">
-                                                        <Panel>
-                                                            <PathIcon IsVisible="{Binding !IsPlaying}" Data="M2 1 Q2 -1 4 0 L16 7 Q18 8 16 9 L4 16 Q2 17 2 15Z" Width="13" Height="13"/>
-                                                            <PathIcon IsVisible="{Binding IsPlaying}" Data="M2 0H12Q14 0 14 2V12Q14 14 12 14H2Q0 14 0 12V2Q0 0 2 0Z" Width="12" Height="12"/>
-                                                        </Panel>
-                                                    </Button>
-                                                    <Button Grid.Column="1" Classes="ChartAction download"
+                                                <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto" VerticalAlignment="Center" RowSpacing="5">
+                                                    <StackPanel Orientation="Horizontal" Spacing="9" HorizontalAlignment="Center">
+                                                        <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="6">
+                                                            <PathIcon Data="M12 21L3 12C-4 4 6-2 12 5C18-2 28 4 21 12Z" Width="12" Height="12" Foreground="#FF94B9"/>
+                                                            <TextBlock VerticalAlignment="Center" Text="{Binding LikesCount}" Foreground="{DynamicResource CardTextSubBrush}" FontSize="12"/>
+                                                        </StackPanel>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right">
+                                                        <Button Classes="ChartAction download" AutomationProperties.Name="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}"
                                                             Command="{Binding $parent[UserControl].((vm:ChartDownloadViewModel)DataContext).DownloadChartCommand}" CommandParameter="{Binding}"
                                                             ToolTip.Tip="{Binding [Str_033], Source={x:Static i18n:I18nService.Instance}}">
-                                                        <StackPanel Orientation="Horizontal" Spacing="7">
-                                                            <PathIcon Data="M8 1H10V11L14 7L15.5 8.5L9 15L2.5 8.5L4 7L8 11ZM1 16H17V18H1Z" Width="15" Height="15"/>
-                                                            <TextBlock Text="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                                        </StackPanel>
-                                                    </Button>
+                                                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                                                <PathIcon Data="M8 1H10V11L14 7L15.5 8.5L9 15L2.5 8.5L4 7L8 11ZM1 16H17V18H1Z" Width="15" Height="15"/>
+                                                                <TextBlock Text="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                            </StackPanel>
+                                                        </Button>
+                                                    </StackPanel>
                                                 </Grid>
-                                            </StackPanel>
-                                        </Grid>
+                                            </Grid>
+                                        </Panel>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

@@ -18,7 +18,7 @@ public static class GitHubMirrorHelper
         if (string.IsNullOrWhiteSpace(downloadSource))
             return url;
 
-        // Suzimo / 高速 DNS 只保留代号，真实域名统一从镜像配置里解析出来。
+        // Suzimo 只保留代号，真实域名统一从镜像配置里解析出来。
         var suzimoHost = MirrorDomainRegistry.ResolveMirrorHost(downloadSource);
         if (!string.IsNullOrWhiteSpace(suzimoHost))
         {

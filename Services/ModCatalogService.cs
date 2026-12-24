@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
@@ -13,26 +12,24 @@ namespace MdModManager.Services;
 
 public interface IModCatalogService
 {
+    void Invalidate() { }
     Task<List<ModInfo>> GetModsAsync(bool forceRefresh = false, CancellationToken cancellationToken = default);
 }
 
 public class ModCatalogService : IModCatalogService
 {
     private readonly IConfigService _configService;
-    private readonly HttpClient _httpClient;
     private List<ModInfo>? _cachedMods;
+    public void Invalidate() => _cachedMods = null;
     private static readonly JsonSerializerOptions CatalogJsonOptions = new();
 
     public ModCatalogService(IConfigService configService)
     {
         _configService = configService;
-        _httpClient = new HttpClient();
-        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("MdModManager/1.0");
     }
 
     /// <summary>
-    /// 获取 Mod 列表。优先使用远程目录，失败时回退到内置数据。
-    /// 预留给未来固定的获取地址。
+    /// 优先使用服务端已验证目录。断网时保留上次目录，首次断网只展示内置数据。
     /// </summary>
     public async Task<List<ModInfo>> GetModsAsync(bool forceRefresh = false, CancellationToken cancellationToken = default)
     {
@@ -43,8 +40,7 @@ public class ModCatalogService : IModCatalogService
             List<CatalogEntry>? list = null;
             try
             {
-                using var client = MdModManager.Helpers.HttpHelper.CreateOptimizedClient(TimeSpan.FromSeconds(10));
-                var response = await client.GetStringAsync(BuildRemoteCatalogUrl(), cancellationToken);
+                var response = await ModDelivery.CatalogAsync(cancellationToken);
                 if (!string.IsNullOrWhiteSpace(response) &&
                     TryParseCatalog(response, out var remoteList) &&
                     remoteList.Count > 0)
@@ -52,25 +48,34 @@ public class ModCatalogService : IModCatalogService
                     list = remoteList;
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
                 Console.WriteLine($"[ModCatalogService] 远程获取 JSON 失败: {ex.Message}，使用本地缓存");
             }
 
-            if (list == null && !TryParseCatalog(StaticJsonData, out list))
+            if (list == null && _cachedMods != null) return _cachedMods;
+            var verified = list != null;
+            if (!verified && !TryParseCatalog(StaticJsonData, out list))
                 return new List<ModInfo>();
 
-            _cachedMods = list.Where(e => !LegacyChartSource.Matches(e.Name)).Select(e => new ModInfo
+            var mods = list!.Where(e => !LegacyChartSource.Matches(e.Name)).Select(e => new ModInfo
             {
                 Name = e.Name ?? "",
                 Version = e.CurrentVersion ?? "",
                 Author = e.Author ?? "",
+                Uploader = ReadOptionalString(e.ExtraFields, "uploader"),
+                UploaderPortrait = ReadOptionalString(e.ExtraFields, "uploaderProfile") is { Length: 32 } profile
+                    ? new AvatarRef(profile, 0, ReadOptionalString(e.ExtraFields, "uploaderPortrait")) : null,
+                UploaderProfile = ReadOptionalString(e.ExtraFields, "uploaderProfile")
+                    ?? ReadOptionalString(e.ExtraFields, "uploaderChart"),
                 FileName = !string.IsNullOrWhiteSpace(e.FileName)
                     ? e.FileName
                     : !string.IsNullOrWhiteSpace(e.FileNameSnake)
                         ? e.FileNameSnake
                         : (e.Name ?? "") + ".dll",
-                DownloadLink = e.DownloadUrl ?? e.DownloadLink ?? "",
+                SHA256 = e.Sha256 ?? "",
+                Deprecated = e.Deprecated,
+                DeprecationReason = e.Deprecated == true ? e.DeprecationReason : null,
                 HomePage = ResolveHomePage(e),
                 Description = e.Description ?? "",
                 GameVersion = e.GameVersion ?? "*",
@@ -79,8 +84,10 @@ public class ModCatalogService : IModCatalogService
                 Source = ModInfo.MirrorSource
             }).ToList();
 
-            return _cachedMods;
+            if (verified) _cachedMods = mods;
+            return mods;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
             Console.WriteLine($"[ModCatalogService] 解析异常: {ex.Message}");
@@ -136,8 +143,9 @@ public class ModCatalogService : IModCatalogService
         [JsonPropertyName("description")] public string? Description { get; set; }
         [JsonPropertyName("fileName")] public string? FileName { get; set; }
         [JsonPropertyName("file_name")] public string? FileNameSnake { get; set; }
-        [JsonPropertyName("download_url")] public string? DownloadUrl { get; set; }
-        [JsonPropertyName("downloadLink")] public string? DownloadLink { get; set; }
+        [JsonPropertyName("sha256")] public string? Sha256 { get; set; }
+        [JsonPropertyName("deprecated")] public bool? Deprecated { get; set; }
+        [JsonPropertyName("deprecationReason")] public string? DeprecationReason { get; set; }
         [JsonPropertyName("modDependencies")] public string[]? ModDependencies { get; set; }
         [JsonPropertyName("libDependencies")] public string[]? LibDependencies { get; set; }
         [JsonPropertyName("mod_dependencies")] public string[]? ModDependenciesSnake { get; set; }
@@ -206,11 +214,6 @@ public class ModCatalogService : IModCatalogService
         }
 
         return null;
-    }
-
-    private static string BuildRemoteCatalogUrl()
-    {
-        return $"https://{MirrorDomainRegistry.GetDownloadDomainOrDefault()}/Mods/index.json";
     }
 
     private const string StaticJsonData = @"[

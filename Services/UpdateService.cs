@@ -21,7 +21,7 @@ public interface IUpdateService
 
 public class UpdateService : IUpdateService
 {
-    public const string CurrentVersion = "v1.5.8"; // 当前程序版本号
+    public const string CurrentVersion = "v1.6.0"; // 当前程序版本号
     private const string GitHubApiUrl = "https://api.github.com/repos/Suzimo506/MuseDashTOOL/releases/latest";
 
     private readonly HttpClient _httpClient;
@@ -160,13 +160,6 @@ public class UpdateService : IUpdateService
         int retryCount = 0;
         int maxRetryCount = 20;
 
-        bool useOptimizedIpStrategy = false;
-        if (Uri.TryCreate(proxiedUrl, UriKind.Absolute, out var uri))
-        {
-            useOptimizedIpStrategy = HttpHelper.UseOptimizedIps &&
-                                     HttpHelper.IsOptimizedAccelerationHost(uri.Host);
-        }
-
         // 无论重连多少次，最多尝试 maxRetryCount 次下载
         while (retryCount <= maxRetryCount)
         {
@@ -267,7 +260,7 @@ public class UpdateService : IUpdateService
             catch (InvalidDataException ex)
             {
                 _notificationService.RemoveNotification(progressNotif);
-                _notificationService.ShowFailure("已停止自动更新", ex.Message + "，请切换下载源。");
+                _notificationService.ShowFailure("已停止自动更新", ex.Message);
                 try { File.Delete(tempFile); } catch (IOException) { }
                 return;
             }
@@ -278,20 +271,11 @@ public class UpdateService : IUpdateService
                 if (retryCount > maxRetryCount)
                 {
                     _notificationService.RemoveNotification(progressNotif);
-                    _notificationService.ShowFailure("更新失败", "尝试多次下载并反复重连依然失败，请检查网络或切换下载源！");
+                    _notificationService.ShowFailure("更新失败", "尝试多次下载并反复重连依然失败，请检查网络后重试。");
                     return;
                 }
                 
-                // 遇到报错时，若当前使用了优选 IP 策略（如镜像源故障），主动将此节点标记暂时失效，下一次重连时就能自动获取新的可用 IP
-                if (useOptimizedIpStrategy)
-                {
-                    HttpHelper.InvalidateFastestIp();
-                    await Task.Delay(1000);
-                }
-                else
-                {
-                    await Task.Delay(3000);
-                }
+                await Task.Delay(3000);
             }
         }
     }

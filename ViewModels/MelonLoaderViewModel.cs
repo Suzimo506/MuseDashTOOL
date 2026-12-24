@@ -18,16 +18,31 @@ public partial class MelonLoaderViewModel : ObservableObject
     [ObservableProperty]
     private ObservableCollection<GitHubRelease> _releases = new();
 
-    [ObservableProperty]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRelease))]
     private GitHubRelease? _selectedRelease;
 
+    public bool HasRelease => SelectedRelease != null;
+
     [ObservableProperty]
-    private string _currentVersionText = "Checking...";
+    private string _currentVersionText = "";
+
+    [ObservableProperty]
+    private bool _isLoadingReleases;
+
+    [ObservableProperty]
+    private bool _isInstalling;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRemove))]
+    private bool _hasLoaderFiles;
+
+    public bool CanRemove => HasLoaderFiles && !IsActionProgressing;
 
     [ObservableProperty]
     private double _downloadProgress;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRemove))]
     private bool _isActionProgressing;
 
 
@@ -46,27 +61,38 @@ public partial class MelonLoaderViewModel : ObservableObject
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         RefreshCurrentVersion();
-        
+        if (IsActionProgressing || IsLoadingReleases) return;
+        IsLoadingReleases = true;
         try
         {
             var releases = await _melonLoaderService.GetReleasesAsync(cancellationToken);
             Releases = new ObservableCollection<GitHubRelease>(releases);
+            SelectedRelease = Releases.FirstOrDefault();
         }
         catch (OperationCanceledException)
         {
             // Ignore cancellation
         }
-        
-        if (Releases.Count > 0)
+        finally
         {
-            SelectedRelease = Releases[0];
+            IsLoadingReleases = false;
         }
     }
+
+    [RelayCommand]
+    private Task RetryReleasesAsync() => InitializeAsync();
 
     private void RefreshCurrentVersion()
     {
         var version = _melonLoaderService.GetCurrentVersion();
-        CurrentVersionText = string.IsNullOrEmpty(version) ? "未安装" : version;
+        var root = _configService.Config.GamePath;
+        HasLoaderFiles = !string.IsNullOrEmpty(version) || (!string.IsNullOrWhiteSpace(root) &&
+            (System.IO.Directory.Exists(System.IO.Path.Combine(root, "MelonLoader")) ||
+             new[] { "version.dll", "winhttp.dll", "winmm.dll", "dobby.dll" }
+                 .Any(file => System.IO.File.Exists(System.IO.Path.Combine(root, file)))));
+        CurrentVersionText = string.IsNullOrEmpty(version)
+            ? I18nService.Instance[HasLoaderFiles ? "Loader_Unknown" : "Loader_NotInstalled"]
+            : version;
     }
 
     [RelayCommand]
@@ -92,22 +118,19 @@ public partial class MelonLoaderViewModel : ObservableObject
 
         if (asset == null || string.IsNullOrEmpty(asset.DownloadUrl)) return;
 
+        IsInstalling = true;
         IsActionProgressing = true;
         DownloadProgress = 0;
         _installCts = new CancellationTokenSource();
 
-        // 确保优选IP在 MelonLoader 下载期间始终启用
-        var previousUseOptimized = HttpHelper.UseOptimizedIps;
 
         try
         {
             var progress = new Progress<double>(p => DownloadProgress = p);
 
-            // MelonLoader 强制通过当前镜像主域名代理加速下载，使用优选IP
             var suzimoHost = MirrorDomainRegistry.GetSuzimoHostOrDefault();
             var downloadUrl = GitHubMirrorHelper.ApplyCustomMirror(asset.DownloadUrl, suzimoHost);
 
-            HttpHelper.UseOptimizedIps = true;
             await _melonLoaderService.InstallAsync(downloadUrl, progress, _installCts.Token);
             RefreshCurrentVersion();
             _notificationService.ShowSuccess(I18nService.Instance["Loader_Ready"]);
@@ -123,9 +146,8 @@ public partial class MelonLoaderViewModel : ObservableObject
         }
         finally
         {
-            // 恢复用户原有的优选IP设置
-            HttpHelper.UseOptimizedIps = previousUseOptimized;
             IsActionProgressing = false;
+            IsInstalling = false;
             DownloadProgress = 0;
             _installCts?.Dispose();
             _installCts = null;
@@ -148,6 +170,7 @@ public partial class MelonLoaderViewModel : ObservableObject
     [RelayCommand]
     private async Task UninstallAsync()
     {
+        if (!CanRemove) return;
         IsActionProgressing = true;
         try
         {

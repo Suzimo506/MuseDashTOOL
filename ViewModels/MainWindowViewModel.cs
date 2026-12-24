@@ -11,6 +11,7 @@ namespace MdModManager.ViewModels;
 
 public partial class MainWindowViewModel : ObservableObject
 {
+    public SocialViewModel Social { get; } = new();
     private readonly IConfigService? _configService;
     private readonly IGamePathService? _gamePathService;
     private readonly INotificationService? _notificationService;
@@ -33,11 +34,24 @@ public partial class MainWindowViewModel : ObservableObject
     private bool _isHandlingGlobalSearchRequest;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDownloadSection))]
+    [NotifyPropertyChangedFor(nameof(IsManagement), nameof(ManagementPage), nameof(SettingsPage), nameof(AccountPage), nameof(ShowAccountMenu))]
+    [NotifyPropertyChangedFor(nameof(IsHomeSection), nameof(IsLocalSection), nameof(ShowLocalMenu), nameof(IsCommunitySection),
+        nameof(IsAccountSection), nameof(IsSettingsSection), nameof(IsAlbumSection), nameof(IsSearchSection))]
     private object? _currentPage;
 
-    public bool IsDownloadSection => CurrentPage is ChartDownloadViewModel or TimingZoneViewModel
-        or GlobalChartSearchViewModel or DownloadManagerViewModel || IsAlbumCollectionSectionPage(CurrentPage);
+    public bool IsAlbumSection => IsAlbumCollectionSectionPage(CurrentPage);
+    public bool IsSearchSection => CurrentPage is GlobalChartSearchViewModel || IsAlbumSection;
+    public bool IsCommunitySection => CurrentPage is ChartDownloadViewModel or TimingZoneViewModel
+        or GlobalChartSearchViewModel or DownloadManagerViewModel or OnlineLobbyViewModel or ReplayHubViewModel
+        or ChartUploadViewModel or UploadPaneViewModel or ModManagerViewModel { IsDownloadPage: true } || IsAlbumSection;
+    public bool IsAccountSection => CurrentPage is AccountViewModel or SponsorViewModel;
+    public bool IsSettingsSection => CurrentPage is SettingsViewModel or TutorialViewModel;
+    public bool IsHomeSection => CurrentPage is WelcomeViewModel;
+    public SettingsViewModel? SettingsPage => CurrentPage as SettingsViewModel;
+    public AccountViewModel? AccountPage => CurrentPage as AccountViewModel;
+    public bool ShowAccountMenu => AccountPage != null;
+    public bool ShowLocalMenu => !IsManagement && !IsHomeSection && !IsCommunitySection && !IsSettingsSection && !ShowAccountMenu;
+    public bool IsLocalSection => ShowLocalMenu && !IsAccountSection;
 
     private CancellationTokenSource? _currentPageCts;
 
@@ -73,16 +87,11 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private Avalonia.Media.IBrush _floatingPanelBorder = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#333333"));
 
-    // 动态列数折叠时5展开时4
-    public int ChartGridColumns => IsSidebarExpanded ? 4 : 5;
-
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SidebarWidth))]
-    [NotifyPropertyChangedFor(nameof(ChartGridColumns))]
     private bool _isSidebarExpanded = true;
 
-    // 侧栏宽度展开时 224，折叠时 72
-    public Avalonia.Controls.GridLength SidebarWidth => IsSidebarExpanded ? new Avalonia.Controls.GridLength(224) : new Avalonia.Controls.GridLength(72);
+    public double SidebarWidth => IsSidebarExpanded ? 196 : 72;
 
     [ObservableProperty]
     private Avalonia.Media.IBrush _contentBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#131219"));
@@ -114,17 +123,12 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private Avalonia.Media.FontFamily _currentFontFamily = Avalonia.Media.FontFamily.Default;
 
-    [ObservableProperty]
-    private double _currentFontSize = 14.0;
-
-    [ObservableProperty]
-    private double _fontScale = 1.0;
+    // 内容区以 14 为设计基准，固定为收起侧栏可显示三列的字号。
+    public double CurrentFontSize => 15.0;
+    public double FontScale => CurrentFontSize / 14.0;
 
     [ObservableProperty]
     private double _navButtonLetterSpacing = 0.0;
-
-    [ObservableProperty]
-    private bool _isChartDownloadMenuExpanded;
 
     [ObservableProperty]
     private double _backgroundBlurRadius = 0.0;
@@ -156,6 +160,8 @@ public partial class MainWindowViewModel : ObservableObject
         _announcementService = announcementService;
         _modUpdateService = modUpdateService;
         _betterMdConflictService = betterMdConflictService;
+
+        UpdateFontFamily();
 
         UpdateThemeColors();
 
@@ -206,7 +212,6 @@ public partial class MainWindowViewModel : ObservableObject
     private async Task NavigateToConfigWithFileAsync(string filePath)
     {
         CleanupCurrentPage();
-        IsChartDownloadMenuExpanded = false; // 关闭谱面下载菜单
 
         var vm = Ioc.Default.GetRequiredService<ConfigManagerViewModel>();
         vm.PreSelectedFilePath = filePath;
@@ -214,15 +219,29 @@ public partial class MainWindowViewModel : ObservableObject
         await vm.InitializeAsync(_currentPageCts!.Token);
     }
 
-    private async Task NavigateToModDownloadWithFocusAsync(string modName)
+    private Task NavigateToModDownloadWithFocusAsync(string modName) =>
+        OpenModsAsync(download: true, modName);
+
+    [RelayCommand]
+    private Task NavigateToModDownloadAsync() => OpenModsAsync(download: true);
+
+    private async Task OpenModsAsync(bool download, string? modName = null)
     {
         CleanupCurrentPage();
-        IsChartDownloadMenuExpanded = false;
-
+        var token = _currentPageCts!.Token;
         var vm = Ioc.Default.GetRequiredService<ModManagerViewModel>();
+        var switchingMode = ReferenceEquals(CurrentPage, vm) && vm.IsDownloadPage != download;
+        vm.IsDownloadPage = download;
         CurrentPage = vm;
-        await vm.InitializeAsync(forceRefresh: true, _currentPageCts!.Token);
-        vm.FocusDownloadMod(modName);
+        if (switchingMode)
+        {
+            OnPropertyChanged(nameof(IsCommunitySection));
+            OnPropertyChanged(nameof(IsLocalSection));
+            OnPropertyChanged(nameof(ShowLocalMenu));
+        }
+        await vm.InitializeAsync(forceRefresh: download || modName != null, token);
+        if (!token.IsCancellationRequested && modName != null)
+            vm.FocusDownloadMod(modName);
     }
 
     private async Task NavigateToGlobalChartSearchWithRequestAsync(MdenGlobalSearchRequest request)
@@ -246,7 +265,6 @@ public partial class MainWindowViewModel : ObservableObject
                     await vm.InitializeAsync(_currentPageCts!.Token);
                 }
 
-                IsChartDownloadMenuExpanded = true;
                 await vm.OpenMdenSearchAsync(nextRequest);
             }
         }
@@ -346,8 +364,6 @@ public partial class MainWindowViewModel : ObservableObject
         // 初始化红点提示（当前版本新内容标记）
         InitializeBadges();
 
-        UpdateFontFamily();
-        UpdateFontSize();
         UpdateNavButtonLetterSpacing();
         UpdateBackgroundBlurRadius();
         UpdateThemeColors();
@@ -505,10 +521,11 @@ public partial class MainWindowViewModel : ObservableObject
 
     public void UpdateThemeColors()
     {
-        IsNormalTheme = CustomBackgroundBitmap == null &&
-            _configService?.Config.WindowTransparencyMode is not ("Transparent" or "Mica" or "AcrylicBlur");
+        var usesBackdrop = _configService?.Config.WindowTransparencyMode is "Transparent" or "Mica" or "AcrylicBlur";
+        IsNormalTheme = CustomBackgroundBitmap == null && !usesBackdrop;
+        WindowBackground = usesBackdrop ? Avalonia.Media.Brushes.Transparent
+            : Avalonia.Media.SolidColorBrush.Parse("#131219");
         // 读取当前主题偏好
-        bool isLightTheme = _configService?.Config?.AppTheme == "Light";
 
         // 处理自定义全局文本颜色
         var customColorHex = _configService?.Config?.CustomThemeTextColor;
@@ -518,7 +535,7 @@ public partial class MainWindowViewModel : ObservableObject
         Avalonia.Media.Color subColor = hasCustomColor ? Avalonia.Media.Color.FromArgb(190, parsedColor.R, parsedColor.G, parsedColor.B) : default;
         Avalonia.Media.SolidColorBrush? customSubBrush = hasCustomColor ? new Avalonia.Media.SolidColorBrush(subColor) : null;
 
-        var defaultAccentColor = Avalonia.Media.Color.Parse(isLightTheme ? "#B82D66" : "#FF76A9");
+        var defaultAccentColor = Avalonia.Media.Color.Parse("#FF76A9");
         var accentBrush = new Avalonia.Media.SolidColorBrush(defaultAccentColor);
         var accentHoverBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(230, defaultAccentColor.R, defaultAccentColor.G, defaultAccentColor.B));
         var accentPressedBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(200, defaultAccentColor.R, defaultAccentColor.G, defaultAccentColor.B));
@@ -552,119 +569,53 @@ public partial class MainWindowViewModel : ObservableObject
 
         if (IsNormalTheme)
         {
-            if (isLightTheme)
-            {
-                WindowBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFF6F9"));
-                SidebarBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFEBF3"));
-                ContentBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFFFFF"));
-                ThemeTextMainBrush = rightMainBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#4C1D36"));
-                ThemeTextSubBrush = rightSubBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#8C5874"));
-                ThemeTextTertiaryBrush = rightTertiaryBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#91667D"));
-                FloatingPanelBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFFFFF"));
-                FloatingPanelBorder = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFEBF3"));
-            }
-            else
-            {
-                WindowBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#131219"));
-                SidebarBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#191820"));
-                ContentBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#131219"));
-                ThemeTextMainBrush = rightMainBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#F7F4FA"));
-                ThemeTextSubBrush = rightSubBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#C5BFCE"));
-                ThemeTextTertiaryBrush = rightTertiaryBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#A39BAF"));
-                FloatingPanelBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#211F2A"));
-                FloatingPanelBorder = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#3D2131"));
-            }
+            SidebarBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#191820"));
+            ContentBackground = WindowBackground;
+            ThemeTextMainBrush = rightMainBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#F7F4FA"));
+            ThemeTextSubBrush = rightSubBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#C5BFCE"));
+            ThemeTextTertiaryBrush = rightTertiaryBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#A39BAF"));
+            FloatingPanelBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#211F2A"));
+            FloatingPanelBorder = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#3D2131"));
         }
         else
         {
-            WindowBackground = Avalonia.Media.Brushes.Transparent;
             SidebarBackground = Avalonia.Media.Brushes.Transparent;
             ContentBackground = Avalonia.Media.Brushes.Transparent;
 
-            if (isLightTheme && CustomBackgroundBitmap == null)
-            {
-                ThemeTextMainBrush = rightMainBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#4C1D36"));
-                ThemeTextSubBrush = rightSubBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#8C5874"));
-                ThemeTextTertiaryBrush = rightTertiaryBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#91667D"));
-                FloatingPanelBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#B3FFFFFF"));
-                FloatingPanelBorder = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFEBF3"));
-            }
-            else
-            {
-                ThemeTextMainBrush = rightMainBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#F7F4FA"));
-                ThemeTextSubBrush = rightSubBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#C5BFCE"));
-                ThemeTextTertiaryBrush = rightTertiaryBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#A39BAF"));
-                FloatingPanelBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#99241820"));
-                FloatingPanelBorder = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#3D2131"));
-            }
+            ThemeTextMainBrush = rightMainBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#F7F4FA"));
+            ThemeTextSubBrush = rightSubBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#C5BFCE"));
+            ThemeTextTertiaryBrush = rightTertiaryBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#A39BAF"));
+            FloatingPanelBackground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#99241820"));
+            FloatingPanelBorder = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#3D2131"));
         }
 
-        NavButtonMainBrush = customBrush ?? (isLightTheme && CustomBackgroundBitmap == null ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#4C1D36")) : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#F7F4FA")));
-        NavButtonSubBrush = customSubBrush ?? (isLightTheme && CustomBackgroundBitmap == null ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#8C5874")) : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#C5BFCE")));
+        NavButtonMainBrush = customBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#F7F4FA"));
+        NavButtonSubBrush = customSubBrush ?? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#C5BFCE"));
 
-        Avalonia.Media.IBrush cardBg, cardHoverBg, modCardBg, controlBg, controlHoverBg, controlPressedBg;
+        Avalonia.Media.IBrush cardBg, modCardBg, controlBg, controlHoverBg, controlPressedBg;
         bool showTransparentCards = !IsNormalTheme;
         if (!showTransparentCards)
         {
-            if (isLightTheme)
-            {
-                cardBg       = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFFFFF"));
-                cardHoverBg  = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFF0F6"));
-                modCardBg    = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFF8FA"));
-                controlBg    = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFF2F7"));
-                controlHoverBg   = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FCDAE8"));
-                controlPressedBg = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#F9B3D3"));
-            }
-            else
-            {
-                cardBg = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#211F2A"));
-                cardHoverBg  = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#2B2836"));
-                modCardBg    = cardBg;
-                controlBg    = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#1D1B25"));
-                controlHoverBg   = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#2B2836"));
-                controlPressedBg = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#393343"));
-            }
+            cardBg = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#211F2A"));
+            modCardBg    = cardBg;
+            controlBg    = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#1D1B25"));
+            controlHoverBg   = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#2B2836"));
+            controlPressedBg = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#393343"));
         }
         else
         {
-            if (isLightTheme)
-            {
-                cardBg           = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#99FFFFFF"));
-                cardHoverBg      = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#B3FFFFFF"));
-                modCardBg        = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#99FFF8FA"));
-                controlBg        = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#99FFF2F7"));
-                controlHoverBg   = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#B3FFF0F6"));
-                controlPressedBg = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#CCFFF0F6"));
-            }
-            else
-            {
-                cardBg           = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#802D1E28"));
-                cardHoverBg      = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#99382633"));
-                modCardBg        = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#80231820"));
-                controlBg        = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#8020161D"));
-                controlHoverBg   = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#992C1E28"));
-                controlPressedBg = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#B33B2835"));
-            }
-            
-            Avalonia.Application.Current?.Resources.Remove("SettingsCardBgBrush");
-            Avalonia.Application.Current?.Resources.Add("SettingsCardBgBrush", 
-                isLightTheme ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#99FFFDFE"))
-                             : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#802D232C")));
+            cardBg           = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#802D1E28"));
+            modCardBg        = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#80231820"));
+            controlBg        = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#8020161D"));
+            controlHoverBg   = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#992C1E28"));
+            controlPressedBg = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#B33B2835"));
         }
 
         if (Avalonia.Application.Current != null)
         {
-            if (IsNormalTheme)
-            {
-                Avalonia.Application.Current.Resources.Remove("SettingsCardBgBrush");
-                Avalonia.Application.Current.Resources.Add("SettingsCardBgBrush", 
-                    isLightTheme ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFFDFE")) 
-                                 : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#211F2A")));
-            }
-            // 弹窗背景色始终是不透明的实色，不受 IsNormalTheme 透明化影响，保障文字易读性
-            Avalonia.Application.Current.Resources["DialogBgBrush"] = isLightTheme 
-                ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFFFFF"))
-                : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#211F2A"));
+            Avalonia.Application.Current.Resources["SettingsCardBgBrush"] = IsNormalTheme
+                ? cardBg : Avalonia.Media.SolidColorBrush.Parse("#802D232C");
+            Avalonia.Application.Current.Resources["DialogBgBrush"] = Avalonia.Media.SolidColorBrush.Parse("#211F2A");
 
             Avalonia.Application.Current.Resources["ThemeTextMainBrush"] = ThemeTextMainBrush;
             Avalonia.Application.Current.Resources["ThemeTextSubBrush"]  = ThemeTextSubBrush;
@@ -672,35 +623,28 @@ public partial class MainWindowViewModel : ObservableObject
             Avalonia.Application.Current.Resources["NavButtonMainBrush"] = NavButtonMainBrush;
             Avalonia.Application.Current.Resources["NavButtonSubBrush"]  = NavButtonSubBrush;
             Avalonia.Application.Current.Resources["CardBgBrush"]        = cardBg;
-            // Card text follows the card material, including pale cards over a custom image.
-            // Explicit user text colors still take precedence.
-            Avalonia.Application.Current.Resources["CardTextMainBrush"] = rightMainBrush ??
-                (isLightTheme ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#4C1D36")) : ThemeTextMainBrush);
-            Avalonia.Application.Current.Resources["CardTextSubBrush"] = rightSubBrush ??
-                (isLightTheme ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#8C5874")) : ThemeTextSubBrush);
-            Avalonia.Application.Current.Resources["CardHoverBgBrush"]   = cardHoverBg;
+            Avalonia.Application.Current.Resources["CardTextMainBrush"] = ThemeTextMainBrush;
+            Avalonia.Application.Current.Resources["CardTextSubBrush"] = ThemeTextSubBrush;
             Avalonia.Application.Current.Resources["ModCardBgBrush"]     = modCardBg;
             Avalonia.Application.Current.Resources["ControlBgBrush"]     = controlBg;
             Avalonia.Application.Current.Resources["ControlHoverBgBrush"]    = controlHoverBg;
             Avalonia.Application.Current.Resources["ControlPressedBgBrush"] = controlPressedBg;
 
             var colors = Avalonia.Application.Current.Resources;
-            Avalonia.Media.SolidColorBrush Surface(string dark, string light) =>
-                Avalonia.Media.SolidColorBrush.Parse(isLightTheme ? light : dark);
             Avalonia.Media.SolidColorBrush Tint(byte alpha) => new(Avalonia.Media.Color.FromArgb(
                 alpha, parsedSvgColor.R, parsedSvgColor.G, parsedSvgColor.B));
             colors["WelcomeStatusBgBrush"] = cardBg;
             colors["ShellSidebarBrush"] = SidebarBackground;
             colors["ShellContentBrush"] = ContentBackground;
-            colors["ShellOutlineBrush"] = Surface("#373441", "#E8D5DE");
-            colors["ShellDividerBrush"] = Surface("#302D39", "#E6CFDB");
-            colors["ControlBorderBrush"] = Surface("#45404F", "#DAC0CF");
+            colors["ShellOutlineBrush"] = Avalonia.Media.SolidColorBrush.Parse("#373441");
+            colors["ShellDividerBrush"] = Avalonia.Media.SolidColorBrush.Parse("#302D39");
+            colors["ControlBorderBrush"] = Avalonia.Media.SolidColorBrush.Parse("#45404F");
             colors["AccentSoftBrush"] = Tint(35);
             colors["NavHoverBrush"] = Tint(20);
             colors["NavPressedBrush"] = Tint(42);
-            colors["SoftSuccessBrush"] = Surface("#72DEC0", "#137957");
-            colors["SoftDangerBrush"] = Surface("#FF8B9E", "#B32951");
-            colors["PageTitleGradientBrush"] = isLightTheme ? accentBrush : new Avalonia.Media.LinearGradientBrush
+            colors["SoftSuccessBrush"] = Avalonia.Media.SolidColorBrush.Parse("#72DEC0");
+            colors["SoftDangerBrush"] = Avalonia.Media.SolidColorBrush.Parse("#FF8B9E");
+            colors["PageTitleGradientBrush"] = new Avalonia.Media.LinearGradientBrush
             {
                 StartPoint = new Avalonia.RelativePoint(0, 0, Avalonia.RelativeUnit.Relative),
                 EndPoint = new Avalonia.RelativePoint(1, 0, Avalonia.RelativeUnit.Relative),
@@ -767,10 +711,7 @@ public partial class MainWindowViewModel : ObservableObject
         // 同步 Fluent 主题变体
         if (Avalonia.Application.Current != null)
         {
-            Avalonia.Application.Current.RequestedThemeVariant =
-                isLightTheme && CustomBackgroundBitmap == null
-                    ? Avalonia.Styling.ThemeVariant.Light
-                    : Avalonia.Styling.ThemeVariant.Dark;
+            Avalonia.Application.Current.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
         }
     }
 
@@ -795,8 +736,8 @@ public partial class MainWindowViewModel : ObservableObject
                 Avalonia.Controls.WindowTransparencyLevel.AcrylicBlur,
                 Avalonia.Controls.WindowTransparencyLevel.Transparent
             },
-            "Transparent"     => new[] { Avalonia.Controls.WindowTransparencyLevel.Transparent },
-            _                 => new[] { Avalonia.Controls.WindowTransparencyLevel.None }
+            // 无特效时由圆角外框绘制不透明底色，保留四角的透明像素。
+            _ => new[] { Avalonia.Controls.WindowTransparencyLevel.Transparent }
         };
 
         UpdateThemeColors();
@@ -819,41 +760,7 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>更新全局字体</summary>
     public void UpdateFontFamily()
     {
-        var font = _configService?.Config?.CustomFontFamily ?? "";
-        if (string.IsNullOrWhiteSpace(font) || font == "（默认字体）" || font == "默认(系统字体)")
-        {
-            CurrentFontFamily = Avalonia.Media.FontFamily.Default;
-        }
-        else
-        {
-            try
-            {
-                // 在 Avalonia 中，可以通过解析名称来设置自定义字体族。
-                // 如果是本地字体，可能需要特定的字体族表示形式，如 "resm:x?assembly#Family" 或文件路径格式。
-                // But if they are just installed or we construct a FontFamily with a fallback, let's see.
-                // For a local font file, we can map to its file path + family if we know it.
-                // Actually Avalonia supports setting via family name if the system knows it.
-                // Wait, if it's placed in the Local Fonts folder, Avalonia won't automatically pick it up just by family name unless it's registered in AppBuilder.
-                // Since Avalonia 11 supports setting FontFamily to a file URI like "avares://YourAssembly/Assets/Fonts#MyFont", it's complex for dynamic files.
-                // However, on Windows, if it's just copied to the `Fonts` folder, Avalonia's DirectWrite doesn't scan random folders. 
-                // Let's use `avares` if we needed, but since we are dynamic, we can construct the pack URI or file URI:
-                // `new FontFamily("file:///C:/Path/To/Fonts/#FamilyName")`
-                
-                CurrentFontFamily = Avalonia.Media.FontFamily.Parse(font);
-            }
-            catch (System.Exception ex)
-            {
-                System.Console.WriteLine($"无法加载字体: {ex.Message}");
-                CurrentFontFamily = Avalonia.Media.FontFamily.Default; // 出错时回退到默认
-            }
-        }
-    }
-
-    /// <summary>更新全局字体大小</summary>
-    public void UpdateFontSize()
-    {
-        CurrentFontSize = _configService?.Config?.CustomFontSize ?? 14.0;
-        FontScale = CurrentFontSize / 14.0;
+        CurrentFontFamily = AppFonts.Resolve(_configService?.Config.CustomFontFamily);
     }
 
     public void UpdateNavButtonLetterSpacing()
@@ -1148,15 +1055,13 @@ public partial class MainWindowViewModel : ObservableObject
             _pendingSponsor = true;
             return;
         }
-        if (CurrentPage is not SponsorViewModel && !IsNavigationBlocked() && NavigateToSponsorCommand.CanExecute(null))
+        if (CurrentPage is not SponsorViewModel && NavigateToSponsorCommand.CanExecute(null))
             NavigateToSponsorCommand.Execute(null);
     }
 
     [RelayCommand]
     private async Task NavigateHomeAsync()
     {
-        if (IsNavigationBlocked()) return;
-        IsChartDownloadMenuExpanded = false;
         if (CurrentPage is WelcomeViewModel) return;
         CleanupCurrentPage();
         var home = Ioc.Default.GetRequiredService<WelcomeViewModel>();
@@ -1167,8 +1072,8 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private async Task NavigateToSponsorAsync(object? parameter)
     {
+        if (CurrentPage is SponsorViewModel) return;
         CleanupCurrentPage();
-        IsChartDownloadMenuExpanded = false; // 关闭谱面下载菜单
 
         var vm = Ioc.Default.GetRequiredService<SponsorViewModel>();
         vm.IsBackButtonVisible = (parameter as string) == "Welcome" || (parameter is bool b && b);
@@ -1177,26 +1082,42 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task NavigateToSettingsAsync()
+    private void SelectSettings(string category)
     {
-        CleanupCurrentPage();
-        IsChartDownloadMenuExpanded = false; // 关闭谱面下载菜单
+        if (SettingsPage is { } current)
+        {
+            current.SelectCategory(category);
+            return;
+        }
 
+        CleanupCurrentPage();
         var vm = Ioc.Default.GetRequiredService<SettingsViewModel>();
+        vm.SelectCategory(category);
         CurrentPage = vm;
         vm.Initialize();
-        await Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private void NavigateToSettings()
+    {
+        if (SettingsPage == null) SelectSettings("Run");
     }
 
     [RelayCommand]
     private async Task NavigateToAccountAsync()
     {
+        Social.Close();
+        await EnsureAccountPage().SelectSectionCommand.ExecuteAsync("Profile");
+    }
+
+    internal AccountViewModel EnsureAccountPage()
+    {
+        if (AccountPage is { } current) return current;
         CleanupCurrentPage();
-        IsChartDownloadMenuExpanded = false; // 关闭谱面下载菜单
 
         var vm = Ioc.Default.GetRequiredService<AccountViewModel>();
         CurrentPage = vm;
-        await vm.InitializeAsync();
+        return vm;
     }
 
 
@@ -1209,8 +1130,6 @@ public partial class MainWindowViewModel : ObservableObject
 
     public void CleanupCurrentPage()
     {
-        // 如果当前在高级设置中且有未确认的自定义 IP，阻止页面切换
-        if (IsNavigationBlocked()) return;
 
         Ioc.Default.GetRequiredService<ChartDownloadViewModel>().StopPlayback();
         var isLeavingAlbumCollectionSection = IsAlbumCollectionSectionPage(CurrentPage);
@@ -1227,6 +1146,7 @@ public partial class MainWindowViewModel : ObservableObject
         _currentPageCts?.Cancel();
         _currentPageCts = new CancellationTokenSource();
         
+        if (CurrentPage is ManagementViewModel management) management.Dispose();
         if (CurrentPage is ChartManagerViewModel chartVm)
             chartVm.Dispose();
         else if (CurrentPage is ReplayManagerViewModel replayVm)
@@ -1237,37 +1157,17 @@ public partial class MainWindowViewModel : ObservableObject
             onlineLobbyVm.Dispose();
         else if (CurrentPage is AccountViewModel accountVm)
             accountVm.Cleanup(); // 离开账号页时释放多余记录，节省内存
-        else if (CurrentPage is SponsorViewModel sponsorVm)
-            sponsorVm.Cleanup(); // 离开打赏页时释放二维码图片资源，防止内存泄漏
-    }
-
-    /// <summary>检查是否有未确认的高级设置阻止导航</summary>
-    private bool IsNavigationBlocked()
-    {
-        if (CurrentPage is SettingsViewModel settingsVm && settingsVm.IsAdvancedPanelVisible && settingsVm.HasUnconfirmedCustomIp())
-        {
-            _notificationService?.ShowFailure(I18nService.Instance["Main_Leave"], I18nService.Instance["Main_ConfirmIP"]);
-            return true;
-        }
-        return false;
+        else if (CurrentPage is DraftsViewModel drafts)
+            drafts.Dispose();
     }
 
     [RelayCommand]
-    private async Task NavigateToModManagerAsync()
-    {
-        CleanupCurrentPage();
-        IsChartDownloadMenuExpanded = false; // 关闭谱面下载菜单
-
-        var vm = Ioc.Default.GetRequiredService<ModManagerViewModel>();
-        CurrentPage = vm;
-        await vm.InitializeAsync(_currentPageCts!.Token);
-    }
+    private Task NavigateToModManagerAsync() => OpenModsAsync(download: false);
 
     [RelayCommand]
     private async Task NavigateToConfigManagerAsync()
     {
         CleanupCurrentPage();
-        IsChartDownloadMenuExpanded = false; // 关闭谱面下载菜单
 
         System.Console.WriteLine("[调试] 正在导航至配置管理器...");
         var vm = Ioc.Default.GetRequiredService<ConfigManagerViewModel>();
@@ -1282,7 +1182,6 @@ public partial class MainWindowViewModel : ObservableObject
     private async Task NavigateToChartManagerAsync()
     {
         CleanupCurrentPage();
-        IsChartDownloadMenuExpanded = false; // 关闭谱面下载菜单
 
         var vm = Ioc.Default.GetRequiredService<ChartManagerViewModel>();
         CurrentPage = vm;
@@ -1292,9 +1191,7 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private async Task NavigateToReplayManagerAsync()
     {
-        if (IsNavigationBlocked()) return;
         CleanupCurrentPage();
-        IsChartDownloadMenuExpanded = false;
         var vm = Ioc.Default.GetRequiredService<ReplayManagerViewModel>();
         CurrentPage = vm;
         await vm.InitializeAsync(_currentPageCts!.Token);
@@ -1304,7 +1201,6 @@ public partial class MainWindowViewModel : ObservableObject
     private async Task NavigateToChartDownloadAsync()
     {
         CleanupCurrentPage();
-        IsChartDownloadMenuExpanded = true;
 
         var vm = Ioc.Default.GetRequiredService<ChartDownloadViewModel>();
         CurrentPage = vm;
@@ -1314,19 +1210,47 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private async Task NavigateToTimingZoneAsync()
     {
-        if (IsNavigationBlocked()) return;
         CleanupCurrentPage();
-        IsChartDownloadMenuExpanded = true;
         var vm = Ioc.Default.GetRequiredService<TimingZoneViewModel>();
         CurrentPage = vm;
         await vm.InitializeAsync(_currentPageCts!.Token);
     }
 
     [RelayCommand]
+    private async Task NavigateToDraftsAsync()
+    {
+        CleanupCurrentPage();
+        var drafts = new DraftsViewModel();
+        CurrentPage = drafts;
+        await drafts.RefreshAsync();
+    }
+
+    [RelayCommand]
+    private void NavigateToReplayHub()
+    {
+        if (CurrentPage is ReplayHubViewModel) return;
+        CleanupCurrentPage();
+        CurrentPage = new ReplayHubViewModel();
+    }
+
+    internal void PreviewReplayUpload(string file)
+    {
+        CleanupCurrentPage();
+        CurrentPage = new UploadPaneViewModel { IsReplay = true, InitialReplay = file };
+    }
+
+    [RelayCommand]
+    private void UploadFromSidebar(string? category)
+    {
+        if (CurrentPage is UploadPaneViewModel) return;
+        CleanupCurrentPage();
+        CurrentPage = new UploadPaneViewModel { IsReplay = category == "Replay", IsMod = category == "Mod", IsPack = category == "Pack" };
+    }
+
+    [RelayCommand]
     public async Task NavigateToGlobalChartSearchAsync()
     {
         CleanupCurrentPage();
-        IsChartDownloadMenuExpanded = true;
 
         var vm = Ioc.Default.GetRequiredService<GlobalChartSearchViewModel>();
         CurrentPage = vm;
@@ -1337,7 +1261,6 @@ public partial class MainWindowViewModel : ObservableObject
     private async Task NavigateToOnlineLobbyAsync()
     {
         CleanupCurrentPage();
-        IsChartDownloadMenuExpanded = false;
 
         var vm = Ioc.Default.GetRequiredService<OnlineLobbyViewModel>();
         CurrentPage = vm;
@@ -1348,7 +1271,6 @@ public partial class MainWindowViewModel : ObservableObject
     private async Task NavigateToChartUploadAsync()
     {
         CleanupCurrentPage();
-        IsChartDownloadMenuExpanded = false; // 关闭谱面下载菜单
 
         var vm = Ioc.Default.GetRequiredService<ChartUploadViewModel>();
         CurrentPage = vm;
@@ -1359,7 +1281,6 @@ public partial class MainWindowViewModel : ObservableObject
     public async Task NavigateToTutorialAsync()
     {
         CleanupCurrentPage();
-        IsChartDownloadMenuExpanded = false; // 关闭谱面下载菜单
 
         var vm = Ioc.Default.GetRequiredService<TutorialViewModel>();
         CurrentPage = vm;
@@ -1377,7 +1298,6 @@ public partial class MainWindowViewModel : ObservableObject
     {
         var prevPageTypeName = CurrentPage?.GetType().Name;
         CleanupCurrentPage();
-        IsChartDownloadMenuExpanded = true; // 保持谱面下载菜单展开
 
         var vm = Ioc.Default.GetRequiredService<DownloadManagerViewModel>();
         vm.PreviousPageType = prevPageTypeName;
@@ -1412,7 +1332,6 @@ public partial class MainWindowViewModel : ObservableObject
     private async Task NavigateToAlbumCollectionAsync()
     {
         CleanupCurrentPage();
-        IsChartDownloadMenuExpanded = true;
 
 
         var vm = Ioc.Default.GetRequiredService<AlbumCollectionViewModel>();
@@ -1420,50 +1339,17 @@ public partial class MainWindowViewModel : ObservableObject
         await vm.InitializeAsync();
     }
 
-    [RelayCommand]
-    private void ToggleChartDownloadMenu()
+    [ObservableProperty]
+    private IReadOnlyList<NoticeInfo> _newsNotices = [];
+
+    partial void OnCurrentPageChanged(object? value)
     {
-        IsChartDownloadMenuExpanded = !IsChartDownloadMenuExpanded;
+        if (value is WelcomeViewModel home) home.SetAnnouncements(NewsNotices);
     }
 
-    [RelayCommand]
-    private async Task GenerateLogAsync()
+    partial void OnNewsNoticesChanged(IReadOnlyList<NoticeInfo> value)
     {
-        try
-        {
-            var runtimeDesktopPath = System.Environment.GetFolderPath(System.Environment.SpecialFolder.Desktop);
-            var exportRuntimeLogPath = System.IO.Path.Combine(runtimeDesktopPath, "MuseDashTOOL_runtime-debug.log");
-            var runtimeLogPath = RuntimeLog.LogPath;
-            RuntimeLog.Write("MainWindowViewModel", $"用户导出运行日志到桌面：{exportRuntimeLogPath}");
-
-            // 左键标题时优先导出运行日志到桌面。
-            // 运行日志会保留真实的请求、下载、更新和异常时序，比摘要日志更适合排查问题。
-            RuntimeLog.Write("MainWindowViewModel", $"用户导出运行日志到桌面：{exportRuntimeLogPath}");
-
-            if (!System.IO.File.Exists(runtimeLogPath))
-            {
-                await System.IO.File.WriteAllTextAsync(
-                    exportRuntimeLogPath,
-                    $"未找到运行日志文件。{System.Environment.NewLine}Expected: {runtimeLogPath}{System.Environment.NewLine}");
-            }
-            else
-            {
-                System.IO.File.Copy(runtimeLogPath, exportRuntimeLogPath, overwrite: true);
-            }
-
-            if (_notificationService != null)
-            {
-                _notificationService.ShowSuccess(I18nService.Instance["Main_Logs"]);
-            }
-
-    }
-        catch (System.Exception ex)
-        {
-            if (_notificationService != null)
-            {
-                _notificationService.ShowFailure(I18nService.Instance["Main_LogFailed"], ex.Message);
-            }
-        }
+        if (CurrentPage is WelcomeViewModel home) home.SetAnnouncements(value);
     }
 
     private async Task TryShowAnnouncementAsync()
@@ -1471,6 +1357,7 @@ public partial class MainWindowViewModel : ObservableObject
         if (_announcementService == null || _configService == null) return;
 
         var notices = await _announcementService.GetLatestAnnouncementsAsync();
+        NewsNotices = notices?.Where(x => x.IsEnabled && !string.IsNullOrWhiteSpace(x.Title)).Reverse().ToArray() ?? [];
         if (notices is { Count: > 0 })
             await Views.NoticePanel.AnnouncementsAsync(_configService, notices);
     }
@@ -1499,7 +1386,7 @@ public partial class MainWindowViewModel : ObservableObject
     // ──────────────────────────────────────────────────────────
 
     /// <summary>当前程序版本号（与 UpdateService.CurrentVersion 保持一致）</summary>
-    private const string CurrentAppVersion = "1.5.8";
+    private const string CurrentAppVersion = "1.6.0";
 
     /// <summary>初始化所有红点提示状态</summary>
     private void InitializeBadges()

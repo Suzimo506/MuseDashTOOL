@@ -1,0 +1,226 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:MdModManager.Views.Controls" xmlns:i18n="using:MdModManager.Services"
+             xmlns:loader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
+             x:Class="MdModManager.Views.Controls.ExplorePreview">
+    <UserControl.Resources>
+        <DataTemplate x:Key="WeeklyLine" x:DataType="local:WeeklyEntry">
+            <Button Classes="entry" Tag="{Binding #WeeklyCover}" PointerEntered="CardEntered"
+                    Click="Open" Margin="0,5" AutomationProperties.Name="{Binding Chart.Title}">
+                <Border Background="{DynamicResource CardBgBrush}" CornerRadius="14" ClipToBounds="True">
+                    <Panel>
+                        <Image Classes="coverBleed" Source="{Binding #WeeklyCover.Source}" Opacity="0.22">
+                            <Image.OpacityMask>
+                                <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+                                    <GradientStop Color="Black" Offset="0"/>
+                                    <GradientStop Color="#40FFFFFF" Offset="0.85"/>
+                                </LinearGradientBrush>
+                            </Image.OpacityMask>
+                        </Image>
+                        <local:DemoVisualizer x:Name="WeeklyFx" IsWeekly="True"/>
+                        <Grid ColumnDefinitions="30,Auto,*" ColumnSpacing="14" VerticalAlignment="Center" Margin="16,0,20,0">
+                            <TextBlock Classes="rank" VerticalAlignment="Center"
+                                       TextAlignment="Center" IsVisible="{Binding !IsLatest}" Text="{Binding Rank, StringFormat='{}{0:00}'}"/>
+                            <TextBlock Text="NEW" FontSize="11" FontWeight="Bold" Foreground="#7DE8BE" IsVisible="{Binding IsLatest}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Border Grid.Column="1" Width="112" Height="112" VerticalAlignment="Center" CornerRadius="60" ClipToBounds="True">
+                                <local:ZoneImage x:Name="WeeklyCover" Tag="{Binding #WeeklyFx}" Url="{Binding Chart.DisplayCoverSource}"
+                                       Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                            </Border>
+                            <Grid Grid.Column="2" RowDefinitions="Auto,Auto,Auto" RowSpacing="8" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Chart.Title}" FontSize="18" FontWeight="Bold"
+                                           Foreground="{DynamicResource CardTextMainBrush}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Chart.Title}"/>
+                                <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Data="{StaticResource FilmMark}" Stroke="#63DDF7" StrokeThickness="1.6" Width="18" Height="15" Stretch="Uniform" Margin="0,0,6,0" IsVisible="{Binding Chart.Features.HasVideo}" ToolTip.Tip="MV"/>
+                                        <Path Data="{StaticResource TalkMark}" Stroke="#FFBA76" StrokeThickness="1.6" Width="16" Height="15" Stretch="Uniform" Margin="0,0,6,0" IsVisible="{Binding Chart.Features.HasTalk}" ToolTip.Tip="Talk"/>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Text="{Binding Chart.DisplayCharter}" FontSize="13" ToolTip.Tip="{Binding Chart.Charter}"
+                                               Foreground="{DynamicResource CardTextSubBrush}" TextTrimming="CharacterEllipsis"/>
+                                </Grid>
+                                <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+                                    <local:DifficultyStrip Theme="{StaticResource DifficultyRow}" Labels="{Binding Chart.DifficultyLabels}"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="5" ToolTip.Tip="{Binding [Detail_Likes], Source={x:Static i18n:I18nService.Instance}}">
+                                        <PathIcon Data="M12 21L3 12C-4 4 6-2 12 5C18-2 28 4 21 12Z" Width="13" Height="13" Foreground="#FF94B9"/>
+                                        <TextBlock Foreground="{DynamicResource CardTextSubBrush}" FontSize="13" Text="{Binding Chart.LikesCount}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="5" ToolTip.Tip="{Binding DownloadHint}">
+                                        <PathIcon Width="14" Height="14" Foreground="#86CDF5"
+                                            Data="F0 M6 21 A6 6 0 0 1 5 9 A7.5 7.5 0 0 1 19.5 10 A5.5 5.5 0 0 1 18.5 21 Z M11 8 H13 V14 H16.5 L12 18.5 L7.5 14 H11 Z"/>
+                                        <TextBlock Foreground="{DynamicResource CardTextSubBrush}" FontSize="13" Text="{Binding Downloads}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Grid>
+                        </Grid>
+                    </Panel>
+                </Border>
+            </Button>
+        </DataTemplate>
+        <LinearGradientBrush x:Key="CoverShade" StartPoint="0%,48%" EndPoint="0%,100%">
+            <GradientStop Offset="0" Color="#00101118"/>
+            <GradientStop Offset="0.52" Color="#9C101118"/>
+            <GradientStop Offset="1" Color="#EC101118"/>
+        </LinearGradientBrush>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <StyleInclude Source="/Views/Controls/ChartCardStyles.axaml"/>
+        <StyleInclude Source="/Views/Controls/CarouselArrowStyles.axaml"/>
+        <!-- Sample the already-loaded foreground bitmap, zooming past its transparent corners. -->
+        <Style Selector="Image.coverBleed">
+            <Setter Property="Stretch" Value="UniformToFill"/>
+            <Setter Property="RenderTransform" Value="scale(1.5)"/>
+            <Setter Property="Opacity" Value="0.56"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="Effect"><BlurEffect Radius="26"/></Setter>
+        </Style>
+        <Style Selector="Button.entry">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Background="{TemplateBinding Background}" CornerRadius="12" ClipToBounds="True"
+                                      Content="{TemplateBinding Content}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.entry:pointerover, Button.entry:focus-visible">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+            <Setter Property="Opacity" Value="0.90"/>
+        </Style>
+        <Style Selector="TextBlock.state">
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource CardTextSubBrush}"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+        </Style>
+        <Style Selector="TextBlock.section">
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.rank">
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="FontSize" Value="21"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+    </UserControl.Styles>
+    <Grid ColumnDefinitions="1.05*,*" ColumnSpacing="22" Margin="0,2,0,4">
+        <Grid RowDefinitions="1.8*,*" RowSpacing="16">
+            <Grid x:Name="Recommendations" RowDefinitions="32,*" RowSpacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Orientation="Horizontal" Spacing="9">
+                        <PathIcon Data="M12 21L3 12C-4 4 6-2 12 5C18-2 28 4 21 12Z" Width="17" Height="16" Foreground="{DynamicResource SvgIconBrush}"/>
+                        <TextBlock Classes="section" Text="{Binding [Explore_Picks], Source={x:Static i18n:I18nService.Instance}}"/>
+                    </StackPanel>
+                    <TextBlock x:Name="Position" Grid.Column="1" FontSize="14" VerticalAlignment="Center"
+                               Foreground="{DynamicResource ThemeTextSubBrush}"/>
+                </Grid>
+                <Border Grid.Row="1" Background="{DynamicResource CardBgBrush}" CornerRadius="14" ClipToBounds="True">
+                    <TransitioningContentControl x:Name="Slide" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                        <TransitioningContentControl.ContentTemplate>
+                            <DataTemplate x:DataType="local:ExploreEntry">
+                                <Button Classes="entry" Tag="{Binding #PickCover}" PointerEntered="CardEntered"
+                                        Click="Open" AutomationProperties.Name="{Binding Chart.Title}"><Panel ClipToBounds="True">
+                                    <Image Classes="coverBleed" Source="{Binding #PickCover.Source}">
+                                        <Image.Effect><BlurEffect Radius="52"/></Image.Effect>
+                                    </Image>
+                                    <Border Background="{StaticResource CoverShade}"/>
+                                    <local:DemoVisualizer x:Name="PickFx"/>
+                                    <Viewbox Margin="16,14,16,82" Stretch="Uniform">
+                                        <Border Width="200" Height="200" CornerRadius="100" ClipToBounds="True">
+                                            <local:ZoneImage x:Name="PickCover" Tag="{Binding #PickFx}" Url="{Binding Chart.DisplayCoverSource}"
+                                                   Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                        </Border>
+                                    </Viewbox>
+                                    <StackPanel Margin="22,18" Spacing="4" VerticalAlignment="Bottom">
+                                        <TextBlock Text="{Binding Chart.Title}" FontSize="26" FontWeight="Bold" Foreground="White" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Chart.Title}"/>
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                            <TextBlock VerticalAlignment="Center" Text="{Binding Chart.DisplayCharter}" FontSize="14"
+                                                       Foreground="#F0E7F1" TextTrimming="CharacterEllipsis"/>
+                                            <Border Grid.Column="1" Background="#A612111C" BorderBrush="{Binding Accent}" BorderThickness="1"
+                                                    Padding="9,3" CornerRadius="12" MaxWidth="148" ToolTip.Tip="{Binding Reason}">
+                                                <TextBlock Text="{Binding Reason}" Foreground="{Binding Accent}" TextTrimming="CharacterEllipsis"
+                                                           FontSize="12" FontWeight="SemiBold" MaxLines="1"/>
+                                            </Border>
+                                        </Grid>
+                                    </StackPanel>
+                                </Panel></Button>
+                            </DataTemplate>
+                        </TransitioningContentControl.ContentTemplate>
+                    </TransitioningContentControl>
+                </Border>
+                <TextBlock Grid.Row="1" Classes="state" x:Name="PickState" Text="{Binding [Detail_Loading], Source={x:Static i18n:I18nService.Instance}}"/>
+                <Button Grid.Row="1" x:Name="PreviousPick" Classes="storyArrow" HorizontalAlignment="Left" Click="TurnPick"
+                        IsVisible="False" AutomationProperties.Name="{Binding [Assets_Prev], Source={x:Static i18n:I18nService.Instance}}">
+                    <Path Data="M9 2L3 8L9 14" Stroke="White" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round" Width="12" Height="16"/>
+                </Button>
+                <Button Grid.Row="1" x:Name="NextPick" Classes="storyArrow" HorizontalAlignment="Right" Click="TurnPick"
+                        IsVisible="False" AutomationProperties.Name="{Binding [Assets_Next], Source={x:Static i18n:I18nService.Instance}}">
+                    <Path Data="M3 2L9 8L3 14" Stroke="White" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round" Width="12" Height="16"/>
+                </Button>
+            </Grid>
+            <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="10">
+                <Button Classes="entry" Click="ShowLobby" x:Name="LobbyLink" MinHeight="32"
+                        AutomationProperties.Name="{Binding [Explore_Lobby], Source={x:Static i18n:I18nService.Instance}}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9">
+                        <StackPanel Orientation="Horizontal" Spacing="9">
+                            <PathIcon Data="M8 3A4 4 0 1 1 7.99 3M17 5A3 3 0 1 1 16.99 5M0 21V18Q0 13 8 13T16 18V21ZM15 13Q23 13 23 18V21H18V18Q18 15 15 13Z"
+                                      Foreground="#86CDF5" Width="19" Height="17"/>
+                            <TextBlock Classes="section" Text="{Binding [Explore_Lobby], Source={x:Static i18n:I18nService.Instance}}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" Margin="0,0,6,0">
+                            <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource SvgIconBrush}"
+                                       Text="{Binding [Explore_More], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <Path Classes="ActionGlyph" Width="7" Height="12" Stroke="{DynamicResource SvgIconBrush}" Data="M8 4L16 12L8 20"/>
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <TextBlock Grid.Row="1" Classes="state" x:Name="LobbyState" Text="{Binding [Detail_Loading], Source={x:Static i18n:I18nService.Instance}}"/>
+                <ItemsControl Grid.Row="1" x:Name="Lobby" Margin="-5,0">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="local:ExploreEntry">
+                            <Button Classes="entry" Tag="{Binding #LobbyCover}" PointerEntered="CardEntered"
+                                    Margin="5,0" Click="Open" AutomationProperties.Name="{Binding Chart.Title}">
+                                <Border Background="{DynamicResource CardBgBrush}" CornerRadius="12" ClipToBounds="True">
+                                    <Panel>
+                                        <Image Classes="coverBleed" Source="{Binding #LobbyCover.Source}"/>
+                                        <Border Background="{StaticResource CoverShade}"/>
+                                        <local:DemoVisualizer x:Name="LobbyFx" IsCompact="True"/>
+                                        <Viewbox Margin="8,10,8,50" Stretch="Uniform">
+                                            <Border Width="128" Height="128" CornerRadius="64" ClipToBounds="True">
+                                                <local:ZoneImage x:Name="LobbyCover" Tag="{Binding #LobbyFx}" Url="{Binding Chart.DisplayCoverSource}"
+                                                       Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                            </Border>
+                                        </Viewbox>
+                                        <StackPanel Margin="12,10" Spacing="2" VerticalAlignment="Bottom">
+                                            <TextBlock Text="{Binding Chart.Title}" FontSize="14" FontWeight="Bold" Foreground="White"
+                                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Chart.Title}"/>
+                                            <TextBlock Text="{Binding Chart.DisplayCharter}" FontSize="12" Foreground="#F0E7F1" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </Panel>
+                                </Border>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </Grid>
+        <Grid Grid.Column="1" RowDefinitions="32,*" RowSpacing="10">
+                <StackPanel Orientation="Horizontal" Spacing="9">
+                    <PathIcon Data="M12 0C14 7 23 9 21 17A9.4 9.4 0 0 1 3 17Q2 12 6 8Q6 13 9 12Q13 9 12 0ZM12 14Q6 20 12 23Q18 21 12 14Z"
+                              Width="16" Height="19" Foreground="#FFAE70"/>
+                    <TextBlock Classes="section" Text="{Binding [Explore_Weekly], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <TextBlock x:Name="WeeklyHint" Classes="state" Text="{Binding [Explore_Window], Source={x:Static i18n:I18nService.Instance}}" FontSize="12"/>
+                </StackPanel>
+            <Panel Grid.Row="1">
+                <TextBlock Classes="state" x:Name="ZoneState" Text="{Binding [Detail_Loading], Source={x:Static i18n:I18nService.Instance}}"/>
+                <ItemsControl x:Name="Weekly" Margin="0,-5" ItemTemplate="{StaticResource WeeklyLine}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="1" Rows="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </Panel>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -5,6 +5,7 @@
              xmlns:conv="using:MdModManager.Converters"
              xmlns:i18n="using:MdModManager.Services"
              xmlns:controls="using:MdModManager.Views.Controls"
+             xmlns:views="using:MdModManager.Views"
              x:Class="MdModManager.Views.OnlineLobbyView"
              x:DataType="vm:OnlineLobbyViewModel">
     <UserControl.Resources>
@@ -17,7 +18,7 @@
                 <ControlTemplate>
                     <Border Name="RoomSurface" Background="{DynamicResource CardBgBrush}"
                             BorderBrush="{DynamicResource ShellOutlineBrush}" BorderThickness="1"
-                            CornerRadius="14" Padding="14,12">
+                            CornerRadius="14" Padding="13,10">
                         <Border.Transitions>
                             <Transitions>
                                 <BrushTransition Property="BorderBrush" Duration="0:0:0.18"/>
@@ -29,7 +30,6 @@
                 </ControlTemplate>
             </Setter>
             <Style Selector="^:pointerover /template/ Border#RoomSurface">
-                <Setter Property="Background" Value="{DynamicResource CardHoverBgBrush}"/>
                 <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
             </Style>
             <Style Selector="^.selected /template/ Border#RoomSurface">
@@ -81,6 +81,11 @@
             <Setter Property="CornerRadius" Value="50"/>
             <Setter Property="ClipToBounds" Value="True"/>
         </Style>
+        <Style Selector="Border.Portrait.Loadout">
+            <Setter Property="Width" Value="26"/>
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
         <Style Selector="Border.ChartBadge">
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Padding" Value="8,3"/>
@@ -107,9 +112,16 @@
             <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
             <Setter Property="Data" Value="M12 2A5 5 0 1 0 12 12A5 5 0 1 0 12 2ZM12 4A3 3 0 1 1 12 10A3 3 0 1 1 12 4ZM3 22V20C3 12 21 12 21 20V22H19V20C19 14.8 5 14.8 5 20V22Z"/>
         </Style>
+        <Style Selector="ScrollViewer#RoomStrip">
+            <Setter Property="Grid.RowSpan" Value="2"/>
+        </Style>
+        <Style Selector="ScrollViewer#RoomStrip.expanded">
+            <Setter Property="Grid.RowSpan" Value="1"/>
+            <Setter Property="MaxHeight" Value="156"/>
+        </Style>
     </UserControl.Styles>
 
-    <Grid RowDefinitions="Auto,*" RowSpacing="18">
+    <Grid RowDefinitions="Auto,*" RowSpacing="12">
         <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
             <StackPanel Orientation="Horizontal" Spacing="11">
                 <PathIcon Classes="PageMark"/>
@@ -131,105 +143,123 @@
                     AutomationProperties.Name="{Binding [OnlineLobby_Refresh], Source={x:Static i18n:I18nService.Instance}}"/>
         </Grid>
 
-        <Grid Grid.Row="1" ColumnDefinitions="0.31*,0.69*" ColumnSpacing="16">
-            <ScrollViewer IsVisible="{Binding SelectedNodeHasRooms}" VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled">
-                <ItemsControl ItemsSource="{Binding SelectedNode.Rooms}" Margin="0,0,6,0">
+        <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="12">
+            <ScrollViewer x:Name="RoomStrip" IsVisible="{Binding SelectedNodeHasRooms}"
+                          Classes.expanded="{Binding HasSelectedRoom}"
+                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding SelectedNode.Rooms}" VerticalAlignment="Top">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid VerticalAlignment="Top">
+                                <UniformGrid.Columns>
+                                    <MultiBinding Converter="{x:Static views:OnlineLobbyView.RoomColumns}">
+                                        <Binding Path="$parent[ItemsControl].Bounds.Width"/>
+                                        <Binding Path="$parent[ItemsControl].ItemCount"/>
+                                    </MultiBinding>
+                                </UniformGrid.Columns>
+                            </UniformGrid>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="models:EnsembleLobbyRoom">
                             <Button Theme="{StaticResource LobbyCardButton}" Classes.selected="{Binding IsSelected}"
                                     Command="{Binding $parent[UserControl].((vm:OnlineLobbyViewModel)DataContext).SelectRoomCommand}"
-                                    CommandParameter="{Binding}" Margin="0,0,0,10">
-                                <StackPanel Spacing="9">
+                                    CommandParameter="{Binding}" Height="70" Margin="0,0,8,8" Click="RevealRoom">
+                                <Grid RowDefinitions="Auto,Auto" RowSpacing="6" VerticalAlignment="Center">
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                        <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" FontSize="16" FontWeight="Bold"
-                                                   VerticalAlignment="Center" Foreground="{DynamicResource CardTextMainBrush}" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding StatusText}" VerticalAlignment="Center" FontSize="12" Foreground="{Binding StatusBrush}"/>
-                                    </Grid>
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                        <TextBlock Classes="Detail" Text="{Binding HostText}" ToolTip.Tip="{Binding HostText}"/>
-                                        <TextBlock Classes="Detail" Grid.Column="1" Text="{Binding PlayerCountText}"/>
-                                    </Grid>
-                                    <WrapPanel>
-                                        <Border CornerRadius="6" Padding="7,3" Margin="0,0,6,0" Background="{DynamicResource ControlBgBrush}">
-                                            <TextBlock Classes="Detail" Text="{Binding PlaylistLabelText}" FontSize="12"/>
-                                        </Border>
-                                        <Border CornerRadius="6" Padding="7,3" Background="{DynamicResource ControlBgBrush}">
+                                        <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" FontSize="15" FontWeight="Bold" HorizontalAlignment="Left"
+                                                   Foreground="{DynamicResource CardTextMainBrush}" TextTrimming="CharacterEllipsis"/>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="7" HorizontalAlignment="Right">
                                             <TextBlock Classes="Detail" Text="{Binding PrivacyText}" FontSize="12"/>
-                                        </Border>
-                                    </WrapPanel>
-                                </StackPanel>
+                                            <Ellipse Width="6" Height="6" Fill="{Binding StatusBrush}"/>
+                                            <TextBlock Classes="Detail" Text="{Binding StatusText}" FontSize="12" FontWeight="SemiBold"/>
+                                            <Path Classes="ActionGlyph" Width="12" Height="7" VerticalAlignment="Center"
+                                                  Data="M2 2L8 8L14 2" IsVisible="{Binding !IsSelected}"/>
+                                            <Path Classes="ActionGlyph" Width="12" Height="7" VerticalAlignment="Center"
+                                                  Data="M2 8L8 2L14 8" IsVisible="{Binding IsSelected}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <TextBlock Classes="Detail" Text="{Binding HostText}" ToolTip.Tip="{Binding HostText}" FontSize="12" HorizontalAlignment="Left"/>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+                                            <TextBlock Classes="Detail" Text="{Binding PlaylistLabelText}" FontSize="12"/>
+                                            <TextBlock Classes="Detail" Text="{Binding PlayerCountText}" Foreground="{DynamicResource SvgIconBrush}" FontSize="12"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Grid>
                             </Button>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </ScrollViewer>
 
-            <Grid Grid.Column="1" IsVisible="{Binding HasSelectedRoom}" RowDefinitions="Auto,*" RowSpacing="14">
-                <Border Classes="Surface" Padding="14">
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-                        <Border Width="70" Height="70" CornerRadius="35" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
-                            <Panel>
-                                <Panel.Clip>
-                                    <EllipseGeometry Rect="0,0,70,70"/>
-                                </Panel.Clip>
-                                <PathIcon Classes="Note" Width="30" Height="30"/>
-                                <controls:OfficialCover ChartUid="{Binding SelectedRoom.OfficialUid}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
-                            </Panel>
-                        </Border>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="7">
-                            <TextBlock Text="{Binding SelectedRoom.Name}" ToolTip.Tip="{Binding SelectedRoom.Name}" FontSize="20" FontWeight="Bold"
-                                       TextTrimming="CharacterEllipsis" Foreground="{DynamicResource CardTextMainBrush}"/>
-                            <Grid ColumnDefinitions="Auto,*">
-                                <Border Classes="ChartBadge" Background="#463260"
-                                        IsVisible="{Binding SelectedRoom.OfficialUid, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                    <TextBlock Foreground="#E2C7FF" Text="{Binding [OnlineLobby_OfficialChart], Source={x:Static i18n:I18nService.Instance}}"/>
-                                </Border>
-                                <Border Classes="ChartBadge" Background="#57263F" IsVisible="{Binding SelectedRoom.IsCustomChart}">
-                                    <TextBlock Foreground="#FF9CC7" Text="{Binding [OnlineLobby_CustomChart], Source={x:Static i18n:I18nService.Instance}}"/>
-                                </Border>
-                                <TextBlock Grid.Column="1" Classes="Detail" Text="{Binding SelectedRoom.CurrentBattleEntry}" FontSize="14"
-                                           ToolTip.Tip="{Binding SelectedRoom.CurrentBattleEntry}"/>
-                            </Grid>
-                        </StackPanel>
-                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="3">
-                            <TextBlock Text="{Binding SelectedRoom.StatusText}" FontSize="14" FontWeight="Bold"
-                                       Foreground="{Binding SelectedRoom.StatusBrush}" HorizontalAlignment="Right"/>
-                            <TextBlock Classes="Detail" Text="{Binding SelectedRoom.PlaylistLabelText}" FontSize="12" HorizontalAlignment="Right"/>
-                            <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right"
-                                        ToolTip.Tip="{Binding SelectedRoom.WatcherText}" AutomationProperties.Name="{Binding SelectedRoom.WatcherText}">
-                                <PathIcon Width="15" Height="11" VerticalAlignment="Center" Foreground="{DynamicResource CardTextSubBrush}"
-                                          Data="F0 M0 9 Q4 1 12 1 Q20 1 24 9 Q20 17 12 17 Q4 17 0 9 Z M2.3 9 Q6 3 12 3 Q18 3 21.7 9 Q18 15 12 15 Q6 15 2.3 9 Z M8.5 9 A3.5 3.5 0 1 0 15.5 9 A3.5 3.5 0 1 0 8.5 9 Z"/>
-                                <TextBlock Classes="Detail" Text="{Binding SelectedRoom.WatcherCount}" FontSize="12"/>
+            <Grid Grid.Row="1" ColumnDefinitions="1.9*,1*" ColumnSpacing="14" IsVisible="{Binding HasSelectedRoom}">
+                <Grid RowDefinitions="Auto,*" RowSpacing="12">
+                    <Border Classes="Surface" Padding="14">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                            <Border Width="70" Height="70" CornerRadius="35" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
+                                <Panel>
+                                    <Panel.Clip>
+                                        <EllipseGeometry Rect="0,0,70,70"/>
+                                    </Panel.Clip>
+                                    <PathIcon Classes="Note" Width="30" Height="30"/>
+                                    <controls:OfficialCover ChartUid="{Binding SelectedRoom.OfficialUid}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                </Panel>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="7">
+                                <TextBlock Text="{Binding SelectedRoom.CurrentBattleEntry}" ToolTip.Tip="{Binding SelectedRoom.CurrentBattleEntry}"
+                                           FontSize="19" FontWeight="Bold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource CardTextMainBrush}"/>
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <Border Classes="ChartBadge" Background="#463260"
+                                            IsVisible="{Binding SelectedRoom.OfficialUid, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                        <TextBlock Foreground="#E2C7FF" Text="{Binding [OnlineLobby_OfficialChart], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    </Border>
+                                    <Border Classes="ChartBadge" Background="#57263F" IsVisible="{Binding SelectedRoom.IsCustomChart}">
+                                        <TextBlock Foreground="#FF9CC7" Text="{Binding [OnlineLobby_CustomChart], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    </Border>
+                                    <TextBlock Grid.Column="1" Classes="Detail" Text="{Binding SelectedRoom.Name}" ToolTip.Tip="{Binding SelectedRoom.Name}"/>
+                                </Grid>
                             </StackPanel>
-                        </StackPanel>
-                    </Grid>
-                </Border>
+                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="3">
+                                <TextBlock Text="{Binding SelectedRoom.StatusText}" FontSize="14" FontWeight="Bold"
+                                           Foreground="{Binding SelectedRoom.StatusBrush}" HorizontalAlignment="Right"/>
+                                <TextBlock Classes="Detail" Text="{Binding SelectedRoom.PlaylistLabelText}" FontSize="12" HorizontalAlignment="Right"/>
+                                <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right"
+                                            ToolTip.Tip="{Binding SelectedRoom.WatcherText}" AutomationProperties.Name="{Binding SelectedRoom.WatcherText}">
+                                    <PathIcon Width="15" Height="11" VerticalAlignment="Center" Foreground="{DynamicResource CardTextSubBrush}"
+                                              Data="F0 M0 9 Q4 1 12 1 Q20 1 24 9 Q20 17 12 17 Q4 17 0 9 Z M2.3 9 Q6 3 12 3 Q18 3 21.7 9 Q18 15 12 15 Q6 15 2.3 9 Z M8.5 9 A3.5 3.5 0 1 0 15.5 9 A3.5 3.5 0 1 0 8.5 9 Z"/>
+                                    <TextBlock Classes="Detail" Text="{Binding SelectedRoom.WatcherCount}" FontSize="12"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
 
-                <Grid Grid.Row="1" ColumnDefinitions="1.19*,1*" ColumnSpacing="14">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl ItemsSource="{Binding SelectedRoom.Players}" Margin="0,0,5,0">
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding SelectedRoom.Players}" Margin="0,0,0,4" VerticalAlignment="Top">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Columns="2" SizeChanged="FitPlayers"/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="models:EnsembleLobbyPlayer">
-                                    <Border Classes="Surface" Padding="11" Margin="0,0,0,9">
+                                    <Border Classes="Surface" Padding="12" Margin="0,0,8,10">
                                         <Grid RowDefinitions="Auto,Auto" RowSpacing="0">
                                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9">
-                                                <Grid Width="50" Height="49" ToolTip.Tip="{Binding CharacterText}">
-                                                    <Border Classes="Portrait" Width="44" Height="44" HorizontalAlignment="Left" VerticalAlignment="Top">
-                                                        <Panel>
-                                                            <PathIcon Classes="Person" Width="18" Height="18" IsVisible="{Binding Portrait, Converter={x:Static ObjectConverters.IsNull}}"/>
-                                                            <Image Source="{Binding Portrait}" Stretch="UniformToFill"/>
-                                                        </Panel>
-                                                    </Border>
-                                                    <Border Classes="Portrait" Width="24" Height="24" VerticalAlignment="Bottom" HorizontalAlignment="Right"
-                                                            IsVisible="{Binding ElfinPortrait, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                                        <Image Source="{Binding ElfinPortrait}" Stretch="UniformToFill"/>
-                                                    </Border>
-                                                </Grid>
+                                                <Border Classes="Portrait" Width="48" Height="48" VerticalAlignment="Center"
+                                                        Background="{DynamicResource AccentSoftBrush}" BorderThickness="1">
+                                                    <PathIcon Classes="Person" Width="22" Height="24"/>
+                                                </Border>
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                                                     <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                                                ToolTip.Tip="{Binding Name}" Foreground="{DynamicResource CardTextMainBrush}"/>
-                                                    <TextBlock Classes="Detail" Text="{Binding CharacterText}" FontSize="12" ToolTip.Tip="{Binding CharacterText}"/>
+                                                    <StackPanel Orientation="Horizontal" Spacing="5" Height="26"
+                                                                AutomationProperties.Name="{Binding CharacterText}">
+                                                        <Border Classes="Portrait Loadout" IsVisible="{Binding Portrait, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                                            <Image Source="{Binding Portrait}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                                        </Border>
+                                                        <Border Classes="Portrait Loadout" IsVisible="{Binding ElfinPortrait, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                                            <Image Source="{Binding ElfinPortrait}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                                        </Border>
+                                                    </StackPanel>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="4"
                                                             IsVisible="{Binding $parent[UserControl].((vm:OnlineLobbyViewModel)DataContext).SelectedRoom.IsPlaying}">
@@ -275,184 +305,174 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
-                    <ScrollViewer Grid.Column="1"
-                                  Padding="0,0,8,2"
-                                  VerticalScrollBarVisibility="Auto"
-                                  HorizontalScrollBarVisibility="Disabled">
-                        <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="10">
-                            <Border Background="{DynamicResource CardBgBrush}"
-                                    BorderBrush="{DynamicResource ShellOutlineBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="12"
-                                    Padding="10">
-                                <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <TextBlock Text="{Binding [OnlineLobby_ViewerChat], Source={x:Static i18n:I18nService.Instance}}"
-                                                   FontSize="13"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource CardTextMainBrush}"/>
-                                        <TextBlock Grid.Column="1"
-                                                   Text="{Binding ViewerChatLengthText}"
-                                                   FontSize="12"
-                                                   Foreground="{DynamicResource CardTextSubBrush}"
-                                                   HorizontalAlignment="Right"/>
-                                    </Grid>
+                </Grid>
 
-                                    <Border Grid.Row="1"
-                                            Background="{DynamicResource ControlBgBrush}"
-                                            CornerRadius="12"
-                                            Padding="8"
-                                            Height="86">
-                                        <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                            <ItemsControl ItemsSource="{Binding SelectedRoom.ViewerChats}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate x:DataType="models:EnsembleLobbyChat">
-                                                        <Border Background="{DynamicResource ControlBgBrush}"
-                                                                CornerRadius="12"
-                                                                Padding="10,8"
-                                                                Margin="0,0,0,8">
-                                                            <TextBlock Text="{Binding DisplayText}"
-                                                                       FontSize="12"
-                                                                       TextWrapping="Wrap"
-                                                                       Foreground="{Binding MessageBrush}"/>
-                                                        </Border>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </ScrollViewer>
-                                    </Border>
-
-                                    <Grid Grid.Row="2" RowDefinitions="Auto,Auto" RowSpacing="6">
-                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                            <TextBox Text="{Binding ViewerChatText, Mode=TwoWay}"
-                                                     MaxLength="80"
-                                                     Watermark="{Binding [OnlineLobby_ViewerChatWatermark], Source={x:Static i18n:I18nService.Instance}}"
-                                                     MinHeight="34">
-                                                <TextBox.KeyBindings>
-                                                    <KeyBinding Command="{Binding SendViewerChatCommand}" Gesture="Enter"/>
-                                                </TextBox.KeyBindings>
-                                            </TextBox>
-                                            <Button Grid.Column="1"
-                                                    Command="{Binding SendViewerChatCommand}"
-                                                    IsEnabled="{Binding CanSendViewerChat}"
-                                                    MinWidth="64"
-                                                    Height="34"
-                                                    Padding="10,0" VerticalContentAlignment="Center"
-                                                    Background="{DynamicResource ThemeAccentBrush}"
-                                                    Foreground="{DynamicResource SvgIconContrastBrush}" BorderThickness="0">
-                                                <TextBlock Text="{Binding [OnlineLobby_Send], Source={x:Static i18n:I18nService.Instance}}"/>
-                                            </Button>
-                                        </Grid>
-                                        <TextBlock Grid.Row="1"
-                                                   Text="{Binding ViewerChatCooldownText}"
-                                                   FontSize="12"
-                                                   Foreground="{DynamicResource CardTextSubBrush}"
-                                                   IsVisible="{Binding HasViewerChatCooldownText}"/>
-                                    </Grid>
-                                </Grid>
-                            </Border>
+                <Grid Grid.Column="1" RowDefinitions="1.35*,*,Auto" RowSpacing="10">
+                    <Border Background="{DynamicResource CardBgBrush}"
+                            BorderBrush="{DynamicResource ShellOutlineBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="10">
+                        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="6">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding [OnlineLobby_ViewerChat], Source={x:Static i18n:I18nService.Instance}}"
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource CardTextMainBrush}"/>
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding ViewerChatLengthText}"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource CardTextSubBrush}"
+                                           HorizontalAlignment="Right"/>
+                            </Grid>
 
                             <Border Grid.Row="1"
-                                    Background="{DynamicResource CardBgBrush}"
-                                    BorderBrush="{DynamicResource ShellOutlineBrush}"
-                                    BorderThickness="1"
+                                    Background="{DynamicResource ControlBgBrush}"
                                     CornerRadius="12"
-                                    Padding="10"
-                                    Height="110">
-                                <Grid RowDefinitions="Auto,*" RowSpacing="6">
-                                    <TextBlock Text="{Binding [OnlineLobby_GameReplies], Source={x:Static i18n:I18nService.Instance}}"
-                                               FontSize="12"
-                                               Foreground="{DynamicResource CardTextSubBrush}"/>
-                                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                                        <ItemsControl ItemsSource="{Binding SelectedRoom.Chats}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="models:EnsembleLobbyChat">
-                                                    <Border Background="{DynamicResource ControlBgBrush}"
-                                                            CornerRadius="12"
-                                                            Padding="10,8"
-                                                            Margin="0,0,0,8">
-                                                        <TextBlock Text="{Binding DisplayText}"
-                                                                   FontSize="12"
-                                                                   TextWrapping="Wrap"
-                                                                   Foreground="{Binding MessageBrush}"/>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </ScrollViewer>
-                                </Grid>
+                                    Padding="8"
+                                    MinHeight="44">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding SelectedRoom.ViewerChats}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="models:EnsembleLobbyChat">
+                                                <Border Background="{DynamicResource ControlBgBrush}"
+                                                        CornerRadius="12"
+                                                        Padding="6,4"
+                                                        Margin="0,0,0,8">
+                                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                                        <Ellipse Width="6" Height="6" Fill="{Binding MessageBrush}" VerticalAlignment="Top" Margin="0,5,0,0"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding DisplayText}" FontSize="12"
+                                                                   TextWrapping="Wrap" Foreground="{DynamicResource CardTextMainBrush}"/>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
                             </Border>
 
-                            <StackPanel Grid.Row="2" Spacing="8">
-                                <TextBlock Text="{Binding [OnlineLobby_SendToGameChat], Source={x:Static i18n:I18nService.Instance}}"
+                            <Grid Grid.Row="2" RowDefinitions="Auto,Auto" RowSpacing="6">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <Border IsVisible="{Binding !HasMdtIdentity}" Background="{DynamicResource ControlBgBrush}"
+                                            MinHeight="34" CornerRadius="8" Padding="10,0">
+                                        <TextBlock Text="{Binding [OnlineLobby_LoginToChat], Source={x:Static i18n:I18nService.Instance}}"
+                                                   Classes="Detail" FontSize="12"/>
+                                    </Border>
+                                    <TextBox Text="{Binding ViewerChatText, Mode=TwoWay}" IsVisible="{Binding HasMdtIdentity}"
+                                             MaxLength="80"
+                                             Watermark="{Binding [OnlineLobby_ViewerChatWatermark], Source={x:Static i18n:I18nService.Instance}}"
+                                             MinHeight="34">
+                                        <TextBox.KeyBindings>
+                                            <KeyBinding Command="{Binding SendViewerChatCommand}" Gesture="Enter"/>
+                                        </TextBox.KeyBindings>
+                                    </TextBox>
+                                    <Button Grid.Column="1"
+                                            Command="{Binding SendViewerChatCommand}"
+                                            IsEnabled="{Binding CanSendViewerChat}"
+                                            MinWidth="64"
+                                            Height="34"
+                                            Padding="10,0" VerticalContentAlignment="Center"
+                                            Background="{DynamicResource ThemeAccentBrush}"
+                                            Foreground="{DynamicResource SvgIconContrastBrush}" BorderThickness="0">
+                                        <TextBlock Text="{Binding [OnlineLobby_Send], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    </Button>
+                                </Grid>
+                                <TextBlock Grid.Row="1"
+                                           Text="{Binding ViewerChatCooldownText}"
                                            FontSize="12"
-                                           Foreground="{DynamicResource CardTextSubBrush}"/>
-                                <ItemsControl ItemsSource="{Binding Phrases}">
+                                           Foreground="{DynamicResource CardTextSubBrush}"
+                                           IsVisible="{Binding HasViewerChatCooldownText}"/>
+                            </Grid>
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Row="1"
+                            Background="{DynamicResource CardBgBrush}"
+                            BorderBrush="{DynamicResource ShellOutlineBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="10"
+                            MinHeight="62">
+                        <Grid RowDefinitions="Auto,*" RowSpacing="6">
+                            <TextBlock Text="{Binding [OnlineLobby_GameReplies], Source={x:Static i18n:I18nService.Instance}}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource CardTextSubBrush}"/>
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding SelectedRoom.Chats}">
                                     <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                        <Button Classes="Phrase" Command="{Binding $parent[UserControl].DataContext.SendPhraseCommand}"
-                                                CommandParameter="{Binding}"
-                                                IsEnabled="{Binding $parent[UserControl].DataContext.CanSendPhrase}"
-                                                HorizontalAlignment="Stretch"
-                                                HorizontalContentAlignment="Left"
-                                                Height="34"
-                                                Padding="10,0" VerticalContentAlignment="Center"
-                                                CornerRadius="9"
-                                                Background="{DynamicResource ControlBgBrush}"
-                                                BorderBrush="{DynamicResource ControlBorderBrush}"
-                                                ToolTip.Tip="{Binding}">
-                                            <TextBlock Text="{Binding}"
-                                                       TextWrapping="NoWrap"
-                                                       TextTrimming="CharacterEllipsis"
-                                                       VerticalAlignment="Center"
-                                                       FontSize="12"
-                                                       Foreground="{DynamicResource CardTextMainBrush}"/>
-                                        </Button>
+                                        <DataTemplate x:DataType="models:EnsembleLobbyChat">
+                                            <Border Background="{DynamicResource ControlBgBrush}"
+                                                    CornerRadius="12"
+                                                    Padding="6,4"
+                                                    Margin="0,0,0,8">
+                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                                    <Ellipse Width="6" Height="6" Fill="{Binding MessageBrush}" VerticalAlignment="Top" Margin="0,5,0,0"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding DisplayText}" FontSize="12"
+                                                               TextWrapping="Wrap" Foreground="{DynamicResource CardTextMainBrush}"/>
+                                                </Grid>
+                                            </Border>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <TextBlock Text="{Binding CooldownText}"
-                                           FontSize="12"
-                                           Foreground="{DynamicResource CardTextSubBrush}"/>
-                            </StackPanel>
+                            </ScrollViewer>
                         </Grid>
-                    </ScrollViewer>
+                    </Border>
+
+                    <StackPanel Grid.Row="2" Spacing="8">
+                        <TextBlock Text="{Binding [OnlineLobby_SendToGameChat], Source={x:Static i18n:I18nService.Instance}}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource CardTextSubBrush}"/>
+                        <ItemsControl ItemsSource="{Binding Phrases}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                <Button Classes="Phrase" Command="{Binding $parent[UserControl].DataContext.SendPhraseCommand}"
+                                        CommandParameter="{Binding}"
+                                        IsEnabled="{Binding $parent[UserControl].DataContext.CanSendPhrase}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Left"
+                                        Height="34"
+                                        Padding="10,0" VerticalContentAlignment="Center"
+                                        CornerRadius="9"
+                                        Background="{DynamicResource ControlBgBrush}"
+                                        BorderBrush="{DynamicResource ControlBorderBrush}"
+                                        ToolTip.Tip="{Binding}">
+                                    <TextBlock Text="{Binding}"
+                                               TextWrapping="NoWrap"
+                                               TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource CardTextMainBrush}"/>
+                                </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding CooldownText}" IsVisible="{Binding CooldownText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource CardTextSubBrush}"/>
+                    </StackPanel>
                 </Grid>
             </Grid>
 
-            <Grid Grid.ColumnSpan="2" IsVisible="{Binding !HasSelectedRoom}" IsHitTestVisible="False">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="0.31*"/>
-                    <ColumnDefinition Width="0.69*"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.ColumnSpan="2" Classes.offset="{Binding SelectedNodeHasRooms}"
-                            HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="18">
-                    <StackPanel.Styles>
-                        <Style Selector="StackPanel.offset">
-                            <Setter Property="Grid.Column" Value="1"/>
-                        </Style>
-                    </StackPanel.Styles>
+            <Grid Grid.RowSpan="2" IsVisible="{Binding !SelectedNodeHasRooms}" IsHitTestVisible="False">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="18">
                     <Grid Width="262" Height="120">
                         <Ellipse Width="210" Height="78" Stroke="{DynamicResource ShellOutlineBrush}" StrokeThickness="1" RenderTransform="rotate(-12deg)"/>
                         <PathIcon Width="15" Height="15" Margin="12,33,0,0" VerticalAlignment="Top" HorizontalAlignment="Left"
                                   Foreground="{DynamicResource ThemeAccentBrush}" Data="M10 0Q11 9 20 10Q11 11 10 20Q9 11 0 10Q9 9 10 0"/>
                         <PathIcon Classes="Note" Width="22" Height="22" Margin="0,10,6,0" VerticalAlignment="Top" HorizontalAlignment="Right"/>
                         <Border Classes="Portrait" HorizontalAlignment="Left" Margin="28,18,0,0" Width="72" Height="72">
-                            <Image Source="/Assets/Lobby/062.png" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                            <Image Source="/Assets/Lobby/037.png" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                         </Border>
                         <Border Classes="Portrait" HorizontalAlignment="Right" Margin="0,18,28,0" Width="72" Height="72">
                             <Image Source="/Assets/Lobby/069.png" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                         </Border>
                         <Border Classes="Portrait" BorderBrush="{DynamicResource ThemeAccentBrush}" Width="92" Height="92" Margin="0,0,0,12">
-                            <Image Source="/Assets/Lobby/063.png" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                            <Image Source="/Assets/Lobby/056.png" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                         </Border>
                     </Grid>
                     <TextBlock Text="{Binding [OnlineLobby_NoRooms], Source={x:Static i18n:I18nService.Instance}}"
                                IsVisible="{Binding !SelectedNodeHasRooms}" TextAlignment="Center"
                                FontSize="19" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                    <TextBlock Text="{Binding [OnlineLobby_SelectRoomHint], Source={x:Static i18n:I18nService.Instance}}"
-                               IsVisible="{Binding SelectedNodeHasRooms}" TextAlignment="Center"
-                               FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextMainBrush}"/>
                 </StackPanel>
             </Grid>
         </Grid>

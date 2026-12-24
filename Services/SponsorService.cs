@@ -112,6 +112,6 @@ public class SponsorService : ISponsorService
             System.Diagnostics.Debug.WriteLine($"Failed to load sponsors: {ex.Message}");
         }
 
-        return new List<SponsorInfo>();
+        return null;
     }
 }

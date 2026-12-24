@@ -5,6 +5,12 @@ namespace MdModManager.Models;
 // 欢迎页新闻数据
 public class NewsInfo
 {
+    [JsonPropertyName("revision")]
+    public int Revision { get; set; } = -1;
+
+    [JsonPropertyName("image_sha")]
+    public string? ImageSha { get; set; }
+
     [JsonPropertyName("title")]
     public string Title { get; set; } = "";
 
@@ -19,6 +25,9 @@ public class NewsInfo
 
     [JsonPropertyName("url")]
     public string Url { get; set; } = "";
+
+    [JsonPropertyName("image_url")]
+    public string? ImageUrl { get; set; }
 
     [JsonIgnore]
     public string DisplayTitle => MdModManager.Services.I18nService.Instance.CurrentLanguage == "en-US" && !string.IsNullOrEmpty(TitleEn) ? TitleEn : Title;

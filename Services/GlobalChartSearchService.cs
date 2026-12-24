@@ -15,7 +15,7 @@ public interface IGlobalChartSearchService
 
 public sealed class GlobalChartSearchService : IGlobalChartSearchService
 {
-    private const int MdmcFetchPages = 3;
+    private const int RemoteFetchPages = 3;
     private const int MdmcPageSize = 15;
     private readonly IChartDownloadService _chartDownloadService;
     private readonly IAlbumCollectionService _albumCollectionService;
@@ -34,15 +34,44 @@ public sealed class GlobalChartSearchService : IGlobalChartSearchService
         if (string.IsNullOrWhiteSpace(trimmedQuery))
             return Array.Empty<GlobalChartSearchServiceResult>();
 
-        var mdmcTask = SearchMdmcAsync(trimmedQuery, ct);
-        var qqTask = SearchQqGroupAsync(trimmedQuery, ct);
+        return await Task.WhenAll(SearchMdmcAsync(trimmedQuery, ct),
+            SearchQqGroupAsync(trimmedQuery, ct), SearchLobbyAsync(trimmedQuery, ct));
+    }
 
-        await Task.WhenAll(mdmcTask, qqTask);
-        return new[]
+    private static async Task<GlobalChartSearchServiceResult> SearchLobbyAsync(string query, CancellationToken ct)
+    {
+        var name = I18nService.Instance["Explore_Lobby"];
+        var results = new List<GlobalChartSearchResult>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        budget.CancelAfter(TimeSpan.FromSeconds(8));
+        try
         {
-            await mdmcTask,
-            await qqTask
-        };
+            for (var page = 1; page <= RemoteFetchPages; page++)
+            {
+                var listing = await TimingZoneService.FetchLobbyAsync(page, query, budget.Token);
+                foreach (var chart in listing.Charts)
+                {
+                    if (!seen.Add(chart.Id)) continue;
+                    results.Add(new GlobalChartSearchResult
+                    {
+                        Source = GlobalChartSource.Lobby,
+                        SourceName = name,
+                        MdmcChart = chart
+                    });
+                }
+                if (page >= listing.TotalPages || listing.Charts.Count == 0) break;
+            }
+            return BuildResult(GlobalChartSource.Lobby, name, results);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            RuntimeLog.Write("GlobalChartSearchService", $"Lobby search failed: {ex.GetType().Name}");
+            return new(GlobalChartSource.Lobby, name, results,
+                results.Count == 0 ? GlobalChartSourceStatus.Error : GlobalChartSourceStatus.Warning,
+                I18nService.Instance["Search_LobbyError"]);
+        }
     }
 
     private async Task<GlobalChartSearchServiceResult> SearchMdmcAsync(string query, CancellationToken ct)
@@ -53,7 +82,7 @@ public sealed class GlobalChartSearchService : IGlobalChartSearchService
             var all = new List<MdmcChart>();
             var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            for (var page = 1; page <= MdmcFetchPages; page++)
+            for (var page = 1; page <= RemoteFetchPages; page++)
             {
                 var (charts, totalPages) = await _chartDownloadService.FetchChartsAsync(
                     page, "likes", "desc", query, false, ct);
@@ -185,6 +214,7 @@ public sealed class GlobalChartSearchService : IGlobalChartSearchService
         return new MdmcChart
         {
             Id = chart.Id,
+            Features = chart.Features,
             Title = chart.Title,
             Artist = chart.Artist,
             Charter = chart.Author,

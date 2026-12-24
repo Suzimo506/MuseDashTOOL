@@ -10,9 +10,9 @@
     <RootNamespace>MdModManager</RootNamespace>
     <AssemblyName>MuseDashTOOL</AssemblyName>
     <ApplicationIcon>Assets\MuseDashTOOL.ico</ApplicationIcon>
-    <Version>1.5.8</Version>
-    <AssemblyVersion>1.5.8</AssemblyVersion>
-    <FileVersion>1.5.8</FileVersion>
+    <Version>1.6.0</Version>
+    <AssemblyVersion>1.6.0</AssemblyVersion>
+    <FileVersion>1.6.0</FileVersion>
     <PublishSingleFile>true</PublishSingleFile>
     <PublishTrimmed>false</PublishTrimmed>
     <SelfContained>true</SelfContained>
@@ -30,13 +30,13 @@
 
   <ItemGroup>
     <AssemblyMetadata Include="TimingZoneUrl" Value="$(TimingZoneUrl)" Condition="'$(TimingZoneUrl)' != ''" />
-    <EmbeddedResource Include="timing-zone\web\index.html;timing-zone\web\style.css;timing-zone\web\upload.js;timing-zone\web\mdm.js;timing-zone\web\logo.png"
-                      LogicalName="MdModManager.TimingWeb.%(Filename)%(Extension)" />
     <None Include="chart-upload-config.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('chart-upload-config.json')" />
     <AvaloniaResource Include="Assets\**" Exclude="Assets\classdata.tpk;Assets\Preview.png;Assets\Embedded\**" />
     <EmbeddedResource Include="Assets\classdata.tpk" />
     
     <!-- 嵌入核心资源，实现单文件独立运行 -->
+    <EmbeddedResource Include="news.json" LogicalName="news.json" />
+    <EmbeddedResource Include="announcement.json" LogicalName="announcement.json" />
     <EmbeddedResource Include="mirror-domains.json" Condition="Exists('mirror-domains.json')" />
     <EmbeddedResource Include="Assets\Embedded\Pictures\通过审议.png" LogicalName="MdModManager.Pictures.通过审议.png" />
     <EmbeddedResource Include="Assets\Embedded\Pictures\令人生草.jpg" LogicalName="MdModManager.Pictures.令人生草.jpg" />
@@ -52,7 +52,6 @@
     <PackageReference Include="Avalonia.Controls.ColorPicker" Version="11.3.12" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.12" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.12" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.12" />
     <PackageReference Include="Avalonia.Diagnostics" Version="11.3.12">
       <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
@@ -86,4 +85,4 @@
   </Target>
 </Project>
 
-<!-- v1.5.8 -->
+<!-- v1.6.0 -->

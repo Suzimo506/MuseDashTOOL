@@ -111,6 +111,9 @@ public sealed class EnsembleLobbyService : IEnsembleLobbyService
 
     public async Task<MdtChatResponse> SendPhraseAsync(string nodeId, int lobbyId, int phraseIndex, CancellationToken ct)
     {
+        if (string.IsNullOrWhiteSpace(TimingUploadPage.Username))
+            throw new InvalidOperationException(L("OnlineLobby_LoginToChat"));
+
         if (!_connections.TryGetValue(nodeId, out var connection) || !connection.IsConnected)
         {
             throw new InvalidOperationException(L("OnlineLobby_NodeNotConnected"));
@@ -129,6 +132,9 @@ public sealed class EnsembleLobbyService : IEnsembleLobbyService
 
     public async Task<MdtViewerChatResponse> SendViewerChatAsync(string nodeId, int lobbyId, string message, CancellationToken ct)
     {
+        if (string.IsNullOrWhiteSpace(TimingUploadPage.Username))
+            throw new InvalidOperationException(L("OnlineLobby_LoginToChat"));
+
         if (!_connections.TryGetValue(nodeId, out var connection) || !connection.IsConnected)
         {
             throw new InvalidOperationException(L("OnlineLobby_NodeNotConnected"));

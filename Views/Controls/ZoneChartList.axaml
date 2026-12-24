@@ -1,0 +1,58 @@
+<ItemsControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:i18n="using:MdModManager.Services" xmlns:vm="using:MdModManager.ViewModels"
+              xmlns:models="using:MdModManager.Models" xmlns:controls="using:MdModManager.Views.Controls"
+              x:Class="MdModManager.Views.Controls.ZoneChartList" x:DataType="vm:IZoneChartActions">
+    <ItemsControl.Styles>
+        <StyleInclude Source="/Views/Controls/ChartCardStyles.axaml"/>
+    </ItemsControl.Styles>
+    <ItemsControl.ItemsPanel><StaticResource ResourceKey="ChartPanel"/></ItemsControl.ItemsPanel>
+    <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="models:TimingZoneChart">
+            <Border Classes="ZoneSlot" Background="Transparent" Margin="5,4,5,8" VerticalAlignment="Top" RenderTransformOrigin="50%,50%">
+                <Border.RenderTransform><ScaleTransform/></Border.RenderTransform>
+                <Border Classes="Card ChartTile" VerticalAlignment="Top" ClipToBounds="True">
+                    <Panel>
+                        <ContentControl Content="{Binding DisplayFeatures}" ContentTemplate="{StaticResource ChartBackdrop}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" IsHitTestVisible="False"/>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="12,4" MinHeight="104">
+                            <Button Click="OpenChart" Cursor="Hand"
+                                HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                AutomationProperties.Name="{Binding [Detail_Title], Source={x:Static i18n:I18nService.Instance}}">
+                                <Button.Template>
+                                    <ControlTemplate>
+                                        <ContentPresenter Content="{TemplateBinding Content}" Background="Transparent"
+                                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource DownloadFace}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"/>
+                            </Button>
+                            <Panel Width="104" Height="104" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                <Button Classes="listen" Classes.playing="{Binding IsPlaying}"
+                                    Command="{Binding $parent[controls:ZoneChartList].((vm:IZoneChartActions)DataContext).PreviewCommand}"
+                                    CommandParameter="{Binding}" IsEnabled="{Binding HasPreview}" AutomationProperties.Name="{Binding [Zone_Preview], Source={x:Static i18n:I18nService.Instance}}"
+                                    ToolTip.Tip="{Binding [Zone_Toggle], Source={x:Static i18n:I18nService.Instance}}"/>
+                            </Panel>
+                            <Grid Grid.Column="1" ColumnDefinitions="Auto,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+                                <StackPanel VerticalAlignment="Center" Spacing="8" IsVisible="{Binding ShowZoneStats}">
+                                    <controls:ZoneLikeButton Margin="-8,-4,0,-4"/>
+                                    <StackPanel Orientation="Horizontal" Spacing="6" ToolTip.Tip="{Binding [Zone_Count], Source={x:Static i18n:I18nService.Instance}}">
+                                        <PathIcon Width="12" Height="12" VerticalAlignment="Center" Foreground="#86CDF5"
+                                            Data="F0 M6 21 A6 6 0 0 1 5 9 A7.5 7.5 0 0 1 19.5 10 A5.5 5.5 0 0 1 18.5 21 Z M11 8 H13 V14 H16.5 L12 18.5 L7.5 14 H11 Z"/>
+                                        <TextBlock Text="{Binding DownloadCountText}" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource CardTextSubBrush}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                                <Button Grid.Column="1" VerticalAlignment="Center" Classes="ChartAction download" AutomationProperties.Name="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}"
+                                    Command="{Binding $parent[controls:ZoneChartList].((vm:IZoneChartActions)DataContext).DownloadChartCommand}" CommandParameter="{Binding}"
+                                    ToolTip.Tip="{Binding [Zone_Limit], Source={x:Static i18n:I18nService.Instance}}">
+                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                        <PathIcon Data="M8 1H10V11L14 7L15.5 8.5L9 15L2.5 8.5L4 7L8 11ZM1 16H17V18H1Z" Width="15" Height="15"/>
+                                        <TextBlock Text="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </Grid>
+                    </Panel>
+                </Border>
+            </Border>
+        </DataTemplate>
+    </ItemsControl.ItemTemplate>
+</ItemsControl>

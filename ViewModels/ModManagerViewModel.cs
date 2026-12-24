@@ -35,19 +35,12 @@ public partial class ModManagerViewModel : ObservableObject
     private bool _isLoading;
 
     [ObservableProperty]
-    private int _selectedTabIndex = 0; // 0=Local, 1=Update, 2=Download
+    private bool _isDownloadPage;
 
     [ObservableProperty]
     private string _searchText = "";
 
-    [ObservableProperty]
-    private bool _hasUpdates = false;
-
-    [ObservableProperty]
-    private bool _isUpdateTabEmpty = false;
-
-    [ObservableProperty]
-    private bool _isLocalTabEmpty = false;
+    public bool IsLocalListEmpty => !IsDownloadPage && _allLocalMods.Count == 0;
 
     [ObservableProperty]
     private bool _isModsFolderMissing = false;
@@ -55,12 +48,8 @@ public partial class ModManagerViewModel : ObservableObject
     [ObservableProperty]
     private int _modCount = 0;
 
-    // 是否显示粉色更新提示（有未被关闭的更新）
-    public bool ShowUpdateBadge => _allLocalMods.Any(m =>
-        m.HasUpdate && !(_configService.Config.DismissedUpdateKeys?.Contains(DismissKey(m)) ?? false));
-
-    // 只有在“更新”Tab下，并且该列表不为空，才显示“不再提醒”按钮
-    public bool ShowDismissUpdateNoticeButton => IsUpdateTabSelected && !IsUpdateTabEmpty;
+    public bool ShowDismissUpdateNoticeButton => !IsDownloadPage && _allLocalMods.Any(m =>
+        m.CanUpdate && !m.IsPendingDelete && !(_configService.Config.DismissedUpdateKeys?.Contains(DismissKey(m)) ?? false));
 
     // 生成“不再提醒”的 key：mod 名 + 远端版本
     private static string DismissKey(LocalMod m) =>
@@ -70,10 +59,6 @@ public partial class ModManagerViewModel : ObservableObject
     private List<LocalMod> _allRemoteMods = new();
     // 当前游戏版本（用于兼容性判断），空串表示未读取到
     private string _gameVersion = string.Empty;
-    // 本地已安装的 FileName → LocalMod 映射（含 Name/Author/Version），用于精确匹配判断
-    private Dictionary<string, LocalMod> _installedByFileName = new(StringComparer.OrdinalIgnoreCase);
-    // 本地已安装的 FileName → Version 映射，用于下载列表版本比较
-    private Dictionary<string, string> _installedVersions = new(StringComparer.OrdinalIgnoreCase);
 
     // 游戏运行时请求删除的 mod 文件路径集合，游戏关闭后执行实际删除
     private readonly HashSet<string> _pendingDeletePaths = new(StringComparer.OrdinalIgnoreCase);
@@ -232,6 +217,7 @@ public partial class ModManagerViewModel : ObservableObject
             Console.WriteLine($"[兼容性] 读取到的游戏版本: '{_gameVersion}'");
 
             var remoteMods = await _catalogService.GetModsAsync(forceRefresh, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
 
             // 把暂存文件夹路径传给 GetLocalMods，一次调用同时扫描 Mods/ 和 Mods_Staging/
             var stagingFolder = string.IsNullOrEmpty(gamePath)
@@ -248,7 +234,7 @@ public partial class ModManagerViewModel : ObservableObject
                     && !string.IsNullOrEmpty(gv)
                     && gv != "*"
                     && gv != _gameVersion;
-                m.IsDeprecated = BetterMdConflictService.IsBetterMdIncompatible(
+                m.IsDeprecated = m.RemoteInfo?.Deprecated ?? BetterMdConflictService.IsBetterMdIncompatible(
                     m.Name,
                     m.FileName,
                     Path.GetFileNameWithoutExtension(m.FileName));
@@ -287,24 +273,23 @@ public partial class ModManagerViewModel : ObservableObject
             }
 
 
-            // FileName → LocalMod 映射（仅实际安装到 Mods/ 的条目，排除暂存和待删除）
-            _installedByFileName = _allLocalMods
-                .Where(m => !string.IsNullOrEmpty(m.FilePath) && !m.IsStaged && !m.IsPendingDelete)
-                .GroupBy(m => System.IO.Path.GetFileName(m.FilePath), StringComparer.OrdinalIgnoreCase)
+            var installed = _allLocalMods.Where(m => !m.IsPendingDelete)
+                .GroupBy(m => m.FileName, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-
-            // FileName -> Version 映射，同样排除暂存和待删除
-            _installedVersions = _allLocalMods
-                .Where(m => !string.IsNullOrEmpty(m.FilePath) && !m.IsStaged && !m.IsPendingDelete)
-                .GroupBy(m => System.IO.Path.GetFileName(m.FilePath), StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.First().Version, StringComparer.OrdinalIgnoreCase);
+            // 本地列表会隐藏与运行中版本同名的暂存更新，下载页优先显示暂存版本。
+            if (stagingFolder != null && Directory.Exists(stagingFolder))
+                foreach (var path in Directory.EnumerateFiles(stagingFolder, "*.dll"))
+                    if (installed.TryGetValue(Path.GetFileName(path), out var active) && !active.IsStaged &&
+                        LocalModService.ParseModFile(path) is { } staged)
+                    {
+                        staged.IsStaged = true;
+                        installed[staged.FileName] = staged;
+                    }
 
             // 构建远端列表，并标记安装状态、版本和兼容性
             _allRemoteMods = remoteMods.Select(r =>
             {
-                var localVersion = _installedVersions.TryGetValue(r.FileName, out var v) ? v : null;
-                bool isInstalled = _installedByFileName.TryGetValue(r.FileName, out var localMod)
-                    && IsModMatch(localMod, r);
+                bool isInstalled = installed.TryGetValue(r.FileName, out var localMod) && IsModMatch(localMod, r);
                 bool isIncompatible = !string.IsNullOrEmpty(_gameVersion)
                     && r.GameVersion != "*"
                     && r.GameVersion != _gameVersion;
@@ -317,51 +302,27 @@ public partial class ModManagerViewModel : ObservableObject
                     IsDisabled = false,
                     RemoteInfo = r,
                     IsLocallyInstalled = isInstalled,
-                    LocalInstalledVersion = isInstalled ? localVersion : null,
+                    LocalInstalledVersion = isInstalled ? localMod!.Version.Replace(" (暂存)", "") : null,
+                    IsStaged = isInstalled && localMod!.IsStaged,
                     IsIncompatible = isIncompatible,
-                    IsDeprecated = BetterMdConflictService.IsBetterMdIncompatible(
+                    IsDeprecated = r.Deprecated ?? BetterMdConflictService.IsBetterMdIncompatible(
                         r.Name,
                         r.FileName,
                         Path.GetFileNameWithoutExtension(r.FileName))
                 };
             }).ToList();
 
-            // 插入 .NET 6 环境项到首位 (自制谱必备)
-            var dotnetInfo = new ModInfo
-            {
-                Name = ".NET 6 Runtime",
-                Author = "Microsoft",
-                Version = DotNetRuntimeInstaller.Version + " x64",
-                Description = "自制谱游玩必备环境",
-                HomePage = DotNetRuntimeInstaller.Url,
-                DownloadLink = DotNetRuntimeInstaller.Url,
-                FileName = "dotnet6-runtime-placeholder",
-                GameVersion = "*"
-            };
-            _allRemoteMods.Insert(0, new LocalMod
-            {
-                Name = dotnetInfo.Name,
-                Version = dotnetInfo.Version,
-                Author = dotnetInfo.Author,
-                FilePath = "",
-                IsDisabled = false,
-                RemoteInfo = dotnetInfo,
-                IsLocallyInstalled = DotNetRuntimeHelper.IsDotNet6Installed(),
-                IsIncompatible = false
-            });
 
             var incompatibleRemote = _allRemoteMods.Where(m => m.IsIncompatible).ToList();
             Console.WriteLine($"[兼容性] 下载列表不兼容 mod 数量: {incompatibleRemote.Count}");
             foreach (var m in incompatibleRemote)
                 Console.WriteLine($"[兼容性]   - {m.Name} (gameVersion={m.RemoteInfo?.GameVersion})");
 
-            HasUpdates = _allLocalMods.Any(m => m.HasUpdate);
-            OnPropertyChanged(nameof(ShowUpdateBadge));
             RefreshList();
         }
         catch (OperationCanceledException)
         {
-            // Update was cancelled by switching tabs, ignore silently.
+            // Navigation cancelled this request.
         }
         catch (Exception ex)
         {
@@ -369,36 +330,27 @@ public partial class ModManagerViewModel : ObservableObject
         }
         finally
         {
-            IsLoading = false;
+            if (!cancellationToken.IsCancellationRequested) IsLoading = false;
         }
     }
 
     partial void OnSearchTextChanged(string value) => RefreshList();
 
-    partial void OnSelectedTabIndexChanged(int value)
+    partial void OnIsDownloadPageChanged(bool value)
     {
-        OnPropertyChanged(nameof(IsLocalTabSelected));
-        OnPropertyChanged(nameof(IsUpdateTabSelected));
-        OnPropertyChanged(nameof(IsDownloadTabSelected));
-        RefreshList();
+        if (SearchText.Length == 0) RefreshList();
+        else SearchText = string.Empty;
     }
-
-    public bool IsLocalTabSelected => SelectedTabIndex == 0;
-    public bool IsUpdateTabSelected => SelectedTabIndex == 1;
-    public bool IsDownloadTabSelected => SelectedTabIndex == 2;
 
     /// <summary>当前列表无数据时为 true，用于 AXAML 控制列表区中央"空状态"面板的显示</summary>
     public bool IsListEmpty => ModCount == 0;
 
-    /// <summary>根据远端 FileName 判断本地是否已安装（用于"再次下载"文本）</summary>
-    public bool IsInstalled(string? fileName) =>
-        !string.IsNullOrEmpty(fileName) && _installedByFileName.ContainsKey(fileName);
 
     public void FocusDownloadMod(string modName)
     {
         if (string.IsNullOrWhiteSpace(modName)) return;
 
-        SelectedTabIndex = 2;
+        if (!IsDownloadPage) return;
         SearchText = string.Empty;
 
         foreach (var mod in _allRemoteMods.Concat(_allLocalMods))
@@ -437,32 +389,18 @@ public partial class ModManagerViewModel : ObservableObject
 
     private void RefreshList()
     {
-        IEnumerable<LocalMod> sourceList;
-
-        if (SelectedTabIndex == 0)
-        {
-            sourceList = _allLocalMods;
-            IsUpdateTabEmpty = false;
-            IsLocalTabEmpty = !sourceList.Any();
-        }
-        else if (SelectedTabIndex == 1)
-        {
-            sourceList = _allLocalMods.Where(m => m.HasUpdate);
-            IsUpdateTabEmpty = !sourceList.Any();
-        }
-        else
-        {
-            sourceList = _allRemoteMods;
-            IsUpdateTabEmpty = false;
-            sourceList = sourceList.OrderBy(m => m.IsIncompatible ? 2 : m.IsDeprecated ? 1 : 0);
-        }
+        IEnumerable<LocalMod> sourceList = IsDownloadPage
+            ? _allRemoteMods.OrderBy(m => m.IsIncompatible ? 2 : m.IsDeprecated ? 1 : 0)
+            : _allLocalMods;
+        OnPropertyChanged(nameof(IsLocalListEmpty));
 
         if (!string.IsNullOrWhiteSpace(SearchText))
         {
             var enableFuzzy = _configService.Config.EnableFuzzySearch;
             sourceList = sourceList.Where(m =>
                 SearchHelper.IsMatch(m.Name, SearchText, enableFuzzy) ||
-                SearchHelper.IsMatch(m.Author, SearchText, enableFuzzy)
+                SearchHelper.IsMatch(m.Author, SearchText, enableFuzzy) ||
+                (IsDownloadPage && m.RemoteInfo?.Uploader is { } name && SearchHelper.IsMatch(name, SearchText, enableFuzzy))
             );
         }
 
@@ -479,15 +417,6 @@ public partial class ModManagerViewModel : ObservableObject
         SearchText = string.Empty;
     }
 
-    [RelayCommand] private void SelectLocalTab() => SelectedTabIndex = 0;
-    [RelayCommand] private void SelectUpdateTab() => SelectedTabIndex = 1;
-    [RelayCommand] private void SelectDownloadTab() => SelectedTabIndex = 2;
-
-    [RelayCommand]
-    private async Task RefreshModListAsync()
-    {
-        await InitializeAsync(true);
-    }
 
     [RelayCommand]
     private void OpenFolder()
@@ -537,16 +466,13 @@ public partial class ModManagerViewModel : ObservableObject
         }
         _configService.SaveAsync();
         
-        RefreshList();
-        // 通知 UI ShowUpdateBadge 已改变
-        OnPropertyChanged(nameof(ShowUpdateBadge));
         OnPropertyChanged(nameof(ShowDismissUpdateNoticeButton));
     }
 
     [RelayCommand]
     private async Task ToggleModAsync(LocalMod mod)
     {
-        if (SelectedTabIndex == 2 || string.IsNullOrEmpty(mod.FilePath)) return;
+        if (IsDownloadPage || mod.IsDownloading || string.IsNullOrEmpty(mod.FilePath)) return;
 
         try
         {
@@ -567,7 +493,7 @@ public partial class ModManagerViewModel : ObservableObject
     [RelayCommand]
     private async Task DeleteModAsync(LocalMod mod)
     {
-        if (SelectedTabIndex == 2 || string.IsNullOrEmpty(mod.FilePath)) return;
+        if (IsDownloadPage || mod.IsDownloading || string.IsNullOrEmpty(mod.FilePath)) return;
         try
         {
             if (IsGameRunning() && !mod.IsStaged)
@@ -602,22 +528,14 @@ public partial class ModManagerViewModel : ObservableObject
     [RelayCommand]
     public async Task DownloadModAsync(LocalMod mod)
     {
-        if (mod.RemoteInfo == null) return;
+        if (mod.RemoteInfo == null || mod.IsDownloading) return;
         await PerformDownloadAsync(mod.RemoteInfo, isUpdate: false, localMod: mod);
     }
 
     [RelayCommand]
     private async Task UpdateModAsync(LocalMod mod)
     {
-        // .NET 6 特殊处理
-        if (mod.RemoteInfo?.FileName == "dotnet6-runtime-placeholder")
-        {
-            try { Process.Start(new ProcessStartInfo(mod.RemoteInfo.HomePage) { UseShellExecute = true }); }
-            catch (Exception ex) { Console.WriteLine($"[ModManagerViewModel] UpdateModAsync (.NET 6) 跳转异常: {ex}"); }
-            return;
-        }
-
-        if (mod.RemoteInfo == null) return;
+        if (IsDownloadPage || !mod.CanUpdate || mod.IsPendingDelete || mod.IsDownloading || mod.RemoteInfo == null) return;
         await PerformDownloadAsync(mod.RemoteInfo, isUpdate: true, localMod: mod);
     }
 
@@ -711,8 +629,7 @@ public partial class ModManagerViewModel : ObservableObject
 
         if (string.IsNullOrEmpty(fileName)) return;
 
-        // 下载任何 mod 前检测 .NET 6 环境 (.NET 6 运行时本身的下载页除外)
-        if (fileName != "dotnet6-runtime-placeholder" && !IsDotNet6Installed())
+        if (!IsDotNet6Installed())
         {
             var mainWindow = Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop ? desktop.MainWindow as MainWindow : null;
             if (mainWindow != null)
@@ -722,22 +639,6 @@ public partial class ModManagerViewModel : ObservableObject
             }
         }
 
-        // 特殊处理 .NET 6 运行时下载：使用直链触发浏览器下载
-        if (fileName == "dotnet6-runtime-placeholder")
-        {
-            try
-            {
-                var url = !string.IsNullOrEmpty(remoteInfo.DownloadLink) ? remoteInfo.DownloadLink : remoteInfo.HomePage;
-                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-                _notificationService.ShowSuccess(I18nService.Instance["Mods_Net"]);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"[ModManagerViewModel] PerformDownloadAsync(.NET 6) 操作异常: {ex}");
-                _notificationService.ShowFailure(".NET 6", ex.Message);
-            }
-            return;
-        }
 
         var gamePath = _configService.Config.GamePath;
         if (string.IsNullOrEmpty(gamePath))
@@ -764,9 +665,10 @@ public partial class ModManagerViewModel : ObservableObject
 
             modDependencyCount = await InstallModDependenciesAsync(remoteInfo, gamePath, gameRunning, client, visitedMods, visitedLibs);
             libDependencyCount = await InstallLibDependenciesAsync(remoteInfo, gamePath, client, visitedLibs);
-            await DownloadModFileAsync(remoteInfo, fileName, gamePath, gameRunning, client, isUpdate, localMod);
-
-            ShowDownloadSuccess(isUpdate, gameRunning, modDependencyCount, libDependencyCount);
+            // 禁用中的 DLL 未被加载，原位更新以免暂存安装时重新启用。
+            bool stageMod = gameRunning && !(isUpdate && localMod?.IsDisabled == true);
+            await DownloadModFileAsync(remoteInfo, fileName, gamePath, stageMod, client, isUpdate, localMod);
+            ShowDownloadSuccess(isUpdate, stageMod, modDependencyCount, libDependencyCount);
         }
         catch (Exception ex)
         {
@@ -781,7 +683,7 @@ public partial class ModManagerViewModel : ObservableObject
             }
         }
 
-        await InitializeAsync();
+        if (!IsDownloadPage) await InitializeAsync();
     }
 
     private ModInfo ResolveLatestRemoteInfo(ModInfo remoteInfo)
@@ -867,26 +769,42 @@ public partial class ModManagerViewModel : ObservableObject
 
         if (isUpdate && localMod != null && !string.IsNullOrEmpty(localMod.FilePath) && !gameRunning)
         {
-            if (System.IO.File.Exists(localMod.FilePath))
+            // 保留自定义文件名和 .disabled 后缀；下载成功后再替换旧版。
+            targetPath = localMod.FilePath;
+            var temporaryPath = targetPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
             {
-                try { System.IO.File.Delete(localMod.FilePath); }
-                catch (Exception deleteEx)
-                {
-                    Console.WriteLine($"[ModManagerViewModel] 无法删除旧版本 Mod '{localMod.FilePath}': {deleteEx}");
-                }
+                await DownloadFileAsync(client, downloadUrl, temporaryPath);
+                File.Move(temporaryPath, targetPath, overwrite: true);
+            }
+            finally
+            {
+                if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
             }
         }
-
-        await DownloadFileAsync(client, downloadUrl, targetPath);
-        if (gameRunning)
+        else
         {
-            _stagingService.Refresh(gamePath);
+            await DownloadFileAsync(client, downloadUrl, targetPath);
+            if (gameRunning) _stagingService.Refresh(gamePath);
+        }
+
+        foreach (var card in _allRemoteMods.Where(m => string.Equals(m.FileName, fileName, StringComparison.OrdinalIgnoreCase)))
+        {
+            card.LocalInstalledVersion = remoteInfo.Version;
+            card.IsStaged = gameRunning;
+            card.IsLocallyInstalled = true;
+        }
+        if (!isUpdate)
+        {
+            _allLocalMods.RemoveAll(m => string.Equals(m.FilePath, targetPath, StringComparison.OrdinalIgnoreCase));
+            _allLocalMods.Add(new LocalMod { Name = remoteInfo.Name, FilePath = targetPath,
+                Version = remoteInfo.Version, RemoteInfo = remoteInfo, IsStaged = gameRunning });
         }
     }
 
     private static async Task DownloadFileAsync(HttpClient client, string downloadUrl, string targetPath)
     {
-        var bytes = await client.GetByteArrayAsync(downloadUrl);
+        var bytes = await ModDelivery.GetAsync(client, downloadUrl);
         System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(targetPath)!);
         await System.IO.File.WriteAllBytesAsync(targetPath, bytes);
     }
@@ -917,7 +835,7 @@ public partial class ModManagerViewModel : ObservableObject
 
     private bool IsModDependencySatisfied(ModInfo dependencyInfo, string fileName)
     {
-        var localMod = _allLocalMods.FirstOrDefault(m =>
+        var localMod = _allLocalMods.OrderByDescending(m => m.IsStaged).FirstOrDefault(m =>
             !m.IsPendingDelete &&
             !m.IsDisabled &&
             System.IO.Path.GetFileName(m.FilePath).Equals(fileName, StringComparison.OrdinalIgnoreCase));
@@ -977,14 +895,14 @@ public partial class ModManagerViewModel : ObservableObject
         }
 
         return remoteInfo.Source == ModInfo.MirrorSource
-            ? BuildMirrorDownloadUrl($"{defaultFolder}/{fileName}")
+            ? ModDelivery.Reference($"{defaultFolder}/{fileName}", remoteInfo.SHA256)
             : BuildGiteeDownloadUrl($"{defaultFolder}/{fileName}");
     }
 
     private static string ResolveDownloadReference(string reference, string defaultFolder, string source)
     {
         var trimmed = reference.Trim();
-        if (Uri.TryCreate(trimmed, UriKind.Absolute, out _))
+        if (source != ModInfo.MirrorSource && Uri.TryCreate(trimmed, UriKind.Absolute, out _))
         {
             return trimmed;
         }
@@ -996,15 +914,8 @@ public partial class ModManagerViewModel : ObservableObject
         }
 
         return source == ModInfo.MirrorSource
-            ? BuildMirrorDownloadUrl(relativePath)
+            ? ModDelivery.Reference(relativePath)
             : BuildGiteeDownloadUrl(relativePath);
-    }
-
-    private static string BuildMirrorDownloadUrl(string relativePath)
-    {
-        var domain = MdModManager.Helpers.MirrorDomainRegistry.GetDownloadDomainOrDefault().TrimEnd('/');
-        var protocol = domain.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? "" : "https://";
-        return $"{protocol}{domain}/{EscapeRelativePath(relativePath)}";
     }
 
     private static string BuildGiteeDownloadUrl(string relativePath)

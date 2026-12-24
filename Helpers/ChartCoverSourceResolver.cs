@@ -15,7 +15,7 @@ namespace MdModManager.Helpers;
 public static class ChartCoverSourceResolver
 {
     private static readonly string[] MdmcCoverExtensions = [".gif", ".png", ".jpg", ".jpeg", ".webp", ".bmp"];
-    private static readonly HttpClient ProbeHttp = HttpHelper.CreateOptimizedClient(TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(8), forceOptimized: true);
+    private static readonly HttpClient ProbeHttp = HttpHelper.CreateOptimizedClient(TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(8));
     private static readonly ConcurrentDictionary<string, string> ResolvedCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> ResolveLocks = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<string, string> AnimatedTempCache = new(StringComparer.OrdinalIgnoreCase);
@@ -51,7 +51,8 @@ public static class ChartCoverSourceResolver
             return directResolved;
         }
 
-        if (string.IsNullOrWhiteSpace(chart.Id))
+        // 专区谱面没有封面时使用本地占位，不要用专区 ID 探测 MDMC。
+        if (chart is TimingZoneChart || string.IsNullOrWhiteSpace(chart.Id))
             return null;
 
         var cacheKey = $"mdmc:{chart.Id.Trim()}";

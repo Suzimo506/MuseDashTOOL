@@ -7,10 +7,18 @@ using CommunityToolkit.Mvvm.DependencyInjection;
 
 namespace MdModManager.Models;
 
-public class MdmcSheet
+public class MdmcSheet : ChartFeatureSource
 {
+    public string? ChartHash { get; set; }
+    public int Slot { get; set; }
+    [JsonPropertyName("scene")]
+    public string? Scene { get; set; }
+
     [JsonPropertyName("difficulty")]
     public string Difficulty { get; set; } = string.Empty;
+
+    [JsonIgnore]
+    public bool HasDifficulty => !string.IsNullOrWhiteSpace(Difficulty) && Difficulty.Trim() != "0";
 
     [JsonPropertyName("rankedDifficulty")]
     public int RankedDifficulty { get; set; }
@@ -19,8 +27,11 @@ public class MdmcSheet
     public string Charter { get; set; } = string.Empty;
 }
 
-public partial class MdmcChart : ObservableObject
+public partial class MdmcChart : ChartFeatureSource
 {
+    [JsonIgnore] public ChartFeatures DisplayFeatures =>
+        this is TimingZoneChart { ShowZoneStats: false } ? default : Features;
+
     [JsonPropertyName("id")]
     public string Id { get; set; } = string.Empty;
 
@@ -74,11 +85,23 @@ public partial class MdmcChart : ObservableObject
     [JsonPropertyName("ranked")]
     public bool Ranked { get; set; }
 
+    private List<MdmcSheet> _sheets = [];
+
     [JsonPropertyName("sheets")]
-    public List<MdmcSheet> Sheets { get; set; } = new();
+    public List<MdmcSheet> Sheets
+    {
+        get => _sheets;
+        set
+        {
+            _sheets = value ?? [];
+            foreach (var sheet in _sheets)
+                Features = Features.Merge(sheet.Features).Merge(ChartFeatures.Marker(sheet.Difficulty));
+        }
+    }
 
     [JsonPropertyName("likesCount")]
-    public int LikesCount { get; set; }
+    public int LikesCount { get => _likesCount; set => SetProperty(ref _likesCount, value); }
+    private int _likesCount;
 
     [JsonPropertyName("uploadedAt")]
     public DateTime? UploadedAt { get; set; }
@@ -104,7 +127,7 @@ public partial class MdmcChart : ObservableObject
 
     // 派生 URL
     [JsonIgnore]
-    public IAsyncImageLoader? CoverLoader => IsCommunitySource ? Helpers.OptimizedImageLoader.QQGroupCoverLoader : null;
+    public IAsyncImageLoader? CoverLoader => this is TimingZoneChart ? Services.ZoneImageLoader.Instance : Helpers.OptimizedImageLoader.ChartCoverLoader;
 
     [JsonIgnore]
     public string? DisplayCoverSource => !string.IsNullOrWhiteSpace(ResolvedCoverSource)
@@ -144,7 +167,8 @@ public partial class MdmcChart : ObservableObject
     [JsonIgnore]
     public bool ShouldShowStaticCover => HasStaticDisplayCoverSource || (HasAnimatedDisplayCoverSource && !IsAnimatedCoverPlaybackEnabled);
 
-    public string CoverUrl => !string.IsNullOrWhiteSpace(CustomCoverUrl) ? CustomCoverUrl : $"https://cdn.mdmc.moe/charts/{Id}/cover.png";
+    public string CoverUrl => !string.IsNullOrWhiteSpace(CustomCoverUrl) ? CustomCoverUrl :
+        this is TimingZoneChart ? "" : $"https://cdn.mdmc.moe/charts/{Id}/cover.png";
     public string DemoUrl  => !string.IsNullOrWhiteSpace(CustomDemoUrl) ? CustomDemoUrl : $"https://cdn.mdmc.moe/charts/{Id}/demo.ogg";
     public string DemoMp3Url => !string.IsNullOrWhiteSpace(CustomDemoMp3Url) ? CustomDemoMp3Url : $"https://cdn.mdmc.moe/charts/{Id}/demo.mp3";
     public string DownloadUrl => !string.IsNullOrWhiteSpace(CustomDownloadUrl) ? CustomDownloadUrl : $"https://api.mdmc.moe/v3/charts/{Id}/download";
@@ -199,7 +223,10 @@ public partial class MdmcChart : ObservableObject
         {
             var labels = new List<string>();
             foreach (var s in Sheets)
-                if (!string.IsNullOrEmpty(s.Difficulty)) labels.Add(s.Difficulty);
+                if (this is TimingZoneChart && s.Slot is >= 1 and <= 5
+                    ? s.HasDifficulty
+                    : !string.IsNullOrEmpty(s.Difficulty) && ChartFeatures.Marker(s.Difficulty) == default)
+                    labels.Add(s.Difficulty);
             return labels;
         }
     }

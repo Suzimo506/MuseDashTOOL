@@ -3,11 +3,39 @@ using System.Text.Json.Serialization;
 
 namespace MdModManager.Models;
 
+public sealed record AvatarRef(string ChartId, int Slot, string? Name);
+
 // 使用公共下载队列所需的基础字段，专区信息仅由专区接口提供。
 public sealed class TimingZoneChart : MdmcChart
 {
+    [JsonPropertyName("zoneMatch")] public bool ZoneMatch { get; set; }
+    [JsonIgnore] public bool IsLobby { get; internal set; }
+    [JsonIgnore] public bool ShowZoneStats => !IsLobby || ZoneMatch;
+    [JsonIgnore] public bool CommunityEnabled { get; internal set; }
+    private bool _liked, _liking;
+    [JsonIgnore] public bool Liked { get => _liked; internal set => SetProperty(ref _liked, value); }
+    [JsonIgnore] public bool Liking { get => _liking; internal set => SetProperty(ref _liking, value); }
+    internal int? LikesSession { get; set; }
+    [JsonIgnore] public bool UseLocalAvatars { get; internal set; }
+    [JsonPropertyName("chartUid")] public long Uid { get; set; }
+    [JsonPropertyName("description")] public string? Description { get; set; }
+    [JsonPropertyName("chartTags")] public Dictionary<int, string[]>? ChartTags { get; set; }
+    public Dictionary<int, int[]>? Vectors { get; set; }
+    [JsonPropertyName("library")] public int LibraryFlag { get; set; }
+    [JsonIgnore] public bool Library => LibraryFlag != 0;
+    public double Heat { get; set; }
+    public long FirstPublished { get; set; }
+    public int WeeklyDownloads { get; set; }
+    [JsonPropertyName("revision")] public int Revision { get; set; } = 1;
+    [JsonIgnore] public string VersionText => $"v{Revision}  ·  {ZoneSizeText}";
+    [JsonIgnore] public bool TransfersEnabled { get; internal set; }
+
     [JsonPropertyName("hasTiming")]
-    public bool HasTiming { get; set; }
+    public bool HasTiming
+    {
+        get => Features.HasTiming;
+        set => Features = Features.Merge(new(HasTiming: value));
+    }
 
     [JsonPropertyName("downloadCount")]
     public long DownloadCount { get; set; }
@@ -30,6 +58,4 @@ public sealed class TimingZoneChart : MdmcChart
     [JsonIgnore]
     public string ZoneSizeText => $"{ZoneSize / 1048576d:0.##} MiB";
 
-    [JsonIgnore]
-    public bool IsOwnUpload { get; internal set; }
 }

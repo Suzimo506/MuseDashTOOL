@@ -1,0 +1,112 @@
+using System.IO;
+using System.Net.Http.Json;
+using System.Text.Json;
+using MdModManager.Models;
+
+namespace MdModManager.Services;
+
+internal static partial class TimingZoneService
+{
+    internal sealed record PackInfo(long PackUid, string Title, string? Description, string? Series,
+        int ChartCount, long Size, string? CoverId = null, string? Artwork = null, string? SeriesArtwork = null,
+        string? Maintainer = null, string[]? Covers = null, string? Version = null,
+        string? MaintainerProfile = null, string? MaintainerAvatar = null);
+
+    internal static Task<byte[]> PreparePackCoverAsync(Stream source, double maxWidth = 960, double maxHeight = 720) =>
+        Task.Run(() =>
+        {
+            if (source.Length > 12 * 1024 * 1024) throw new InvalidDataException();
+            using var input = new SkiaSharp.SKManagedStream(source);
+            using var codec = SkiaSharp.SKCodec.Create(input);
+            if (codec == null || (long)codec.Info.Width * codec.Info.Height > 32000000) throw new InvalidDataException();
+            using var bitmap = SkiaSharp.SKBitmap.Decode(codec) ?? throw new InvalidDataException();
+            var factor = Math.Min(1d, Math.Min(maxWidth / bitmap.Width, maxHeight / bitmap.Height));
+            using var scaled = bitmap.Resize(new SkiaSharp.SKImageInfo(Math.Max(1,(int)(bitmap.Width*factor)),
+                Math.Max(1,(int)(bitmap.Height*factor))), SkiaSharp.SKFilterQuality.High) ?? throw new InvalidDataException();
+            using var jpeg = scaled.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 90) ?? throw new InvalidDataException();
+            return jpeg.ToArray();
+        });
+
+    internal static async Task<bool> SavePackAsync(long uid, string? version, long[] tracks, byte[]? image,
+        bool series, string? description, CancellationToken ct, string? title = null)
+    {
+        var grant = TimingUploadPage.DownloadGrant;
+        if (grant.Length != 43) throw new InvalidOperationException(I18nService.Instance["Social_Login"]);
+        var payload = new Dictionary<string, object?>
+        {
+            ["packUid"] = uid, ["version"] = version, ["tracks"] = tracks, ["image"] = image, ["series"] = series
+        };
+        if (description != null) payload["description"] = description;
+        if (title != null) payload["title"] = title;
+        var body = JsonSerializer.SerializeToUtf8Bytes(payload);
+        grant += ":pack:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(body));
+        using var response = await UploadAsync(Http, new System.Net.Http.ByteArrayContent(body), grant, ct);
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
+        if (response.IsSuccessStatusCode && data.TryGetProperty("pending", out var pending) && pending.ValueKind == JsonValueKind.True)
+            return true;
+        if (uid == 0 || !response.IsSuccessStatusCode || !data.TryGetProperty("saved", out var saved) || saved.ValueKind != JsonValueKind.True)
+            throw new InvalidOperationException(data.TryGetProperty("error", out var error)
+                ? error.GetString() : I18nService.Instance["Pack_SaveFailed"]);
+        PackCatalog.Clear();
+        return false;
+    }
+
+    private sealed record PackPage(List<PackInfo> Packs, int Page, int Total, int TotalPages);
+
+    private static readonly PublicCache<IReadOnlyList<PackInfo>> PackCatalog = new(TimeSpan.FromSeconds(30));
+
+    internal static Task<IReadOnlyList<PackInfo>> FetchPacksAsync(CancellationToken ct, bool refresh = false) =>
+        PackCatalog.GetAsync(ReadPacksAsync, ct, refresh);
+
+    private static async Task<IReadOnlyList<PackInfo>> ReadPacksAsync()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var packs = new List<PackInfo>();
+        var seen = new HashSet<long>();
+        // Read all pages before grouping. Editions in the same series may cross a page boundary.
+        for (var page = 1; ; page++)
+        {
+            var data = await Http.GetFromJsonAsync<JsonElement>($"{Api}charts?delivery=cdn-v1&packs=1&page={page}", timeout.Token);
+            if (page == 1 && !data.TryGetProperty("packs", out _) && data.TryGetProperty("charts", out _))
+                return []; // Older servers ignore unknown filters and return the singles feed.
+            var result = data.Deserialize<PackPage>(JsonSerializerOptions.Web);
+            if (result is not { Packs: not null, TotalPages: > 0 and <= 100, Total: >= 0 } ||
+                result.Page != page || result.TotalPages < page ||
+                result.Packs.Any(p => p.PackUid <= 0 || !seen.Add(p.PackUid) ||
+                    string.IsNullOrWhiteSpace(p.Title) || p.ChartCount <= 0 || p.Size < 0))
+                throw new InvalidDataException(I18nService.Instance["Zone_BadData"]);
+            packs.AddRange(result.Packs);
+            if (page != result.TotalPages) continue;
+            if (packs.Count != result.Total) throw new InvalidDataException(I18nService.Instance["Zone_BadData"]);
+            return packs;
+        }
+    }
+
+    internal static async Task<ChartListing> FetchPackTracksAsync(long packUid, CancellationToken ct)
+    {
+        var tracks = new List<TimingZoneChart>();
+        var seen = new HashSet<long>();
+        var transfers = true;
+        for (var page = 1; ; page++)
+        {
+            var data = await Http.GetFromJsonAsync<JsonElement>($"{Api}charts?delivery=cdn-v1&pack={packUid}&page={page}", ct);
+            if (!data.TryGetProperty("packUid", out var id) || !id.TryGetInt64(out var actual) || actual != packUid)
+                throw new InvalidDataException(I18nService.Instance["Zone_BadData"]);
+            var result = data.Deserialize<ChartPage>(JsonSerializerOptions.Web);
+            if (result is not { Charts: not null, TotalPages: > 0 and <= 100 } || result.TotalPages < page)
+                throw new InvalidDataException(I18nService.Instance["Zone_BadData"]);
+            transfers &= result.TransfersEnabled;
+            foreach (var chart in result.Charts)
+            {
+                if (chart.Uid <= 0 || !seen.Add(chart.Uid))
+                    throw new InvalidDataException(I18nService.Instance["Zone_BadData"]);
+                PrepareChart(chart, result.TransfersEnabled, result.CommunityEnabled);
+                tracks.Add(chart);
+            }
+            if (page != result.TotalPages) continue;
+            if (tracks.Count != data.GetProperty("total").GetInt32())
+                throw new InvalidDataException(I18nService.Instance["Zone_BadData"]);
+            return new(tracks, result.TotalPages, transfers, false);
+        }
+    }
+}

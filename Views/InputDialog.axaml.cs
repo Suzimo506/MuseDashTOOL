@@ -14,21 +14,27 @@ public partial class InputDialog : Window
         InitializeComponent();
     }
 
-    public static async Task<string?> ShowDialogAsync(Window owner, string title, string prompt, string defaultValue = "")
+    public static async Task<string?> ShowDialogAsync(Window owner, string title, string prompt, string defaultValue = "",
+        int maxLength = 0, string? watermark = null, string? confirmLabel = null)
     {
         var dialog = new InputDialog
         {
             Title = title
         };
         dialog.FindControl<TextBlock>("PromptText")!.Text = prompt;
-        if (!string.IsNullOrEmpty(defaultValue))
+        var input = dialog.InputTextBox;
+        if (watermark != null) input.Watermark = watermark;
+        if (confirmLabel != null) dialog.ConfirmButton.Content = confirmLabel;
+        if (maxLength > 0)
         {
-            var textBox = dialog.FindControl<TextBox>("InputTextBox");
-            if (textBox != null)
-            {
-                textBox.Text = defaultValue;
-            }
+            input.MaxLength = maxLength;
+            input.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
+            var counter = new TextBlock { Text = $"0/{maxLength}", FontSize = 12, Margin = new Avalonia.Thickness(0, 0, 12, 0),
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Opacity = 0.8 };
+            input.InnerRightContent = counter;
+            input.TextChanged += (_, _) => counter.Text = $"{input.Text?.Length ?? 0}/{maxLength}";
         }
+        input.Text = defaultValue;
 
         await dialog.ShowDialog(owner);
         return dialog._confirmed ? dialog._result : null;
@@ -37,7 +43,7 @@ public partial class InputDialog : Window
     private void OnConfirmClick(object? sender, RoutedEventArgs e)
     {
         var textBox = this.FindControl<TextBox>("InputTextBox");
-        _result = textBox?.Text?.Trim();
+        _result = textBox?.Text?.Trim() ?? "";
         _confirmed = true;
         Close();
     }

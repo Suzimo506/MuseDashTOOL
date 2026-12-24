@@ -1,0 +1,118 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MdModManager.ViewModels" xmlns:models="using:MdModManager.Models"
+             xmlns:i18n="using:MdModManager.Services" xmlns:views="using:MdModManager.Views"
+             xmlns:controls="using:MdModManager.Views.Controls"
+             x:Class="MdModManager.Views.PackSubmissionView" x:DataType="vm:UploadPaneViewModel">
+    <UserControl.Styles>
+        <StyleInclude Source="/Views/Controls/UploadFormStyles.axaml"/>
+        <Style Selector="Button.UploadAction.Primary /template/ ContentPresenter TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+        </Style>
+        <Style Selector="Button.UploadAction.small">
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="Padding" Value="10,6"/>
+        </Style>
+        <Style Selector="TextBlock.field"><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    </UserControl.Styles>
+    <Grid ColumnDefinitions="0.75*,*" ColumnSpacing="16" Margin="0,0,0,4">
+        <Border Classes="UploadPanel" Padding="18">
+            <Grid RowDefinitions="*,Auto" RowSpacing="12">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Spacing="12" Margin="0,0,6,0">
+                        <Border CornerRadius="13" ClipToBounds="True" Height="154" Background="#382437">
+                            <Panel>
+                                <Image Source="/Assets/Scenes/2.png" IsVisible="{Binding !HasDraftCover}" Opacity="0.58" Stretch="UniformToFill"/>
+                                <Image Source="{Binding DraftCover}" Stretch="UniformToFill"/>
+                                <Border>
+                                    <Border.Background><LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                        <GradientStop Offset="0.16" Color="#050C0711"/><GradientStop Offset="1" Color="#E6100B18"/>
+                                    </LinearGradientBrush></Border.Background>
+                                </Border>
+                                <StackPanel VerticalAlignment="Bottom" Margin="16" Spacing="6">
+                                    <Button Classes="UploadAction small" Click="ChooseCover" Background="#EEFFDFEC" Foreground="#722245">
+                                        <Panel>
+                                            <TextBlock IsVisible="{Binding !HasDraftCover}" Foreground="#722245" Text="{Binding [Pack_Pick], Source={x:Static i18n:I18nService.Instance}}"/>
+                                            <TextBlock IsVisible="{Binding HasDraftCover}" Foreground="#722245" Text="{Binding [Pack_Art], Source={x:Static i18n:I18nService.Instance}}"/>
+                                        </Panel>
+                                    </Button>
+                                    <TextBlock Text="{Binding [Pack_Drop], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="White"/>
+                                </StackPanel>
+                            </Panel>
+                        </Border>
+                        <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding [Pack_Title], Source={x:Static i18n:I18nService.Instance}}" Classes="field"/>
+                                <TextBlock Grid.Column="1" Text="{Binding TitleMeter}" Classes="Sub"/>
+                            </Grid>
+                            <TextBox Text="{Binding PackTitle}" MaxLength="100" Watermark="{Binding [Pack_NameHint], Source={x:Static i18n:I18nService.Instance}}"  />
+                        </StackPanel>
+                        <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding [Pack_Description], Source={x:Static i18n:I18nService.Instance}}" Classes="field"/>
+                                <TextBlock Grid.Column="1" Text="{Binding PackMeter}" Classes="Sub"/>
+                            </Grid>
+                            <TextBox Text="{Binding PackIntro}" MaxLength="100" Watermark="{Binding [Pack_Optional], Source={x:Static i18n:I18nService.Instance}}" TextWrapping="Wrap" MinHeight="66" MaxHeight="90" VerticalContentAlignment="Top"/>
+                        </StackPanel>
+                        <TextBlock Classes="Sub" Text="{Binding [Pack_ReviewHint], Source={x:Static i18n:I18nService.Instance}}"/>
+                    </StackPanel>
+                </ScrollViewer>
+                <Button Grid.Row="1" Classes="UploadAction Primary" HorizontalAlignment="Stretch" Command="{Binding SendPackCommand}"
+                        IsEnabled="{Binding CanSendPack}" Content="{Binding [Pack_Send], Source={x:Static i18n:I18nService.Instance}}"/>
+            </Grid>
+        </Border>
+        <Border Grid.Column="1" Classes="UploadPanel" Padding="20">
+            <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="12">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                    <TextBlock Classes="Heading" VerticalAlignment="Center" Text="{Binding [Pack_Songs], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding TrackMeter}" FontWeight="Bold" Foreground="{DynamicResource SvgIconBrush}"/>
+                    <Button Grid.Column="2" Classes="UploadAction small Primary" Command="{Binding UploadTrackCommand}"
+                            Content="{Binding [Pack_Upload], Source={x:Static i18n:I18nService.Instance}}"/>
+                </Grid>
+                <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBox Text="{Binding PackQuery}" Watermark="{Binding [Pack_Find], Source={x:Static i18n:I18nService.Instance}}" MaxLength="80">
+                        <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding FindSongCommand}"/></TextBox.KeyBindings>
+                    </TextBox>
+                    <Button Grid.Column="1" Classes="UploadAction" Content="{Binding [Pack_Search], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding FindSongCommand}"/>
+                </Grid>
+                <Grid Grid.Row="2">
+                    <TextBlock Classes="Sub" IsVisible="{Binding !ShowingMatches}" Text="{Binding [Pack_Limit], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <Button Classes="UploadAction small" IsVisible="{Binding ShowingMatches}" Content="{Binding [Pack_Close], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding DoneSearchingCommand}"/>
+                </Grid>
+                <StackPanel Grid.Row="3" Spacing="12" IsVisible="{Binding EmptyPack}" VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <PathIcon Data="M5 4L20 1V16A4 4 0 1 1 18 12.54V6L7 8V19A4 4 0 1 1 5 15.54Z" Width="48" Height="48" Foreground="{DynamicResource SvgIconBrush}" Opacity="0.65"/>
+                    <TextBlock Classes="Sub" TextAlignment="Center" Text="{Binding [Pack_Start], Source={x:Static i18n:I18nService.Instance}}"/>
+                </StackPanel>
+                <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="False">
+                    <ItemsControl ItemsSource="{Binding PackRows}" Margin="0,0,2,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:TimingZoneChart">
+                                <Grid Loaded="RevealAddedTrack" ColumnDefinitions="52,*,Auto" ColumnSpacing="12" Margin="0,7">
+                                    <Border Width="52" Height="52" CornerRadius="9" ClipToBounds="True">
+                                        <controls:ZoneImage Url="{Binding DisplayCoverSource}" Stretch="UniformToFill"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" MaxLines="1" ToolTip.Tip="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Uid, StringFormat='#{0}'}" Classes="Sub"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="2" Classes="UploadAction small" VerticalAlignment="Center" IsVisible="{Binding $parent[views:PackSubmissionView].((vm:UploadPaneViewModel)DataContext).ShowingMatches}"
+                                            Content="{Binding [Pack_AddExisting], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding $parent[views:PackSubmissionView].((vm:UploadPaneViewModel)DataContext).IncludeSongCommand}" CommandParameter="{Binding}"/>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="5" IsVisible="{Binding !$parent[views:PackSubmissionView].((vm:UploadPaneViewModel)DataContext).ShowingMatches}">
+                                        <Button Classes="UploadAction small" ToolTip.Tip="{Binding [Pack_Up], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding $parent[views:PackSubmissionView].((vm:UploadPaneViewModel)DataContext).EarlierCommand}" CommandParameter="{Binding}">
+                                            <PathIcon Data="M1 10L7 4L13 10L11 12L7 8L3 12Z" Width="12" Height="9"/>
+                                        </Button>
+                                        <Button Classes="UploadAction small" ToolTip.Tip="{Binding [Pack_Down], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding $parent[views:PackSubmissionView].((vm:UploadPaneViewModel)DataContext).LaterCommand}" CommandParameter="{Binding}">
+                                            <PathIcon Data="M1 4L7 10L13 4L11 2L7 6L3 2Z" Width="12" Height="9"/>
+                                        </Button>
+                                        <Button Classes="UploadAction small" ToolTip.Tip="{Binding [Pack_Remove], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding $parent[views:PackSubmissionView].((vm:UploadPaneViewModel)DataContext).ExcludeSongCommand}" CommandParameter="{Binding}">
+                                            <PathIcon Data="M1 6H13V8H1Z" Width="12" Height="2"/>
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,0 +1,41 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style Selector="ItemsControl.tagList">
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.chartTag">
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource CardTextSubBrush}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Margin" Value="0,3,7,3"/>
+        <Setter Property="Padding" Value="11,4"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" CornerRadius="16" BorderThickness="1"
+                        BorderBrush="{TemplateBinding BorderBrush}" Padding="{TemplateBinding Padding}" MinHeight="28">
+                    <TextBlock VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="{TemplateBinding FontSize}"
+                               Foreground="{TemplateBinding Foreground}" Text="{TemplateBinding Content}"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.chartTag.detail">
+        <Setter Property="BorderBrush" Value="{Binding Foreground, RelativeSource={RelativeSource Self}}"/>
+        <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+    </Style>
+    <Style Selector="Button.chartTag.chosen">
+        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/>
+    </Style>
+    <Style Selector="Button.chartTag:pointerover, Button.chartTag:focus-visible">
+        <Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+    </Style>
+    <Style Selector="Button.chartTag:disabled"><Setter Property="Opacity" Value="0.42"/></Style>
+</Styles>

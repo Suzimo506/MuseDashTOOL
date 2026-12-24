@@ -26,10 +26,25 @@ public sealed class ReplayInfo : ObservableObject
     public string FilePath { get; init; } = "";
     public long FileSize { get; init; }
     internal ReplayCardInfo? Card { get; init; }
+    public bool CanWithdraw { get; init; }
+    public string Uploader { get; init; } = "";
+    public string? UploaderProfile { get; init; }
+    public AvatarRef? UploaderPortrait { get; init; }
+    public bool HasUploader => Uploader.Length > 0;
+    public bool HasProfile => UploaderProfile is { Length: 32 or 64 } && UploaderProfile.All(char.IsAsciiHexDigit);
+    public string Level => string.IsNullOrWhiteSpace(Card?.Chart?.Level) ? "—" : Card.Chart.Level;
+    public string DifficultyLabel => Card?.Difficulty switch
+    {
+        1 => "Easy", 2 => "Hard", 3 => "Master", 4 => "Hidden", 5 => "Extra", _ => ""
+    };
+    public string Composer => Card?.Chart?.Composer ?? "";
+    public string RecordedMinute => Card?.RecordedAtUtc.ToLocalTime().ToString("yyyy-MM-dd  HH:mm") ?? "";
+    public string FileDetails => $"{Recorded}  ·  {SizeText}";
     public string Error { get; init; } = "";
     public bool IsValid => Card != null;
     public IImage? Avatar => Card == null ? null : GameArtwork.Character(Card.CharacterIndex);
     public IImage? Elfin => Card == null ? null : GameArtwork.Elfin(Card.ElfinIndex);
+    public bool CanUpload => OfficialUid != null && string.IsNullOrEmpty(Card?.Chart?.CustomChartMd5);
     public string? OfficialUid => Card is { } card && card.Chart?.IsCustom != true &&
         ChartSelectionRules.IsRecommendableOfficialUid(card.ChartUid) ? card.ChartUid : null;
     public string Title => string.IsNullOrWhiteSpace(Card?.Chart?.Title) ? Path.GetFileNameWithoutExtension(FilePath) : Card.Chart.Title;
@@ -38,6 +53,10 @@ public sealed class ReplayInfo : ObservableObject
     public string Accuracy => Card == null ? "—" : Card.Result.AccuracyPercent == 100f
         ? "100.00%" : $"{Math.Min(Card.Result.AccuracyPercent, 99.99f):F2}%";
     public string Score => Card == null ? "—" : Card.Result.Score.ToString("N0");
+    public string SheetCredit => string.Join("   ·   ", new[] {
+        string.IsNullOrWhiteSpace(Card?.Chart?.Bpm) ? "" : $"BPM {Card.Chart.Bpm}",
+        Card?.Chart?.Charter ?? ""
+    }.Where(s => !string.IsNullOrWhiteSpace(s)));
     public string ChartDetails => Card == null ? "" : string.Join(" · ", new[]
     {
         $"{L("Replay_Difficulty")} {Card.Difficulty}",
@@ -55,9 +74,12 @@ public sealed class ReplayInfo : ObservableObject
 
     public int Perfect => Card?.Result.Perfect ?? 0;
     public int Great => Card?.Result.Great ?? 0;
+    public int Early => Card?.Result.Early ?? 0;
+    public int Late => Card?.Result.Late ?? 0;
     public int Miss => Card?.Result.Miss ?? 0;
     public int MaxCombo => Card?.Result.MaxCombo ?? 0;
-    public string Judgements => Card == null ? "" : $"Perfect {Card.Result.Perfect} · Great {Card.Result.Great} · Miss {Card.Result.Miss} · Max Combo {Card.Result.MaxCombo}";
+    public string HitBreakdown => Card == null ? "" : $"Perfect {Perfect} · Great {Great} · Miss {Miss} · Early {Early} · Late {Late}";
+    public string Judgements => Card == null ? "" : $"{HitBreakdown} · Max Combo {MaxCombo}";
     public string ResultBadge => Card == null || !Card.Cleared ? "" :
         Card.Result.AccuracyPercent == 100f ? (Card.Result.Early == 0 && Card.Result.Late == 0 ? "TP" : "AP") :
         Card.Result.Miss == 0 ? "FC" : "";

@@ -1,0 +1,251 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:MdModManager.ViewModels" xmlns:models="using:MdModManager.Models"
+    xmlns:i18n="using:MdModManager.Services" xmlns:controls="using:MdModManager.Views.Controls"
+    x:Class="MdModManager.Views.CreatorPacksView" x:DataType="vm:CreatorViewModel">
+    <UserControl.Styles>
+        <StyleInclude Source="/Views/Controls/UploadFormStyles.axaml"/>
+        <Style Selector="Button.pick">
+            <Setter Property="Template"><ControlTemplate>
+                <ContentPresenter Background="Transparent" HorizontalContentAlignment="Stretch" Content="{TemplateBinding Content}"/>
+            </ControlTemplate></Setter>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Border.tile">
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="CornerRadius" Value="12"/>
+        </Style>
+        <Style Selector="Button.pick:pointerover Border.tile, Button.pick:focus-visible Border.tile">
+            <Setter Property="BorderBrush" Value="#94FFFFFF"/>
+            <Setter Property="Background" Value="#20FFFFFF"/>
+        </Style>
+        <Style Selector="Button.pick.active Border.tile">
+            <Setter Property="BorderBrush" Value="#FF80AC"/>
+            <Setter Property="Background" Value="#19FF87B2"/>
+        </Style>
+        <Style Selector="Button.pick:pressed Border.tile">
+            <Setter Property="Background" Value="#36FF87B2"/>
+        </Style>
+        <Style Selector="Border.trackFace">
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+        </Style>
+        <Style Selector="Button.track:pointerover Border.trackFace, Button.track:focus-visible Border.trackFace">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+        <Style Selector="Button.track:pressed Border.trackFace">
+            <Setter Property="Background" Value="#55F46B9E"/>
+        </Style>
+        <Style Selector="TextBlock.viewHint">
+            <Setter Property="Opacity" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+        <Style Selector="Button.track:pointerover TextBlock.viewHint, Button.track:focus-visible TextBlock.viewHint">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+        <Style Selector="Button.track:pointerover TextBlock.trackTitle, Button.track:focus-visible TextBlock.trackTitle">
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+        <Style Selector="Button.UploadAction:not(.step)">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Frame" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                        <ContentPresenter Content="{TemplateBinding Content}" Padding="{TemplateBinding Padding}"
+                                          Foreground="{TemplateBinding Foreground}" HorizontalContentAlignment="Center"
+                                          VerticalContentAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.UploadAction.Primary /template/ ContentPresenter TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+        </Style>
+        <Style Selector="Button.UploadAction:not(.Primary):not(.step):pointerover /template/ Border#Frame">
+            <Setter Property="Background" Value="#48F476A9"/>
+        </Style>
+        <Style Selector="Button.UploadAction:pressed">
+            <Setter Property="Opacity" Value="0.65"/>
+        </Style>
+        <Style Selector="Button.step:pointerover /template/ Border#Frame, Button.step:focus-visible /template/ Border#Frame">
+            <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+        <Style Selector="Button.step.danger:pointerover /template/ Border#Frame">
+            <Setter Property="Background" Value="#DB4057"/>
+        </Style>
+        <Style Selector="Button.step:pointerover PathIcon, Button.step:focus-visible PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+        </Style>
+        <Style Selector="Button.step:disabled">
+            <Setter Property="Opacity" Value="0.32"/>
+            <Setter Property="Cursor" Value="Arrow"/>
+        </Style>
+        <Style Selector="Button.step">
+            <Setter Property="Width" Value="42"/>
+            <Setter Property="Height" Value="52"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent">
+                        <Border Name="Frame" Background="{TemplateBinding Background}" Margin="2,6" CornerRadius="10">
+                            <ContentPresenter Content="{TemplateBinding Content}" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+                        </Border>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+    </UserControl.Styles>
+    <Grid ColumnDefinitions="0.36*,*" ColumnSpacing="16" Margin="0,10,0,2">
+        <Grid RowDefinitions="Auto,*" RowSpacing="10">
+            <StackPanel Orientation="Horizontal" Spacing="10" Margin="4,0">
+                <TextBlock Text="{Binding [Pack_My], Source={x:Static i18n:I18nService.Instance}}" FontWeight="Bold" FontSize="16"/>
+                <TextBlock Text="{Binding Maintained.Count}" Foreground="{DynamicResource SvgIconBrush}" FontWeight="Bold"/>
+            </StackPanel>
+            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="False">
+                <ItemsControl ItemsSource="{Binding Maintained}" Margin="0,0,2,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ZonePackCard">
+                            <Button Classes="pick" Classes.active="{Binding Selected}" Margin="0,0,0,8" ClickMode="Press" AutomationProperties.Name="{Binding Title}"
+                                    Command="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).PickPackCommand}" CommandParameter="{Binding}">
+                                <Panel Height="86" IsHitTestVisible="False">
+                                    <Border CornerRadius="12" ClipToBounds="True">
+                                        <controls:PackBackground/>
+                                    </Border>
+                                    <Grid ColumnDefinitions="76,*" Margin="6,0,12,0" ColumnSpacing="6">
+                                        <Viewbox Width="66" Height="66"><controls:PackStack/></Viewbox>
+                                        <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}" Foreground="White" FontSize="14" FontWeight="Bold"
+                                                       MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding TrackLabel}" Foreground="#FFD4E5" FontSize="12"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Border Classes="tile"/>
+                                </Panel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+        <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*" RowSpacing="10" IsVisible="{Binding HasPack}">
+            <Grid.IsEnabled>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="!LoadingTracks"/><Binding Path="!TracksFailed"/>
+                </MultiBinding>
+            </Grid.IsEnabled>
+            <Border MinHeight="100" CornerRadius="14" ClipToBounds="True" Background="{DynamicResource CardBgBrush}">
+                <Panel>
+                    <controls:PackBackground DataContext="{Binding ActivePack}"/>
+                    <Border ClipToBounds="True"><Border.Background><ImageBrush Source="{Binding PendingImage}" Stretch="UniformToFill" Opacity="0.58"/></Border.Background></Border>
+                    <Grid ColumnDefinitions="100,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" Margin="12,6">
+                        <Viewbox Width="92" Height="86"><controls:PackStack DataContext="{Binding ActivePack}"/></Viewbox>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
+                            <TextBlock Text="{Binding ActivePack.Title}" Foreground="White" FontSize="18" FontWeight="Bold"
+                                       TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Border Width="25" Height="25" CornerRadius="13" ClipToBounds="True" Background="#963E6D"
+                                        BorderBrush="#FFFFDBE7" BorderThickness="1">
+                                    <Panel>
+                                        <TextBlock Text="{Binding ActivePack.Initial}" Foreground="White" FontWeight="Bold"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <controls:CommunityAvatar Portrait="{Binding ActivePack.Portrait}" Stretch="UniformToFill"/>
+                                    </Panel>
+                                </Border>
+                                <TextBlock VerticalAlignment="Center" Text="{Binding [Pack_Maintainer], Source={x:Static i18n:I18nService.Instance}}" Foreground="#EADFEA" FontSize="13"/>
+                                <TextBlock VerticalAlignment="Center" Text="{Binding ActivePack.Maintainer}" Foreground="#FFBBD8" FontSize="13" FontWeight="Bold"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="3" IsVisible="{Binding Managing}">
+                            <Button Classes="UploadAction" Click="ChooseArt" HorizontalAlignment="Stretch" Content="{Binding [Pack_Art], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <CheckBox IsVisible="{Binding HasSeries}" IsChecked="{Binding ReplaceSeries}" Foreground="White" FontSize="12"
+                                      Content="{Binding [Pack_Series], Source={x:Static i18n:I18nService.Instance}}"/>
+                        </StackPanel>
+                        <Grid Grid.Row="1" Grid.ColumnSpan="3" ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="2,3,2,6" IsVisible="{Binding Managing}">
+                            <TextBox Text="{Binding PackDescription}" FontSize="14" TextWrapping="Wrap" MaxHeight="68"
+                                     Watermark="{Binding [Pack_Optional], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <TextBlock Grid.Column="1" Text="{Binding DescriptionMeter}" ToolTip.Tip="{Binding [Pack_EditHint], Source={x:Static i18n:I18nService.Instance}}" Foreground="White" VerticalAlignment="Center" FontSize="12"/>
+                        </Grid>
+                        <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Text="{Binding ActivePack.Description}" Margin="10,0,10,8"
+                                   Foreground="White" FontStyle="Italic" TextWrapping="Wrap" LineHeight="21">
+                            <TextBlock.IsVisible><MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="!Managing"/><Binding Path="ActivePack.Description" Converter="{x:Static StringConverters.IsNotNullOrEmpty}"/>
+                            </MultiBinding></TextBlock.IsVisible>
+                        </TextBlock>
+                    </Grid>
+                </Panel>
+            </Border>
+            <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6" IsVisible="{Binding Managing}">
+                <TextBox Text="{Binding TrackQuery}" MaxLength="80" Watermark="{Binding [Pack_Find], Source={x:Static i18n:I18nService.Instance}}">
+                    <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding SearchTrackCommand}"/></TextBox.KeyBindings>
+                </TextBox>
+                <Button Grid.Column="1" Classes="UploadAction tab" Command="{Binding SearchTrackCommand}" Content="{Binding [Pack_Search], Source={x:Static i18n:I18nService.Instance}}"/>
+                <Button Grid.Column="2" Classes="UploadAction tab" IsEnabled="{Binding Dirty}" Command="{Binding ResetPackCommand}" Content="{Binding [Pack_Reset], Source={x:Static i18n:I18nService.Instance}}"/>
+                <Button Grid.Column="3" Classes="UploadAction" IsEnabled="{Binding Dirty}" Command="{Binding SavePackCommand}" Content="{Binding [Pack_Save], Source={x:Static i18n:I18nService.Instance}}"/>
+            </Grid>
+            <Border Grid.Row="2" x:Name="TrackArea" DragDrop.AllowDrop="{Binding Managing}"
+                    Background="{DynamicResource CardBgBrush}" CornerRadius="13" Padding="12,8,8,6">
+                <Grid RowDefinitions="Auto,*" RowSpacing="6">
+                    <DockPanel LastChildFill="True">
+                        <Button DockPanel.Dock="Right" Classes="UploadAction Primary" Padding="14,7" MinHeight="36" IsVisible="{Binding Managing}"
+                                ClickMode="Press" Command="{Binding UploadTrackCommand}" Content="{Binding [Pack_Upload], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <TextBlock DockPanel.Dock="Right" IsVisible="{Binding Managing}" VerticalAlignment="Center" Margin="8,0,12,0"
+                                   FontSize="12" Foreground="{DynamicResource CardTextSubBrush}" Text="{Binding [Pack_DropTrack], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center" IsVisible="{Binding !Finding}" Margin="4,4">
+                            <TextBlock FontWeight="Bold" Text="{Binding [Pack_Songs], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <TextBlock Text="{Binding PackSongs.Count}" Foreground="{DynamicResource SvgIconBrush}"/>
+                            <TextBlock Text="{Binding TrackMinimum}" IsVisible="{Binding Managing}" VerticalAlignment="Center"
+                                       FontSize="12" Foreground="{DynamicResource CardTextSubBrush}"/>
+                        </StackPanel>
+                        <Button Classes="UploadAction tab" IsVisible="{Binding Finding}" Content="{Binding [Pack_Close], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding CloseSearchCommand}"/>
+                    </DockPanel>
+                    <ProgressBar Height="2" VerticalAlignment="Bottom" IsIndeterminate="True" IsHitTestVisible="False"
+                                 Foreground="{DynamicResource SvgIconBrush}" IsVisible="{Binding SearchTrackCommand.IsRunning}"/>
+                    <ScrollViewer x:Name="SongScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="False">
+                        <ItemsControl x:Name="SongList" ItemsSource="{Binding DisplaySongs}" Margin="0,0,2,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:TimingZoneChart">
+                                    <Grid Loaded="RevealAddedTrack" ColumnDefinitions="*,Auto">
+                                        <Button Classes="pick track" ClickMode="Press" Click="ShowTrack" AutomationProperties.Name="{Binding Title}"
+                                                AutomationProperties.HelpText="{Binding [Assets_View], Source={x:Static i18n:I18nService.Instance}}">
+                                            <Border Classes="trackFace" Padding="6,4,12,4">
+                                                <Grid ColumnDefinitions="42,*,Auto" ColumnSpacing="12" IsHitTestVisible="False">
+                                                    <Border CornerRadius="8" ClipToBounds="True" Width="42" Height="42">
+                                                        <controls:ZoneImage Url="{Binding DisplayCoverSource}" Stretch="UniformToFill"/>
+                                                    </Border>
+                                                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                                        <TextBlock Classes="trackTitle" Text="{Binding Title}" FontWeight="SemiBold" MaxLines="1" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Text="{Binding Uid, StringFormat='#{0}'}" FontSize="12" Foreground="{DynamicResource CardTextSubBrush}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
+                                                        <TextBlock Classes="viewHint" Text="{Binding [Assets_View], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" FontWeight="SemiBold"/>
+                                                        <PathIcon Data="M1 2L3 0L11 8L3 16L1 14L7 8Z" Width="8" Height="13" Foreground="{DynamicResource SvgIconBrush}"/>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </Button>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).EditingTracks}">
+                                            <Button Classes="UploadAction step" ClickMode="Press" Command="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).MoveUpCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding [Pack_Up], Source={x:Static i18n:I18nService.Instance}}"><PathIcon Data="M1 9L8 2L15 9L13 11L8 6L3 11Z" Width="12" Height="12"/></Button>
+                                            <Button Classes="UploadAction step" ClickMode="Press" Command="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).MoveDownCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding [Pack_Down], Source={x:Static i18n:I18nService.Instance}}"><PathIcon Data="M1 2L8 9L15 2L13 0L8 5L3 0Z" Width="12" Height="12"/></Button>
+                                            <Button Classes="UploadAction step danger" Command="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).RemoveSongCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding [Pack_Remove], Source={x:Static i18n:I18nService.Instance}}"><PathIcon Data="M2 0L8 6L14 0L16 2L10 8L16 14L14 16L8 10L2 16L0 14L6 8L0 2Z" Width="12" Height="12"/></Button>
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Classes="UploadAction" IsVisible="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).Finding}"
+                                                Command="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).AddSongCommand}" CommandParameter="{Binding}"
+                                                Content="{Binding [Pack_AddExisting], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,145,0,0" Spacing="10">
+            <ProgressBar IsVisible="{Binding LoadingTracks}" IsIndeterminate="True" Width="136" Height="3" Foreground="{DynamicResource SvgIconBrush}"/>
+            <Button Classes="UploadAction" IsVisible="{Binding TracksFailed}" Command="{Binding PickPackCommand}" CommandParameter="{Binding ActivePack}"
+                    Content="{Binding [Pack_Retry], Source={x:Static i18n:I18nService.Instance}}"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

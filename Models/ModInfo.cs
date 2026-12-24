@@ -15,6 +15,9 @@ public class ModInfo
 
     [JsonPropertyName("author")]
     public string Author { get; set; } = "";
+    public string? Uploader { get; set; }
+    public string? UploaderProfile { get; set; }
+    [JsonIgnore] public AvatarRef? UploaderPortrait { get; set; }
 
     [JsonPropertyName("fileName")]
     public string FileName { get; set; } = "";
@@ -47,6 +50,12 @@ public class ModInfo
 
     [JsonPropertyName("sha256")]
     public string SHA256 { get; set; } = "";
+
+    [JsonPropertyName("deprecated")]
+    public bool? Deprecated { get; set; }
+
+    [JsonPropertyName("deprecationReason")]
+    public string? DeprecationReason { get; set; }
 
     /// <summary>来源：Gitee / Mirror</summary>
     public string Source { get; set; } = "Gitee";

@@ -30,8 +30,11 @@ public partial class IncompatibleModDialog : Window
             contentControl.IsHitTestVisible = false;
         }
 
-        this.Show();
-        await tcs.Task;
+        using (DialogScrim.Dim(owner))
+        {
+            this.Show();
+            await tcs.Task;
+        }
 
         if (owner != null)
         {

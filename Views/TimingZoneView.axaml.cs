@@ -6,41 +6,128 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using MdModManager.Models;
+using MdModManager.ViewModels;
 
 namespace MdModManager.Views;
 
 public partial class TimingZoneView : UserControl
 {
-    public TimingZoneView() => InitializeComponent();
+    private CancellationTokenSource? _transition;
+    private static readonly StyledProperty<double> RevealProperty =
+        AvaloniaProperty.Register<TimingZoneView, double>("Reveal", 1d);
 
-    private static Animation Turn(double from, double to, Easing easing) => new()
+    public TimingZoneView()
     {
-        Duration = TimeSpan.FromMilliseconds(145),
-        Easing = easing,
-        Children =
+        InitializeComponent();
+        SinglesList.PropertyChanged += (_, e) =>
         {
-            new KeyFrame { Cue = new Cue(0), Setters = { new Setter(ScaleTransform.ScaleXProperty, from) } },
-            new KeyFrame { Cue = new Cue(1), Setters = { new Setter(ScaleTransform.ScaleXProperty, to) } }
-        }
-    };
+            if (e.Property == ItemsControl.ItemsSourceProperty && e.NewValue is IList<TimingZoneChart> { Count: > 0 })
+                SinglesScroll.ScrollToHome();
+        };
+        var artwork = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(3) };
+        artwork.Tick += (_, _) =>
+        {
+            if (IsEffectivelyVisible && TopLevel.GetTopLevel(this) is Window { IsActive: true } &&
+                DataContext is TimingZoneViewModel { IsPacks: true } vm)
+                _ = vm.CheckArtworkAsync();
+        };
+        Loaded += (_, _) => artwork.Start();
+        Unloaded += (_, _) => { artwork.Stop(); _transition?.Cancel(); };
+        PackHeader.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && !PackHeader.IsVisible) _transition?.Cancel();
+        };
+    }
 
-    private async void OnFlipClick(object? sender, RoutedEventArgs e)
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
-        if (sender is not Button { Content: Panel { Children: [Grid front, Grid back] } } button ||
-            button.FindAncestorOfType<Border>() is not { Parent: Border surface } card ||
-            card.Classes.Contains("Turning")) return;
-        e.Handled = true;
-        card.Classes.Add("Turning");
-        var animate = SponsorMotion.MotionEnabled;
+        base.OnPropertyChanged(change);
+        if (change.Property != RevealProperty) return;
+        var progress = GetValue(RevealProperty);
+        // Reveal the fully laid out text without stretching glyphs or wrapping them again.
+        if (progress >= 1) PackText.Clip = null;
+        else
+        {
+            var clip = (RectangleGeometry)(PackText.Clip ??= new RectangleGeometry());
+            clip.Rect = new Rect(0, 0, PackText.Bounds.Width * progress, PackText.Bounds.Height);
+        }
+    }
+    public event Action? Back;
+    private void GoBack(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => Back?.Invoke();
+
+    private void OpenChart(TimingZoneChart chart) => Details.Open(chart, ChartList);
+
+    private async void OpenFilters(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not TimingZoneViewModel vm || TopLevel.GetTopLevel(this) is not Window owner) return;
+        if (vm.IsLobby) { vm.ToggleLobbyFilters(); return; }
+        var dialog = new ZoneFilterDialog(vm.Filter);
+        var result = await dialog.ShowDialog<ZoneFilter?>(owner);
+        if (result != null && IsLoaded && DataContext == vm) await vm.ApplyZoneFilterAsync(result);
+    }
+
+    private async void OpenPack(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: ZonePackCard card } button ||
+            DataContext is not TimingZoneViewModel vm) return;
+
+        _transition?.Cancel();
+        using var motion = new CancellationTokenSource();
+        _transition = motion;
         try
         {
-            if (animate) await Turn(1, 0.03, new CubicEaseIn()).RunAsync(surface);
-            back.IsVisible = !back.IsVisible;
-            // 保留正面布局，避免翻面改变行高。底部操作区始终可用。
-            front.Opacity = back.IsVisible ? 0 : 1;
-            front.IsHitTestVisible = !back.IsVisible;
-            if (animate) await Turn(0.03, 1, new CubicEaseOut()).RunAsync(surface);
+            var start = button.GetVisualDescendants().OfType<ContentControl>()
+                .FirstOrDefault(c => c.Name == "CardSleeve")?.TranslatePoint(default, this);
+            var loading = vm.OpenPackAsync(card);
+            TrackScroll.Offset = default;
+            UpdateLayout();
+            if (SponsorMotion.MotionEnabled && start is { } from && PackArtwork.TranslatePoint(default, this) is { } to)
+            {
+                // Keep the tracks independent of the header animation; suppress brief loading hints.
+                PackStatus.Opacity = 0;
+                SetValue(RevealProperty, 0d);
+                var move = new Animation
+                {
+                    Duration = TimeSpan.FromMilliseconds(Math.Clamp(double.Hypot(from.X - to.X, from.Y - to.Y) * 0.32, 120, 280)),
+                    Easing = new CubicEaseOut(),
+                    Children =
+                    {
+                        new KeyFrame { Cue = new Cue(0), Setters = {
+                            new Setter(TranslateTransform.XProperty, from.X - to.X),
+                            new Setter(TranslateTransform.YProperty, from.Y - to.Y) } },
+                        new KeyFrame { Cue = new Cue(1), Setters = {
+                            new Setter(TranslateTransform.XProperty, 0d),
+                            new Setter(TranslateTransform.YProperty, 0d) } }
+                    }
+                };
+                await move.RunAsync(PackArtwork, motion.Token);
+                motion.Token.ThrowIfCancellationRequested();
+                var reveal = new Animation
+                {
+                    Duration = TimeSpan.FromMilliseconds(210), Easing = new CubicEaseOut(),
+                    Children =
+                    {
+                        new KeyFrame { Cue = new Cue(0), Setters = { new Setter(RevealProperty, 0d) } },
+                        new KeyFrame { Cue = new Cue(1), Setters = { new Setter(RevealProperty, 1d) } }
+                    }
+                };
+                await reveal.RunAsync(this, motion.Token);
+                motion.Token.ThrowIfCancellationRequested();
+                SetValue(RevealProperty, 1d);
+                PackStatus.Opacity = 1;
+            }
+            await loading;
         }
-        finally { card.Classes.Remove("Turning"); }
+        catch (OperationCanceledException) when (motion.IsCancellationRequested) { }
+        finally
+        {
+            if (_transition == motion)
+            {
+                SetValue(RevealProperty, 1d);
+                PackStatus.Opacity = 1;
+                _transition = null;
+            }
+        }
     }
 }

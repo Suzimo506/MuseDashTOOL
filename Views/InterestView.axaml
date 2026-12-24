@@ -1,0 +1,151 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MdModManager.ViewModels" xmlns:i18n="using:MdModManager.Services"
+             xmlns:controls="using:MdModManager.Views.Controls"
+             x:Class="MdModManager.Views.InterestView" x:DataType="vm:InterestViewModel">
+    <UserControl.Resources>
+        <DataTemplate x:Key="InterestRow" x:DataType="vm:InterestValue">
+            <Grid ColumnSpacing="14" VerticalAlignment="Center">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="InterestLabel"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock MinWidth="86" MaxWidth="128" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" Text="{Binding Label}" FontSize="14"/>
+                <ItemsControl Grid.Column="1" ItemsSource="{Binding Scores}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Rows="1" Columns="5"/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:InterestScore">
+                            <Button Classes="score" Classes.filled="{Binding Filled}" Classes.chosen="{Binding Selected}"
+                                    Command="{Binding ChooseCommand}" Content="{Binding Points}" AutomationProperties.Name="{Binding Caption}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <StyleInclude Source="/Views/Controls/ChartTagStyles.axaml"/>
+        <Style Selector="ItemsControl.bars">
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate><UniformGrid Columns="1"/></ItemsPanelTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.score">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="2,2"/>
+            <Setter Property="MinHeight" Value="26"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{DynamicResource ControlBgBrush}" CornerRadius="6" BorderThickness="1" BorderBrush="Transparent" Name="Cell">
+                        <Panel>
+                            <Border CornerRadius="5" Name="Fill" Background="{TemplateBinding Foreground}" Opacity="0"/>
+                            <TextBlock Name="Number" HorizontalAlignment="Center" Foreground="{DynamicResource CardTextSubBrush}" FontSize="14" FontWeight="SemiBold" Text="{TemplateBinding Content}"/>
+                        </Panel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ItemsControl.music Button.score"><Setter Property="Foreground" Value="#7CD9FF"/></Style>
+        <Style Selector="ItemsControl.effects Button.score"><Setter Property="Foreground" Value="#FFCB71"/></Style>
+        <Style Selector="Button.score.filled /template/ Border#Fill"><Setter Property="Opacity" Value="0.24"/></Style>
+        <Style Selector="Button.score.chosen /template/ Border#Fill"><Setter Property="Opacity" Value="1"/></Style>
+        <Style Selector="Button.score.filled /template/ TextBlock#Number"><Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}"/></Style>
+        <Style Selector="Button.score.chosen /template/ TextBlock#Number"><Setter Property="Foreground" Value="#16131B"/></Style>
+        <Style Selector="Button.score:pointerover /template/ Border#Cell, Button.score:focus-visible /template/ Border#Cell">
+            <Setter Property="BorderBrush" Value="{Binding $parent[Button].Foreground}"/>
+        </Style>
+        <Style Selector="TextBlock.groupTitle">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Margin" Value="0,9,0,3"/>
+        </Style>
+        <Style Selector="Border.UploadPanel">
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
+            <Setter Property="Padding" Value="24,20"/>
+        </Style>
+    </UserControl.Styles>
+    <Grid RowDefinitions="Auto,*" RowSpacing="18">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="12">
+            <Button Theme="{StaticResource ZoneBackButton}" Command="{Binding BackCommand}" Content="{Binding BackLabel}"/>
+            <TextBlock Grid.Column="1" FontSize="24" FontWeight="Bold" Text="{Binding [Interest_Title], Source={x:Static i18n:I18nService.Instance}}"/>
+            <Panel Grid.Column="2" VerticalAlignment="Center">
+                <TextBlock Classes="Sub" Text="{Binding [Interest_Local], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding !Status.Length}"/>
+                <TextBlock Classes="Sub" Text="{Binding Status}" Foreground="{DynamicResource SvgIconBrush}" TextWrapping="Wrap"/>
+            </Panel>
+            <Button Grid.Column="3" Classes="UploadAction tab" Command="{Binding ResetCommand}" Content="{Binding [Interest_Reset], Source={x:Static i18n:I18nService.Instance}}"/>
+            <Button Grid.Column="4" Classes="UploadAction Primary" MinWidth="86" Command="{Binding SaveCommand}" IsEnabled="{Binding Dirty}">
+                <TextBlock Foreground="{DynamicResource SvgIconContrastBrush}" Text="{Binding [Draft_Save], Source={x:Static i18n:I18nService.Instance}}"/>
+            </Button>
+        </Grid>
+        <Grid Grid.Row="1" ColumnDefinitions="*,1.1*" ColumnSpacing="16">
+                <Border Classes="UploadPanel">
+                    <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="6">
+                        <TextBlock Classes="Heading" Text="{Binding [Interest_Radar], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <TextBlock Grid.Row="1" Classes="Sub" TextWrapping="Wrap" Text="{Binding History}"/>
+                        <Panel Grid.Row="2" Margin="0,6">
+                            <controls:InterestRadar Axes="{Binding Axes}" Accent="{DynamicResource SvgIconBrush}"/>
+                            <ItemsControl ItemsSource="{Binding Axes}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><controls:InterestLabels/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PerformanceAxis">
+                                        <StackPanel Spacing="2" ToolTip.Tip="{Binding Hint}" Background="Transparent">
+                                            <TextBlock Text="{Binding Label}" FontSize="14" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Display}" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource SvgIconBrush}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Panel>
+                        <Border Grid.Row="3" Padding="0,12,0,0" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ShellOutlineBrush}">
+                            <StackPanel>
+                                <TextBlock Classes="Sub" Text="{Binding HistoryDetail}" TextWrapping="Wrap"/>
+                                <CheckBox Margin="0,14,0,0" IsChecked="{Binding UseReplays, Mode=TwoWay}" Foreground="{DynamicResource CardTextMainBrush}"
+                                          Content="{Binding [Interest_Replays], Source={x:Static i18n:I18nService.Instance}}"/>
+                                <TextBlock Classes="Sub" TextWrapping="Wrap" Text="{Binding [Interest_ReplayHint], Source={x:Static i18n:I18nService.Instance}}"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Border>
+                <Border Grid.Column="1" Classes="UploadPanel">
+                    <Grid RowDefinitions="Auto,Auto,*" Grid.IsSharedSizeScope="True">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="Heading" VerticalAlignment="Center" Text="{Binding [Interest_Bars], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <Button Grid.Column="1" Classes="UploadAction tab" Command="{Binding CustomizeCommand}" Padding="12,5">
+                                <Panel>
+                                    <TextBlock IsVisible="{Binding !Editing}" Text="{Binding [Interest_Customize], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    <TextBlock IsVisible="{Binding Editing}" Text="{Binding [Interest_Done], Source={x:Static i18n:I18nService.Instance}}"/>
+                                </Panel>
+                            </Button>
+                        </Grid>
+                        <TextBlock Grid.Row="1" Classes="Sub" Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding [Interest_Scale], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding !Editing}"/>
+                        <TextBlock Grid.Row="1" Classes="Sub" Margin="0,6,0,0" IsVisible="{Binding Editing}" TextWrapping="Wrap" Text="{Binding [Interest_EditHint], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <ScrollViewer Grid.Row="2" Margin="0,10,0,0" IsVisible="{Binding Editing}" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl Classes="tagList" ItemsSource="{Binding Options}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:InterestValue">
+                                        <Button Classes="chartTag" Classes.chosen="{Binding Included}" Command="{Binding ToggleCommand}" Content="{Binding Label}"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <ScrollViewer Grid.Row="2" IsVisible="{Binding !Editing}" HorizontalScrollBarVisibility="Disabled">
+                            <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" VerticalAlignment="Top">
+                                <TextBlock Grid.Row="0" IsVisible="{Binding !!Music.Length}" Classes="groupTitle" Foreground="#7CD9FF" Text="{Binding [Interest_Music], Source={x:Static i18n:I18nService.Instance}}"/>
+                                <ItemsControl Grid.Row="1" Classes="bars music" ItemsSource="{Binding Music}" ItemTemplate="{StaticResource InterestRow}"/>
+                                <TextBlock Grid.Row="2" IsVisible="{Binding !!Play.Length}" Classes="groupTitle" Foreground="{DynamicResource SvgIconBrush}" Text="{Binding [Interest_Play], Source={x:Static i18n:I18nService.Instance}}"/>
+                                <ItemsControl Grid.Row="3" Classes="bars" ItemsSource="{Binding Play}" ItemTemplate="{StaticResource InterestRow}"/>
+                                <TextBlock Grid.Row="4" IsVisible="{Binding !!Effects.Length}" Classes="groupTitle" Foreground="#FFCB71" Text="{Binding [Interest_Effects], Source={x:Static i18n:I18nService.Instance}}"/>
+                                <ItemsControl Grid.Row="5" Classes="bars effects" ItemsSource="{Binding Effects}" ItemTemplate="{StaticResource InterestRow}"/>
+                            </Grid>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -1,553 +1,314 @@
-<UserControl xmlns:i18n="using:MdModManager.Services" xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MdModManager.ViewModels"
-             xmlns:models="using:MdModManager.Models"
+             xmlns:i18n="using:MdModManager.Services"
              x:Class="MdModManager.Views.SponsorView"
-             x:DataType="vm:SponsorViewModel">
-
+             x:DataType="vm:SponsorViewModel"
+             Foreground="{DynamicResource ThemeTextMainBrush}">
     <UserControl.Resources>
-        <!-- 返回按钮样式 -->
-        <ControlTheme x:Key="BackBtnTheme" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Name="RootBorder" Background="Transparent">
-                        <ContentPresenter Content="{TemplateBinding Content}"
-                                          HorizontalAlignment="Left"
-                                          VerticalAlignment="Center"/>
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-            <Style Selector="^:pointerover">
-                <Setter Property="Opacity" Value="0.8"/>
-            </Style>
-            <Style Selector="^:pressed">
-                <Setter Property="Opacity" Value="0.6"/>
-            </Style>
-        </ControlTheme>
+        <StreamGeometry x:Key="Back">M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z</StreamGeometry>
+        <StreamGeometry x:Key="Info">M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z</StreamGeometry>
+        <StreamGeometry x:Key="Alipay">M860.16 0C950.272 0 1024 73.889684 1024 164.163368v531.509895s-32.768-4.122947-180.224-53.355789c-40.96-14.362947-96.256-34.896842-157.696-57.478737 36.864-63.595789 65.536-137.485474 86.016-215.444211h-202.752v-71.841684h247.808V256.512h-247.808V135.437474h-100.352c-18.432 0-18.432 18.458947-18.432 18.458947v104.663579H200.704v41.040842h249.856v69.793684H243.712v41.013895H645.12c-14.336 51.307789-34.816 98.519579-57.344 141.608421-129.024-43.115789-268.288-77.985684-356.352-55.403789-55.296 14.362947-92.16 38.992842-112.64 63.595789-96.256 116.978526-26.624 295.504842 176.128 295.504842 120.832 0 237.568-67.718737 327.68-178.526316C757.76 742.858105 1024 853.692632 1024 853.692632v6.144C1024 950.110316 950.272 1024 860.16 1024H163.84C73.728 1024 0 950.137263 0 859.836632V164.163368C0 73.889684 73.728 0 163.84 0h696.32zM268.126316 553.121684c93.049263-10.374737 180.062316 26.974316 283.270737 78.874948-74.886737 95.501474-165.941895 155.701895-256.970106 155.701894-157.830737 0-204.368842-126.652632-125.466947-197.200842 26.300632-22.851368 72.838737-35.301053 99.166316-37.376z</StreamGeometry>
+        <StreamGeometry x:Key="WeChat">M891.380364 0h-764.043637C57.285818 0 0 57.297455 0 127.336727v764.043637c0 70.050909 57.297455 127.336727 127.336727 127.336727h764.043637c70.050909 0 127.336727-57.297455 127.336727-127.336727v-764.043637C1018.717091 57.285818 961.419636 0 891.380364 0z m-382.021819 783.150545c-44.567273 0-82.781091-6.376727-120.96-19.118545-25.472 12.741818-63.674182 44.567273-76.404363 50.944-25.472 12.730182-19.118545-12.741818-19.118546-12.741818l12.741819-76.404364C229.213091 674.909091 184.634182 592.128 184.634182 502.993455c0-159.185455 146.443636-286.510545 324.724363-286.510546 108.253091 0 210.094545 50.932364 267.403637 120.971636L458.437818 483.886545s-25.472 12.741818-50.944-6.353454l-50.932363-38.202182s-38.202182-31.848727-19.10691 19.083636l50.932364 114.618182s6.376727 31.825455 44.578909 12.730182c31.848727-12.730182 267.403636-159.162182 369.28-216.482909 19.118545 38.202182 31.825455 82.781091 31.825455 127.348364 0 152.808727-146.420364 286.522182-324.701091 286.522181z</StreamGeometry>
+        <StreamGeometry x:Key="Heart">M12.82 5.58 12 6.4l-.82-.82a5.37 5.37 0 1 0-7.6 7.6l7.89 7.9c.3.29.77.29 1.06 0l7.9-7.9a5.38 5.38 0 1 0-7.61-7.6</StreamGeometry>
+        <StreamGeometry x:Key="Ribbon">M17 15.24v6c0 .61-.68.97-1.18.62L12 19.17l-3.82 2.69A.75.75 0 0 1 7 21.25v-6a8 8 0 0 0 10 0M12 2a7 7 0 1 1 0 14 7 7 0 0 1 0-14</StreamGeometry>
+        <StreamGeometry x:Key="Trophy">M15.25 2c1.16 0 2.12.88 2.24 2h1.27c.92 0 1.67.7 1.74 1.6v3.15a3.25 3.25 0 0 1-3.06 3.24l-.2.01a5.8 5.8 0 0 1-4.74 3.95v1.55h1.75a3.25 3.25 0 0 1 3.25 3.07v.68c0 .38-.28.7-.64.74l-.1.01h-10a.75.75 0 0 1-.75-.65v-.6a3.25 3.25 0 0 1 3.06-3.24l.18-.01H11v-1.55A5.8 5.8 0 0 1 6.27 12h-.02A3.25 3.25 0 0 1 3 8.75v-3C3 4.78 3.78 4 4.75 4H6c.13-1.12 1.08-2 2.24-2zm3.5 3.5H17.5v4.98c.8-.11 1.43-.76 1.5-1.58V5.75a.3.3 0 0 0-.18-.24zM6 5.5H4.75a.25.25 0 0 0-.25.25v3c0 .88.65 1.61 1.5 1.73z</StreamGeometry>
+        <StreamGeometry x:Key="Zoom">M10 6.5c.41 0 .75.34.75.75v2h2a.75.75 0 0 1 0 1.5h-2v2a.75.75 0 0 1-1.5 0v-2h-2a.75.75 0 0 1 0-1.5h2v-2c0-.41.34-.75.75-.75M10 2a8 8 0 0 1 6.16 13.1l4.62 4.62a.75.75 0 0 1-1.06 1.06l-4.62-4.62A8 8 0 1 1 10 2m0 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13</StreamGeometry>
+        <Bitmap x:Key="AlipayCode">avares://MuseDashTOOL/Assets/zfb.jpg</Bitmap>
+        <Bitmap x:Key="WeChatCode">avares://MuseDashTOOL/Assets/wx.jpg</Bitmap>
 
-        <!-- 支付选择按钮的基础样式 -->
-        <ControlTheme x:Key="PaymentBtnTheme" TargetType="Button">
+        <ControlTheme x:Key="SortTab" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
-            <Setter Property="CornerRadius" Value="12"/>
-            <Setter Property="Padding" Value="16,10"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="HorizontalContentAlignment" Value="Center"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="12"/>
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Border Name="RootBorder"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="{TemplateBinding CornerRadius}"
-                            Padding="{TemplateBinding Padding}">
-                        <ContentPresenter Content="{TemplateBinding Content}"
-                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="14,6">
+                        <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}"/>
                     </Border>
                 </ControlTemplate>
             </Setter>
             <Style Selector="^:pointerover">
-                <Setter Property="RenderTransform" Value="scale(1.03)"/>
+                <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
             </Style>
-            <Style Selector="^:pressed">
-                <Setter Property="RenderTransform" Value="scale(0.97)"/>
+            <Style Selector="^:checked">
+                <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
             </Style>
         </ControlTheme>
     </UserControl.Resources>
-
     <UserControl.Styles>
-        <!-- 支付按钮文本和图标常态为白色 -->
-        <Style Selector="Button.PaymentBtn">
-            <Setter Property="Opacity" Value="0.55"/>
-            <Setter Property="BorderThickness" Value="1.5"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.2"/>
-                    <BrushTransition Property="BorderBrush" Duration="0:0:0.2"/>
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Button.PaymentBtn TextBlock">
-            <Setter Property="Foreground" Value="White"/>
-        </Style>
-        <Style Selector="Button.PaymentBtn PathIcon">
-            <Setter Property="Foreground" Value="White"/>
-        </Style>
-
-        <!-- 支付宝常态背景（蓝色渐变） -->
-        <Style Selector="Button.PaymentBtn.Alipay /template/ Border#RootBorder">
-            <Setter Property="Background">
-                <Setter.Value>
-                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
-                        <GradientStop Color="#007AFF" Offset="0"/>
-                        <GradientStop Color="#00A2FF" Offset="1"/>
-                    </LinearGradientBrush>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- 微信常态背景（绿色渐变） -->
-        <Style Selector="Button.PaymentBtn.WeChat /template/ Border#RootBorder">
-            <Setter Property="Background">
-                <Setter.Value>
-                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
-                        <GradientStop Color="#09BB07" Offset="0"/>
-                        <GradientStop Color="#22C820" Offset="1"/>
-                    </LinearGradientBrush>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- 激活状态：透明度恢复100%，加上白边框 -->
-        <Style Selector="Button.PaymentBtn.Active">
-            <Setter Property="Opacity" Value="1.0"/>
-            <Setter Property="BorderBrush" Value="White"/>
-        </Style>
-
-        <!-- 弹窗轻微滑入与淡入过渡特效 -->
-        <Style Selector="Border#PopupBorder">
-            <Setter Property="RenderTransform" Value="translateY(40px)"/>
-            <Setter Property="Opacity" Value="0"/>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.25" Easing="CubicEaseOut"/>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.2" Easing="CubicEaseOut"/>
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Border#PopupBorder.Open">
-            <Setter Property="RenderTransform" Value="translateY(0px)"/>
-            <Setter Property="Opacity" Value="1"/>
-        </Style>
-
-        <!-- 信封按钮内框样式及渐变过渡 -->
-        <Style Selector="Button.EnvelopeBtn Border#EnvelopeBorder">
+        <Style Selector="Border.Panel">
+            <Setter Property="CornerRadius" Value="16"/>
             <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
-            <Setter Property="BorderBrush" Value="#40FF69B4"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Background" Duration="0:0:0.25"/>
-                    <BrushTransition Property="BorderBrush" Duration="0:0:0.25"/>
-                </Transitions>
-            </Setter>
         </Style>
-        <Style Selector="Button.EnvelopeBtn:pointerover Border#EnvelopeBorder">
-            <Setter Property="Background" Value="{DynamicResource CardHoverBgBrush}"/>
-            <Setter Property="BorderBrush" Value="#FF69B4"/>
+        <Style Selector="TextBlock.Heading">
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
-        <Style Selector="Button.EnvelopeBtn:pressed Border#EnvelopeBorder">
+        <Style Selector="TextBlock.Note">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="LineHeight" Value="18"/>
+        </Style>
+        <Style Selector="Button.Code">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="4,6"/>
+        </Style>
+        <Style Selector="Button.Code:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+        <Style Selector="Button.Code:pressed /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource ControlPressedBgBrush}"/>
-            <Setter Property="BorderBrush" Value="#80FF69B4"/>
         </Style>
-
-        <!-- 覆盖基础主题的按钮放大效果 -->
-        <Style Selector="Button.EnvelopeBtn:pointerover">
-            <Setter Property="RenderTransform" Value="scale(1.0)"/>
+        <Style Selector="Border.Entry">
+            <Setter Property="Height" Value="47"/>
+            <Setter Property="Padding" Value="10,0,14,0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Background" Value="Transparent"/>
         </Style>
-        <Style Selector="Button.EnvelopeBtn:pressed">
-            <Setter Property="RenderTransform" Value="scale(1.0)"/>
+        <Style Selector="Border.Entry TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="13.5"/>
         </Style>
-
-        <!-- 箭头微动效果 -->
-        <Style Selector="Button.EnvelopeBtn PathIcon#ArrowIcon">
-            <Setter Property="RenderTransform" Value="translateX(0)"/>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut"/>
-                </Transitions>
+        <Style Selector="TextBlock.Position">
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextTertiaryBrush}"/>
+        </Style>
+        <Style Selector="PathIcon.Medal">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="Border.Top">
+            <Setter Property="Height" Value="55"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="Padding" Value="10,0,8,0"/>
+        </Style>
+        <Style Selector="Border.Top PathIcon.Medal">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="Border.Top TextBlock.Position">
+            <Setter Property="Foreground" Value="#30202A"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Margin" Value="0,0,0,9"/>
+        </Style>
+        <Style Selector="Border.Gold">
+            <Setter Property="Background">
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Color="#26FFD579" Offset="0"/>
+                    <GradientStop Color="#0BFFD579" Offset="1"/>
+                </LinearGradientBrush>
             </Setter>
         </Style>
-        <Style Selector="Button.EnvelopeBtn:pointerover PathIcon#ArrowIcon">
-            <Setter Property="RenderTransform" Value="translateX(5px)"/>
+        <Style Selector="Border.Gold PathIcon.Medal">
+            <Setter Property="Foreground" Value="#FFD579"/>
         </Style>
-
-        <!-- 二维码面板展开与淡入动画 -->
-        <Style Selector="StackPanel#QRCodeContainer">
-            <Setter Property="MaxHeight" Value="0"/>
-            <Setter Property="Opacity" Value="0"/>
-            <Setter Property="Margin" Value="0"/>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <DoubleTransition Property="MaxHeight" Duration="0:0:0.35" Easing="CubicEaseInOut"/>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.25" Easing="CubicEaseOut"/>
-                    <ThicknessTransition Property="Margin" Duration="0:0:0.35" Easing="CubicEaseInOut"/>
-                </Transitions>
+        <Style Selector="Border.Gold TextBlock.Amount">
+            <Setter Property="Foreground" Value="#FFD579"/>
+        </Style>
+        <Style Selector="Border.Silver">
+            <Setter Property="Background">
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Color="#26C6D6F6" Offset="0"/>
+                    <GradientStop Color="#0BC6D6F6" Offset="1"/>
+                </LinearGradientBrush>
             </Setter>
         </Style>
-        <Style Selector="StackPanel#QRCodeContainer.Expanded">
-            <Setter Property="MaxHeight" Value="250"/>
-            <Setter Property="Opacity" Value="1"/>
-            <Setter Property="Margin" Value="0,16,0,16"/>
+        <Style Selector="Border.Silver PathIcon.Medal">
+            <Setter Property="Foreground" Value="#C6D6F6"/>
+        </Style>
+        <Style Selector="Border.Silver TextBlock.Amount">
+            <Setter Property="Foreground" Value="#C6D6F6"/>
+        </Style>
+        <Style Selector="Border.Bronze">
+            <Setter Property="Background">
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Color="#26FFAF88" Offset="0"/>
+                    <GradientStop Color="#0BFFAF88" Offset="1"/>
+                </LinearGradientBrush>
+            </Setter>
+        </Style>
+        <Style Selector="Border.Bronze PathIcon.Medal">
+            <Setter Property="Foreground" Value="#FFAF88"/>
+        </Style>
+        <Style Selector="Border.Bronze TextBlock.Amount">
+            <Setter Property="Foreground" Value="#FFAF88"/>
         </Style>
     </UserControl.Styles>
 
-    <Grid RowDefinitions="Auto,*">
-        <!-- ====== 顶部：导航与标题 ====== -->
-        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="0,0,0,18">
-            <!-- 返回按钮 -->
-            <Button Grid.Column="0"
-                    Theme="{StaticResource BackBtnTheme}"
-                    Command="{Binding GoBackCommand}"
-                    IsVisible="{Binding IsBackButtonVisible}"
-                    VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <PathIcon Data="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"
-                              Width="16" Height="16"
-                              Foreground="{DynamicResource SvgIconBrush}"/>
-                    <TextBlock Text="{Binding [Str_250], Source={x:Static i18n:I18nService.Instance}}"
-                               FontSize="13"
-                               Foreground="{DynamicResource ThemeTextSubBrush}"
-                               VerticalAlignment="Center"/>
+    <Grid RowDefinitions="Auto,*" RowSpacing="16">
+        <StackPanel Orientation="Horizontal" Spacing="11">
+            <Button Command="{Binding GoBackCommand}" IsVisible="{Binding IsBackButtonVisible}"
+                    Background="Transparent" Cursor="Hand" Padding="6,4">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <PathIcon Data="{StaticResource Back}" Width="15" Height="15" Foreground="{DynamicResource ThemeAccentBrush}"/>
+                    <TextBlock Text="{Binding [Str_250], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" Foreground="{DynamicResource ThemeTextSubBrush}"/>
                 </StackPanel>
             </Button>
+            <PathIcon Classes="PageMark"/>
+            <TextBlock Text="{Binding [Str_251], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold"/>
+        </StackPanel>
 
-            <StackPanel Grid.Column="1" HorizontalAlignment="Left" Orientation="Horizontal" Spacing="11">
-                <PathIcon Classes="PageMark"/>
-                <TextBlock Text="{Binding [Str_251], Source={x:Static i18n:I18nService.Instance}}"
-                           FontSize="24" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-            </StackPanel>
-        </Grid>
-
-        <!-- ====== 主体内容 ====== -->
-        <Grid Grid.Row="1" ColumnDefinitions="1.2*,*" ColumnSpacing="25">
-            <!-- ====== 左边：信息说明与打赏 ====== -->
-            <ScrollViewer Name="LeftScrollViewer" Grid.Column="0" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Spacing="18" Margin="0,0,5,0">
-                    <!-- 云存储/开发费用说明卡片 -->
-                    <Border CornerRadius="16"
-                            Padding="20"
-                            BorderThickness="1.5"
-                            BorderBrush="#33FF69B4"
-                            Background="{DynamicResource CardBgBrush}"
-                            BoxShadow="0 4 20 0 #20000000">
-                        <StackPanel Spacing="12">
-                            <!-- 承诺文字 -->
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <PathIcon Data="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
-                                          Width="16" Height="16"
-                                          Foreground="#FF69B4"/>
-                                <TextBlock Text="{Binding [Str_252], Source={x:Static i18n:I18nService.Instance}}"
-                                           FontSize="15"
-                                           FontWeight="Bold"
-                                           Foreground="{DynamicResource ThemeTextMainBrush}"/>
+        <Grid Grid.Row="1" ColumnDefinitions="*,1.04*" ColumnSpacing="18">
+            <Grid RowDefinitions="0.36*,0.64*" RowSpacing="16">
+                <Border Classes="Panel" BorderBrush="#52FF76A9">
+                    <Border CornerRadius="15" Padding="23,12,12,12">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,80%">
+                                <GradientStop Color="#09FF8BAF" Offset="0"/>
+                                <GradientStop Color="#2FFF76A9" Offset="0.75"/>
+                                <GradientStop Color="#19FFBE8A" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <Grid ColumnDefinitions="1.22*,*" ColumnSpacing="5">
+                            <StackPanel VerticalAlignment="Center" Spacing="10">
+                                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <TextBlock Text="{Binding [Sponsor_Thanks], Source={x:Static i18n:I18nService.Instance}}" FontSize="25" FontWeight="Bold"/>
+                                        <PathIcon Data="{StaticResource Heart}" Width="20" Height="19"
+                                                  Foreground="{DynamicResource ThemeAccentBrush}"/>
+                                    </StackPanel>
+                                </Viewbox>
+                                <TextBlock Classes="Note" Text="{Binding [Str_253], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" LineHeight="20"/>
+                                <TextBlock Text="{Binding [Sponsor_Free], Source={x:Static i18n:I18nService.Instance}}" Foreground="#FFABCB" FontSize="12.5" TextWrapping="Wrap"/>
                             </StackPanel>
-                            
-                            <TextBlock Text="{Binding [Str_253], Source={x:Static i18n:I18nService.Instance}}"
-                                       FontSize="13"
-                                       Foreground="{DynamicResource ThemeTextSubBrush}"
-                                       TextWrapping="Wrap"
-                                       LineHeight="20"/>
-
-                            <!-- 警告声明 -->
-                            <Border Background="#1AFF4444"
-                                    BorderBrush="#80FF4444"
-                                    BorderThickness="1"
-                                    CornerRadius="10"
-                                    Padding="12,10">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <PathIcon Data="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"
-                                              Width="14" Height="14"
-                                              Foreground="#FF4444"
-                                              VerticalAlignment="Center"/>
-                                    <TextBlock Text="{Binding [Str_254], Source={x:Static i18n:I18nService.Instance}}"
-                                               FontSize="12"
-                                               Foreground="#FF4444"
-                                               FontWeight="SemiBold"
-                                               TextWrapping="Wrap"
-                                               MaxWidth="380"
-                                               VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
+                            <Image Grid.Column="1" Source="/Assets/SponsorThanks.png" Stretch="Uniform"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                        </Grid>
                     </Border>
+                </Border>
 
-                    <!-- 来自作者的信 信封按钮 -->
-                    <Button Command="{Binding OpenLetterPopupCommand}"
-                            Theme="{StaticResource PaymentBtnTheme}"
-                            Classes="EnvelopeBtn"
-                            Padding="0"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Stretch"
-                            BorderThickness="0">
-                        <Border Name="EnvelopeBorder"
-                                CornerRadius="16"
-                                Padding="20,18"
-                                BoxShadow="0 4 15 0 #30000000">
-                            <Grid ColumnDefinitions="Auto,*,Auto">
-                                <!-- 信封图标 -->
-                                <Border Grid.Column="0" Width="38" Height="38" CornerRadius="8" Background="#15FF69B4" VerticalAlignment="Center">
-                                    <PathIcon Data="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"
-                                              Width="20" Height="20" Foreground="#FF69B4" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                                <!-- 引导文本 -->
-                                <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center" Spacing="2">
-                                    <TextBlock Text="{Binding [Str_255], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                    <TextBlock Text="{Binding [Str_256], Source={x:Static i18n:I18nService.Instance}}" FontSize="11" Foreground="{DynamicResource ThemeTextSubBrush}"/>
-                                </StackPanel>
-                                <!-- 箭头 -->
-                                <PathIcon Name="ArrowIcon" Grid.Column="2" Data="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" Width="16" Height="16" Foreground="{DynamicResource ThemeTextTertiaryBrush}" Opacity="0.6"/>
+                <Border Grid.Row="1" Classes="Panel" Padding="20,16">
+                    <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="Heading" Text="{Binding [Str_257], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <PathIcon Data="{StaticResource Zoom}" Width="14" Height="14"
+                                          Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
+                                <TextBlock Text="{Binding [Sponsor_Zoom], Source={x:Static i18n:I18nService.Instance}}" FontSize="11.5" Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
+                            </StackPanel>
+                        </Grid>
+                        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,*">
+                            <Border Grid.Column="1" Width="1" Margin="0,20" Background="{DynamicResource ShellOutlineBrush}"/>
+                            <Button Grid.Column="0" Classes="Code" AutomationProperties.Name="{Binding [Str_258], Source={x:Static i18n:I18nService.Instance}}">
+                                <Button.Flyout>
+                                    <Flyout Placement="Center">
+                                        <Border Background="White" CornerRadius="12" Padding="14">
+                                            <Image Source="{StaticResource AlipayCode}" Width="320" Height="320"
+                                                   RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                        </Border>
+                                    </Flyout>
+                                </Button.Flyout>
+                                <Grid RowDefinitions="*,Auto" RowSpacing="10" MaxHeight="212" VerticalAlignment="Center">
+                                    <Viewbox MaxWidth="180" MaxHeight="180" VerticalAlignment="Bottom">
+                                        <Border Background="White" Padding="9" CornerRadius="12">
+                                            <Image Source="{StaticResource AlipayCode}" Width="162" Height="162"
+                                                   RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                        </Border>
+                                    </Viewbox>
+                                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
+                                        <PathIcon Data="{StaticResource Alipay}" Foreground="#57B6FF" Width="16" Height="16"/>
+                                        <TextBlock Text="{Binding [Str_258], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Button>
+                            <Button Grid.Column="2" Classes="Code" AutomationProperties.Name="{Binding [Str_259], Source={x:Static i18n:I18nService.Instance}}">
+                                <Button.Flyout>
+                                    <Flyout Placement="Center">
+                                        <Border Background="White" CornerRadius="12" Padding="14">
+                                            <Image Source="{StaticResource WeChatCode}" Width="320" Height="320"
+                                                   RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                        </Border>
+                                    </Flyout>
+                                </Button.Flyout>
+                                <Grid RowDefinitions="*,Auto" RowSpacing="10" MaxHeight="212" VerticalAlignment="Center">
+                                    <Viewbox MaxWidth="180" MaxHeight="180" VerticalAlignment="Bottom">
+                                        <Border Background="White" Padding="9" CornerRadius="12">
+                                            <Image Source="{StaticResource WeChatCode}" Width="162" Height="162"
+                                                   RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                        </Border>
+                                    </Viewbox>
+                                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
+                                        <PathIcon Data="{StaticResource WeChat}" Foreground="#53DA91" Width="16" Height="16"/>
+                                        <TextBlock Text="{Binding [Str_259], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Button>
+                        </Grid>
+                        <TextBlock Grid.Row="2" Classes="Note" Text="{Binding [Str_260], Source={x:Static i18n:I18nService.Instance}}" TextAlignment="Center"/>
+                        <Border Grid.Row="3" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ShellOutlineBrush}" Padding="0,10,0,0">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                <PathIcon Data="{StaticResource Info}" Width="13" Height="13" Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
+                                <TextBlock Grid.Column="1" Classes="Note" Text="{Binding [Str_254], Source={x:Static i18n:I18nService.Instance}}" FontSize="11.5" Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
                             </Grid>
                         </Border>
-                    </Button>
+                    </Grid>
+                </Border>
+            </Grid>
 
-                    <!-- 收款选择与二维码展示 -->
-                    <Border CornerRadius="16"
-                            Padding="20"
-                            Background="{DynamicResource CardBgBrush}"
-                            BorderThickness="1"
-                            BorderBrush="{DynamicResource ShellOutlineBrush}">
-                        <StackPanel Spacing="0">
-                            <TextBlock Text="{Binding [Str_257], Source={x:Static i18n:I18nService.Instance}}"
-                                       FontSize="14"
-                                       FontWeight="Bold"
-                                       Foreground="{DynamicResource ThemeTextMainBrush}"
-                                       Margin="0,0,0,16"/>
-
-                            <!-- 付款通道切换 -->
-                            <Grid ColumnDefinitions="*,*">
-                                <!-- 支付宝 -->
-                                <Button Grid.Column="0"
-                                        Theme="{StaticResource PaymentBtnTheme}"
-                                        Classes="PaymentBtn Alipay"
-                                        Classes.Active="{Binding IsAlipaySelected}"
-                                        Command="{Binding SelectPaymentMethodCommand}"
-                                        CommandParameter="Alipay"
-                                        Margin="0,0,10,0"
-                                        Height="42">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <PathIcon Data="M860.16 0C950.272 0 1024 73.889684 1024 164.163368v531.509895s-32.768-4.122947-180.224-53.355789c-40.96-14.362947-96.256-34.896842-157.696-57.478737 36.864-63.595789 65.536-137.485474 86.016-215.444211h-202.752v-71.841684h247.808V256.512h-247.808V135.437474h-100.352c-18.432 0-18.432 18.458947-18.432 18.458947v104.663579H200.704v41.040842h249.856v69.793684H243.712v41.013895H645.12c-14.336 51.307789-34.816 98.519579-57.344 141.608421-129.024-43.115789-268.288-77.985684-356.352-55.403789-55.296 14.362947-92.16 38.992842-112.64 63.595789-96.256 116.978526-26.624 295.504842 176.128 295.504842 120.832 0 237.568-67.718737 327.68-178.526316C757.76 742.858105 1024 853.692632 1024 853.692632v6.144C1024 950.110316 950.272 1024 860.16 1024H163.84C73.728 1024 0 950.137263 0 859.836632V164.163368C0 73.889684 73.728 0 163.84 0h696.32zM268.126316 553.121684c93.049263-10.374737 180.062316 26.974316 283.270737 78.874948-74.886737 95.501474-165.941895 155.701895-256.970106 155.701894-157.830737 0-204.368842-126.652632-125.466947-197.200842 26.300632-22.851368 72.838737-35.301053 99.166316-37.376z"
-                                                  Width="14" Height="14"/>
-                                        <TextBlock Text="{Binding [Str_258], Source={x:Static i18n:I18nService.Instance}}"
-                                                   FontSize="13"
-                                                   FontWeight="SemiBold"/>
-                                    </StackPanel>
-                                </Button>
-
-                                <!-- 微信支付 -->
-                                <Button Grid.Column="1"
-                                        Theme="{StaticResource PaymentBtnTheme}"
-                                        Classes="PaymentBtn WeChat"
-                                        Classes.Active="{Binding IsWeChatSelected}"
-                                        Command="{Binding SelectPaymentMethodCommand}"
-                                        CommandParameter="WeChat"
-                                        Margin="10,0,0,0"
-                                        Height="42">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <PathIcon Data="M891.380364 0h-764.043637C57.285818 0 0 57.297455 0 127.336727v764.043637c0 70.050909 57.297455 127.336727 127.336727 127.336727h764.043637c70.050909 0 127.336727-57.297455 127.336727-127.336727v-764.043637C1018.717091 57.285818 961.419636 0 891.380364 0z m-382.021819 783.150545c-44.567273 0-82.781091-6.376727-120.96-19.118545-25.472 12.741818-63.674182 44.567273-76.404363 50.944-25.472 12.730182-19.118545-12.741818-19.118546-12.741818l12.741819-76.404364C229.213091 674.909091 184.634182 592.128 184.634182 502.993455c0-159.185455 146.443636-286.510545 324.724363-286.510546 108.253091 0 210.094545 50.932364 267.403637 120.971636L458.437818 483.886545s-25.472 12.741818-50.944-6.353454l-50.932363-38.202182s-38.202182-31.848727-19.10691 19.083636l50.932364 114.618182s6.376727 31.825455 44.578909 12.730182c31.848727-12.730182 267.403636-159.162182 369.28-216.482909 19.118545 38.202182 31.825455 82.781091 31.825455 127.348364 0 152.808727-146.420364 286.522182-324.701091 286.522181z"
-                                                  Width="14" Height="14"/>
-                                        <TextBlock Text="{Binding [Str_259], Source={x:Static i18n:I18nService.Instance}}"
-                                                   FontSize="13"
-                                                   FontWeight="SemiBold"/>
-                                    </StackPanel>
-                                </Button>
-                            </Grid>
-
-                            <!-- 展开容器：包含二维码卡片和说明文本 -->
-                            <StackPanel Name="QRCodeContainer"
-                                        Classes.Expanded="{Binding IsQRCodeVisible}"
-                                        HorizontalAlignment="Stretch"
-                                        ClipToBounds="True">
-                                <!-- 收款码展示 -->
-                                <Image Source="{Binding QrCodeImage}"
-                                       Width="180"
-                                       Height="180"
-                                       HorizontalAlignment="Center"
-                                       Stretch="Uniform"
-                                       RenderOptions.BitmapInterpolationMode="HighQuality"/>
-
-                                <!-- 显眼颜色的说明提示 -->
-                                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,12,0,0">
-                                    <PathIcon Data="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"
-                                              Width="12" Height="12"
-                                              Foreground="#FF69B4"
-                                              VerticalAlignment="Center"/>
-                                    <TextBlock Text="{Binding [Str_260], Source={x:Static i18n:I18nService.Instance}}"
-                                               FontSize="10.5"
-                                               Foreground="#FF69B4"
-                                               FontWeight="SemiBold"
-                                               TextWrapping="Wrap"
-                                               MaxWidth="380"
-                                               VerticalAlignment="Center"
-                                               TextAlignment="Center"/>
-                                </StackPanel>
-                            </StackPanel>
+            <Border Grid.Column="1" Classes="Panel" Padding="16,16,10,10">
+                <Grid RowDefinitions="Auto,*" RowSpacing="15">
+                    <Grid ColumnDefinitions="*,Auto" Margin="5,0,10,0">
+                        <StackPanel Orientation="Horizontal" Spacing="9">
+                            <PathIcon Data="{StaticResource Trophy}" Width="19" Height="21" Foreground="{DynamicResource ThemeAccentBrush}"/>
+                            <TextBlock Classes="Heading" Text="{Binding [Str_261], Source={x:Static i18n:I18nService.Instance}}"/>
                         </StackPanel>
-                    </Border>
-                </StackPanel>
-            </ScrollViewer>
+                        <Border Grid.Column="1" Background="{DynamicResource ControlBgBrush}" CornerRadius="10" Padding="3">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Theme="{StaticResource SortTab}" Content="{Binding [Sponsor_Top], Source={x:Static i18n:I18nService.Instance}}"
+                                             IsChecked="{Binding !ShowRecent, Mode=OneWay}" GroupName="SponsorOrder"/>
+                                <RadioButton Theme="{StaticResource SortTab}" Content="{Binding [Sponsor_Recent], Source={x:Static i18n:I18nService.Instance}}" GroupName="SponsorOrder"
+                                             IsChecked="{Binding ShowRecent, Mode=TwoWay}" IsCheckedChanged="OnOrderChanged"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
 
-            <!-- ====== 右边：赞助者名单 (滚动列表) ====== -->
-            <Border Grid.Column="1"
-                    CornerRadius="16"
-                    Padding="22,20"
-                    Background="{DynamicResource CardBgBrush}"
-                    BorderThickness="1"
-                    BorderBrush="{DynamicResource ShellOutlineBrush}">
-                <Grid RowDefinitions="Auto,*">
-                    <!-- 列表标题 -->
-                    <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,16">
-                        <TextBlock Text="{Binding [Str_261], Source={x:Static i18n:I18nService.Instance}}"
-                                   FontSize="16"
-                                   FontWeight="Bold"
-                                   Foreground="{DynamicResource ThemeAccentBrush}"/>
-                        <TextBlock Text="{Binding [Str_262], Source={x:Static i18n:I18nService.Instance}}"
-                                   FontSize="11"
-                                   Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
-                    </StackPanel>
-
-                    <!-- 滚动列表 -->
-                    <ScrollViewer Name="SponsorScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+                    <ScrollViewer Grid.Row="1" Name="SponsorScrollViewer" HorizontalScrollBarVisibility="Disabled"
+                                  VerticalScrollBarVisibility="Auto" IsVisible="{Binding !!Sponsors.Length}">
                         <ItemsControl ItemsSource="{Binding Sponsors}">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="models:SponsorInfo">
-                                    <Border CornerRadius="10"
-                                            Padding="12,10"
-                                            Margin="0,0,0,8"
-                                            Background="{DynamicResource ControlBgBrush}"
-                                            BorderThickness="1"
-                                            BorderBrush="{DynamicResource ShellOutlineBrush}">
-                                        <Border.Transitions>
-                                            <Transitions>
-                                                <BrushTransition Property="Background" Duration="0:0:0.15"/>
-                                            </Transitions>
-                                        </Border.Transitions>
-                                        <Grid ColumnDefinitions="Auto,*,Auto">
-                                            <!-- 左：金币头像 -->
-                                            <Border Grid.Column="0"
-                                                    Width="28"
-                                                    Height="28"
-                                                    CornerRadius="14"
-                                                    Background="#15D4237A"
-                                                    BorderBrush="#40D4237A"
-                                                    BorderThickness="1"
-                                                    Margin="0,0,12,0"
-                                                    HorizontalAlignment="Center"
-                                                    VerticalAlignment="Center">
-                                                <TextBlock Text="🪙"
-                                                           FontSize="12"
-                                                           HorizontalAlignment="Center"
-                                                           VerticalAlignment="Center"/>
-                                            </Border>
-
-                                            <!-- 中：打赏者与日期 -->
-                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                                <TextBlock Text="{Binding Name}"
-                                                           FontSize="13.5"
-                                                           FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                                <TextBlock Text="{Binding Date}"
-                                                           FontSize="10.5"
-                                                           Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
-                                            </StackPanel>
-
-                                            <!-- 右：打赏金额 -->
-                                            <Border Grid.Column="2"
-                                                    CornerRadius="10"
-                                                    Padding="8,3"
-                                                    Background="#15D4237A"
-                                                    VerticalAlignment="Center">
-                                                <StackPanel Orientation="Horizontal" Spacing="1">
-                                                    <TextBlock Text="￥"
-                                                               FontSize="10.5"
-                                                               FontWeight="Bold"
-                                                               Foreground="{DynamicResource ThemeAccentBrush}"/>
-                                                    <TextBlock Text="{Binding Amount}"
-                                                               FontSize="12"
-                                                               FontWeight="Bold"
-                                                               Foreground="{DynamicResource ThemeAccentBrush}"/>
-                                                </StackPanel>
-                                            </Border>
+                                <DataTemplate x:DataType="vm:SponsorRow">
+                                    <Border Classes="Entry" Classes.Top="{Binding HasMedal}" Classes.Gold="{Binding IsGold}"
+                                            Classes.Silver="{Binding IsSilver}" Classes.Bronze="{Binding IsBronze}">
+                                        <Grid ColumnDefinitions="34,*,76,86" ColumnSpacing="8">
+                                            <Grid>
+                                                <PathIcon Classes="Medal" Data="{StaticResource Ribbon}" Width="23" Height="33"/>
+                                                <TextBlock Classes="Position" Text="{Binding Rank}" IsVisible="{Binding !IsRecent}"/>
+                                                <PathIcon IsVisible="{Binding IsRecent}" Data="{StaticResource Heart}" Width="14" Height="13"
+                                                          Foreground="{DynamicResource ThemeAccentBrush}"/>
+                                            </Grid>
+                                            <TextBlock Grid.Column="1" Text="{Binding Sponsor.Name}" FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Sponsor.Name}"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding Sponsor.Date}" FontSize="11.5"
+                                                       Foreground="{DynamicResource ThemeTextTertiaryBrush}" TextAlignment="Center"/>
+                                            <Viewbox Grid.Column="3" StretchDirection="DownOnly" HorizontalAlignment="Right">
+                                                <TextBlock Classes="Amount" Text="{Binding Sponsor.Amount, StringFormat='¥ {0}'}" FontWeight="SemiBold"/>
+                                            </Viewbox>
                                         </Grid>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
-                </Grid>
-            </Border>
-        </Grid>
-
-        <!-- ====== 信件弹窗遮罩 ====== -->
-        <Grid Grid.Row="0" Grid.RowSpan="2"
-              IsVisible="{Binding IsLetterPopupOpen}"
-              Background="#B0000000"
-              HorizontalAlignment="Stretch"
-              VerticalAlignment="Stretch">
-            
-            <!-- 信件卡片 -->
-            <Border Name="PopupBorder"
-                    Classes.Open="{Binding IsLetterPopupOpen}"
-                    Background="#FFFDF0"
-                    BorderBrush="#E6C2A0"
-                    BorderThickness="1.5"
-                    CornerRadius="20"
-                    Width="600"
-                    Height="500"
-                    Padding="32,28"
-                    VerticalAlignment="Center"
-                    HorizontalAlignment="Center"
-                    BoxShadow="0 15 35 0 #80000000">
-                <Grid RowDefinitions="Auto,*,Auto">
-                    <!-- 信件标题 -->
-                    <StackPanel Grid.Row="0" Spacing="6" Margin="0,0,0,16">
-                        <TextBlock Text="{Binding [Str_263], Source={x:Static i18n:I18nService.Instance}}"
-                                   FontSize="18"
-                                   FontWeight="Bold"
-                                   Foreground="#5C3A21"
-                                   HorizontalAlignment="Center"/>
-                        <Border Height="1" Background="#E6C2A0" Margin="0,4,0,0"/>
+                    <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12">
+                        <TextBlock Classes="Note" Text="{Binding [Sponsor_Loading], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding IsLoading}"/>
+                        <TextBlock Classes="Note" Text="{Binding [Sponsor_Empty], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding IsEmpty}"/>
+                        <TextBlock Classes="Note" Text="{Binding [Sponsor_Error], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding LoadFailed}"/>
+                        <Button Command="{Binding LoadSponsorsCommand}" IsVisible="{Binding LoadFailed}"
+                                HorizontalAlignment="Center" Content="{Binding [Sponsor_Retry], Source={x:Static i18n:I18nService.Instance}}" Theme="{StaticResource RefreshButton}"/>
                     </StackPanel>
-
-                    <!-- 信件正文内容 -->
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,16">
-                        <StackPanel HorizontalAlignment="Stretch">
-                            <TextBlock Text="{Binding LetterText}"
-                                       FontSize="13.5"
-                                       Foreground="#70523C"
-                                       TextWrapping="Wrap"
-                                       LineHeight="22"
-                                       FontFamily="Microsoft YaHei, SimSun, sans-serif"/>
-                        </StackPanel>
-                    </ScrollViewer>
-
-                    <!-- 信件落款与关闭按钮 -->
-                    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,8,0,0">
-                        <!-- 信件落款 -->
-                        <StackPanel Grid.Column="0" VerticalAlignment="Bottom">
-                            <TextBlock Text="{Binding [Str_264], Source={x:Static i18n:I18nService.Instance}}" FontSize="12.5" FontWeight="SemiBold" Foreground="#8C6E58"/>
-                            <TextBlock Text="{Binding [Str_265], Source={x:Static i18n:I18nService.Instance}}" FontSize="10.5" Foreground="#A88B74" Margin="0,2,0,0"/>
-                        </StackPanel>
-                        <!-- 关闭按钮 -->
-                        <Button Grid.Column="1"
-                                Command="{Binding CloseLetterPopupCommand}"
-                                Content="{Binding [Str_266], Source={x:Static i18n:I18nService.Instance}}"
-                                Background="#A05C3A21"
-                                Foreground="White"
-                                BorderThickness="0"
-                                Padding="20,10"
-                                CornerRadius="10"
-                                Cursor="Hand">
-                            <Button.Styles>
-                                <Style Selector="Button:pointerover /template/ ContentPresenter">
-                                    <Setter Property="Background" Value="#CC5C3A21"/>
-                                    <Setter Property="Foreground" Value="White"/>
-                                </Style>
-                                <Style Selector="Button:pressed /template/ ContentPresenter">
-                                    <Setter Property="Background" Value="#E65C3A21"/>
-                                    <Setter Property="Foreground" Value="White"/>
-                                </Style>
-                            </Button.Styles>
-                        </Button>
-                    </Grid>
                 </Grid>
             </Border>
         </Grid>

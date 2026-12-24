@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:i18n="using:MdModManager.Services"
              x:Class="MdModManager.Views.NoticePanel"
-             KeyboardNavigation.TabNavigation="Cycle" Background="#B5090710">
+             KeyboardNavigation.TabNavigation="Cycle" Background="{StaticResource DialogScrimBrush}">
     <UserControl.Styles>
         <Style Selector="Button">
             <Setter Property="Height" Value="34"/>

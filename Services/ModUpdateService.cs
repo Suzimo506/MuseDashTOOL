@@ -234,7 +234,7 @@ public sealed class ModUpdateService : IModUpdateService
         var downloadUrl = BuildDownloadUrl(remoteInfo, fileName, "Mods");
         var targetFileName = keepDisabled ? fileName + ".disabled" : fileName;
         var targetPath = System.IO.Path.Combine(gamePath, "Mods", targetFileName);
-        var bytes = await client.GetByteArrayAsync(downloadUrl, cancellationToken);
+        var bytes = await ModDelivery.GetAsync(client, downloadUrl, cancellationToken);
 
         System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(targetPath)!);
         var tempPath = targetPath + ".musedashtool.tmp";
@@ -255,7 +255,7 @@ public sealed class ModUpdateService : IModUpdateService
         string targetPath,
         CancellationToken cancellationToken)
     {
-        var bytes = await client.GetByteArrayAsync(downloadUrl, cancellationToken);
+        var bytes = await ModDelivery.GetAsync(client, downloadUrl, cancellationToken);
         System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(targetPath)!);
         var tempPath = targetPath + ".musedashtool.tmp";
         await System.IO.File.WriteAllBytesAsync(tempPath, bytes, cancellationToken);
@@ -349,14 +349,14 @@ public sealed class ModUpdateService : IModUpdateService
         }
 
         return remoteInfo.Source == ModInfo.MirrorSource
-            ? BuildMirrorDownloadUrl($"{defaultFolder}/{fileName}")
+            ? ModDelivery.Reference($"{defaultFolder}/{fileName}", remoteInfo.SHA256)
             : BuildGiteeDownloadUrl($"{defaultFolder}/{fileName}");
     }
 
     private static string ResolveDownloadReference(string reference, string defaultFolder, string source)
     {
         var trimmed = reference.Trim();
-        if (Uri.TryCreate(trimmed, UriKind.Absolute, out _))
+        if (source != ModInfo.MirrorSource && Uri.TryCreate(trimmed, UriKind.Absolute, out _))
         {
             return trimmed;
         }
@@ -368,15 +368,8 @@ public sealed class ModUpdateService : IModUpdateService
         }
 
         return source == ModInfo.MirrorSource
-            ? BuildMirrorDownloadUrl(relativePath)
+            ? ModDelivery.Reference(relativePath)
             : BuildGiteeDownloadUrl(relativePath);
-    }
-
-    private static string BuildMirrorDownloadUrl(string relativePath)
-    {
-        var domain = MirrorDomainRegistry.GetDownloadDomainOrDefault().TrimEnd('/');
-        var protocol = domain.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? string.Empty : "https://";
-        return $"{protocol}{domain}/{EscapeRelativePath(relativePath)}";
     }
 
     private static string BuildGiteeDownloadUrl(string relativePath)

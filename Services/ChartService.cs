@@ -113,12 +113,15 @@ public class ChartService : IChartService
             ChartInfo? info = null;
             MdModManager.Services.ChartIndexEntry? entry = null;
 
-            if (cachedEntries.TryGetValue(file, out var cached) && cached.FileSize == size && cached.LastWriteTime == writeTime)
+            if (cachedEntries.TryGetValue(file, out var cached) && cached.Features is { } features &&
+                cached.FileSize == size && cached.LastWriteTime == writeTime &&
+                !cached.Difficulties.Any(label => ChartFeatures.Marker(label) != default))
             {
                 entry = cached;
                 info = new ChartInfo
                 {
                     FilePath = entry.FilePath,
+                    Features = features,
                     Name = entry.Name,
                     MusicAuthor = entry.MusicAuthor,
                     ChartAuthor = entry.ChartAuthor,
@@ -138,6 +141,7 @@ public class ChartService : IChartService
                         entry = new MdModManager.Services.ChartIndexEntry
                         {
                             FilePath = file,
+                            Features = info.Features,
                             Name = info.Name,
                             MusicAuthor = info.MusicAuthor,
                             ChartAuthor = info.ChartAuthor,
@@ -444,6 +448,7 @@ public class ChartService : IChartService
             }
         }
 
+        chart.Features = ChartFeatureReader.Read(zip, chart.Difficulties);
         return chart;
     }
 
@@ -548,9 +553,7 @@ public class ChartService : IChartService
         }
 
         // BPM
-        var bpm = root["bpm"]?.GetValue<string>()
-                  ?? root["bpm"]?.ToString();
-        chart.Bpm = bpm;
+        chart.Bpm = root["bpm"]?.ToString();
 
         // Difficulties — could be an array or object
         var diffNode = root["difficulties"] ?? root["difficulty"];

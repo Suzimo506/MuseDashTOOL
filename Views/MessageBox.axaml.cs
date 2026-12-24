@@ -27,17 +27,10 @@ public partial class MessageBox : Window
     {
         var dialog = new MessageBox();
         if (message.Length > 70)
-        {
-            dialog.Width = 720;
-            dialog.Height = 320;
-        }
-        else
-        {
-            dialog.SizeToContent = SizeToContent.Height;
-        }
+            dialog.Width = 660;
         dialog.FindControl<TextBlock>("MessageText")!.Text = message;
         dialog.SetButtonText(confirmText, cancelText);
-        
+
         if (showCancel)
         {
             dialog.FindControl<Button>("CancelButton")!.IsVisible = true;
@@ -82,8 +75,7 @@ public partial class MessageBox : Window
     {
         var dialog = new MessageBox
         {
-            Width = 560,
-            Height = 430
+            Width = 560
         };
 
         dialog.FindControl<TextBlock>("MessageText")!.Text = message;

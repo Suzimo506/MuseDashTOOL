@@ -25,6 +25,7 @@ public partial class LocalMod : ObservableObject
 
     /// <summary>游戏运行中导入、暂存在 Mods_Staging 文件夹的 Mod（重启游戏后生效）</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowLatest))]
     private bool _isStaged;
 
     /// <summary>游戏运行中请求删除、将在游戏关闭后自动删除（UI 显示红色加粗名字）</summary>
@@ -170,7 +171,10 @@ public partial class LocalMod : ObservableObject
     }
 
     /// <summary>供下载列表"再次下载"按钮文本使用，由 ViewModel 在构建时赋值</summary>
-    public bool IsLocallyInstalled { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNotLocallyInstalled), nameof(ShowNotInstalledBadge),
+        nameof(DownloadListHasUpdate), nameof(DownloadListIsUpToDate), nameof(ShowLatest))]
+    private bool _isLocallyInstalled;
 
     /// <summary>下载列表中未安装状态（= !IsLocallyInstalled），用于 XAML 条件显示</summary>
     public bool IsNotLocallyInstalled => !IsLocallyInstalled;
@@ -179,18 +183,27 @@ public partial class LocalMod : ObservableObject
     /// 仅在"下载"列表（FilePath 为空）且本地未安装且不兼容时显示"未安装"徽章。
     /// 本地/更新列表的条目 FilePath 非空，不应显示"未安装"文字。
     /// </summary>
-    public bool ShowNotInstalledBadge => string.IsNullOrEmpty(FilePath) && !IsLocallyInstalled && !IsIncompatible && FileName != "dotnet6-runtime-placeholder";
+    public bool ShowNotInstalledBadge => string.IsNullOrEmpty(FilePath) && !IsLocallyInstalled && !IsIncompatible;
+    public bool ShowLatest => DownloadListIsUpToDate && !IsStaged;
+    public bool HasUploader => !string.IsNullOrWhiteSpace(RemoteInfo?.Uploader);
+    public bool CanOpenUploader => HasUploader && RemoteInfo?.UploaderProfile is { Length: 32 or 64 } id && id.All(char.IsAsciiHexDigit);
+    public bool HasRepository => string.IsNullOrEmpty(FilePath) && Uri.TryCreate(RemoteInfo?.HomePage, UriKind.Absolute, out var uri)
+        && uri.Scheme is "http" or "https";
 
     /// <summary>该 mod 与当前游戏版本不兼容（GameVersion 非"*"且不匹配游戏版本），由 ViewModel 赋值</summary>
     [ObservableProperty]
     private bool _isIncompatible;
 
-    /// <summary>该 mod 与 BetterMD 冲突，已不再适用。</summary>
+    /// <summary>目录可覆盖展示标记。实际兼容性检测仍由 BetterMdConflictService 独立执行。</summary>
     [ObservableProperty]
     private bool _isDeprecated;
 
+    public string? DeprecationReason => IsDeprecated ? RemoteInfo?.DeprecationReason : null;
+
     /// <summary>下载列表中对应的本地已安装版本（用于版本比较状态显示）</summary>
-    public string? LocalInstalledVersion { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DownloadListHasUpdate), nameof(DownloadListIsUpToDate), nameof(ShowLatest))]
+    private string? _localInstalledVersion;
 
     /// <summary>对应的 ModLinks 远端信息（null = 本地独有，不在 ModLinks 中）</summary>
     public ModInfo? RemoteInfo { get; set; }

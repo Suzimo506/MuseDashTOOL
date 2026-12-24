@@ -9,8 +9,8 @@ using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using Avalonia.Input;
 using MdModManager.Services;
+using MdModManager.Models;
 using MdModManager.ViewModels;
-using Avalonia.VisualTree;
 using System;
 using System.Threading.Tasks;
 
@@ -21,38 +21,92 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Opened += (_, _) =>
+        {
+            if (DataContext is not MainWindowViewModel vm) return;
+            vm.StartManagementChecks();
+            vm.Social.Start();
+            vm.Social.PropertyChanged += SocialChanged;
+            vm.PropertyChanged += PageChanged;
+            Closed += (_, _) =>
+            {
+                vm.PropertyChanged -= PageChanged;
+                vm.Social.PropertyChanged -= SocialChanged;
+                CloseProfile();
+                vm.StopManagementChecks();
+                vm.Social.Stop();
+            };
+            void SocialChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+            {
+                if (args.PropertyName == nameof(vm.Social.Open) && vm.Social.Open) CloseProfile();
+            }
+            void PageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+            {
+                if (args.PropertyName == nameof(vm.CurrentPage)) { CloseProfile(); vm.Social.Close(); }
+            }
+        };
         SponsorMotion.Highlight(SponsorNavigation);
         PageHost.PropertyChanged += (_, e) =>
         {
             if (e.Property == ContentControl.ContentProperty && IsVisible && SponsorMotion.MotionEnabled)
                 AnimatePage();
         };
+    }
 
-        this.PointerPressed += (s, e) =>
+    private void MinimizeWindow(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    internal void OpenProfile(string profile) => ShowCreator(new CreatorViewModel(profile: profile));
+
+    internal void OpenReplayUploader(string reference, string name)
+    {
+        if (reference.Length == 32) OpenProfile(reference);
+        else ShowCreator(new CreatorViewModel(new TimingZoneChart { Id = reference, Uploader = name }));
+    }
+
+    private async void ShowCreator(CreatorViewModel vm)
+    {
+        CloseProfile();
+        var view = new CreatorView { DataContext = vm };
+        view.Back += CloseProfile;
+        ProfileHost.Content = view;
+        ProfileHost.IsVisible = true;
+        await vm.StartAsync();
+    }
+
+    private void CloseProfile()
+    {
+        if (ProfileHost.Content is not CreatorView view) return;
+        view.Back -= CloseProfile;
+        ProfileHost.Content = null;
+        ProfileHost.IsVisible = false;
+        (view.DataContext as CreatorViewModel)?.Dispose();
+    }
+
+    internal void OpenSocial(string tab, CreatorViewModel? owner)
+    {
+        if (DataContext is MainWindowViewModel { AccountPage: { } account } vm)
+            account.OpenSocial(vm.Social, tab, owner);
+    }
+
+    private async void OpenInbox(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        if (vm.Social.InboxActive) return;
+        var account = vm.EnsureAccountPage();
+        if (TimingUploadPage.GameBound) OpenSocial("inbox",null);
+        else await account.SelectSectionCommand.ExecuteAsync("Profile");
+    }
+
+    private void CloseWindow(object? sender, RoutedEventArgs e) => Close();
+
+    private void OpenProject(object? sender, RoutedEventArgs e)
+    {
+        try
         {
-            var control = e.Source as Avalonia.Visual;
-            while (control != null)
-            {
-                if (control is Avalonia.Controls.ComboBox || 
-                    control is Avalonia.Controls.Button || 
-                    control is Avalonia.Controls.TextBox || 
-                    control is Avalonia.Controls.Slider ||
-                    control is Avalonia.Controls.Primitives.Thumb ||
-                    control is Avalonia.Controls.Primitives.ScrollBar ||
-                    control is Avalonia.Controls.ListBoxItem)
-                {
-                    return; // Ignore drag if clicking on an interactive control
-                }
-                control = control.GetVisualParent();
-            }
-
-            if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-            {
-                // 清除焦点并允许拖动窗口
-                this.FocusManager?.ClearFocus();
-                this.BeginMoveDrag(e);
-            }
-        };
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                "https://github.com/Suzimo506/MuseDashTOOL") { UseShellExecute = true });
+        }
+        catch (Exception ex) { RuntimeLog.Write("Star", ex.Message); }
     }
 
     private CancellationTokenSource? _pageAnimation;
@@ -64,14 +118,14 @@ public partial class MainWindow : Window
         _pageAnimation = run;
         var animation = new Animation
         {
-            Duration = TimeSpan.FromMilliseconds(210),
+            Duration = TimeSpan.FromMilliseconds(230),
             Easing = new CubicEaseOut(),
             Children =
             {
                 new KeyFrame
                 {
                     Cue = new Cue(0),
-                    Setters = { new Setter(OpacityProperty, 0.35d), new Setter(TranslateTransform.YProperty, 9d) }
+                    Setters = { new Setter(OpacityProperty, 0.48d), new Setter(TranslateTransform.YProperty, 8d) }
                 },
                 new KeyFrame
                 {
@@ -124,21 +178,12 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnSidebarPointerPressed(object? sender, PointerPressedEventArgs e)
+    private void OnDragAreaPressed(object? sender, PointerPressedEventArgs e)
     {
-        var control = e.Source as Avalonia.Visual;
-        while (control != null)
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
-            if (control is Avalonia.Controls.Button)
-            {
-                return;
-            }
-            control = control.GetVisualParent();
-        }
-
-        if (DataContext is MainWindowViewModel vm)
-        {
-            vm.IsChartDownloadMenuExpanded = false;
+            BeginMoveDrag(e);
+            e.Handled = true;
         }
     }
 

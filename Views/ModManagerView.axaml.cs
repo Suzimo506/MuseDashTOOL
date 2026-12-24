@@ -20,6 +20,13 @@ public partial class ModManagerView : UserControl
         AddHandler(DragDrop.DropEvent, Drop);
     }
 
+    // 按列表实际宽度在单列和双列之间切换。
+    private void OnModPanelSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        if (sender is WrapPanel panel && e.WidthChanged)
+            panel.ItemWidth = e.NewSize.Width >= 840 ? e.NewSize.Width / 2 : e.NewSize.Width;
+    }
+
     private void OnBackgroundPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         var topLevel = TopLevel.GetTopLevel(this);
@@ -131,6 +138,13 @@ public partial class ModManagerView : UserControl
         }
 
         vm.DeleteModCommand.Execute(mod);
+    }
+
+    private void OnUploaderClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: LocalMod { CanOpenUploader: true, RemoteInfo: { } mod } }
+            && TopLevel.GetTopLevel(this) is MainWindow window)
+            window.OpenReplayUploader(mod.UploaderProfile!, mod.Uploader!);
     }
 
     private void OnDownloadClick(object? sender, RoutedEventArgs e)

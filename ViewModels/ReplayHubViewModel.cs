@@ -1,0 +1,126 @@
+using Avalonia.Controls.ApplicationLifetimes;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.DependencyInjection;
+using CommunityToolkit.Mvvm.Input;
+using MdModManager.Models;
+using MdModManager.Services;
+using MdModManager.Views;
+
+namespace MdModManager.ViewModels;
+
+public sealed partial class ReplayHubViewModel : ViewModelBase, IDisposable
+{
+    public string? Author { get; init; }
+    public bool Mine { get; init; }
+    public bool Standalone { get; init; } = true;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanManage)), NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
+    private bool _managing;
+    public bool CanManage => Managing && Mine && !Standalone && Author == null && !_disposed;
+    public int Page => _page;
+    public int TotalPages => _pages;
+    public bool CanPrevious => _page > 1;
+    public bool CanNext => _page < _pages;
+    public bool HasPages => _pages > 1;
+    private int _page = 1, _pages = 1, _revision;
+    private bool _reload;
+    private readonly CancellationTokenSource _lifetime = new();
+    private bool _disposed;
+
+    [ObservableProperty] private string _searchText = "";
+    [ObservableProperty] private int _sortIndex;
+    [ObservableProperty] private bool _busy;
+    [ObservableProperty] private string _status = "";
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RemoveCommand))] private IReadOnlyList<ReplayInfo> _entries = [];
+    [ObservableProperty] private string _summary = "";
+    [ObservableProperty] private bool _isEmpty;
+    public string EmptyLabel => L(SearchText.Trim().Length == 0 ? "Empty" : "NoResults");
+    public string[] Options { get; } = [L("Recent"), L("Accuracy"), L("Score")];
+    private static string L(string key) => I18nService.Instance["HubX_" + key];
+
+    partial void OnSearchTextChanged(string value) => _ = DebounceAsync(++_revision);
+    partial void OnSortIndexChanged(int value) => _ = DebounceAsync(++_revision);
+
+    private async Task DebounceAsync(int revision)
+    {
+        await Task.Delay(330);
+        if (_disposed || revision != _revision) return;
+        if (Busy) _reload = true;
+        else await RefreshAsync();
+    }
+
+    private async Task LoadAsync(int page, CancellationToken ct)
+    {
+        var result = await ReplayHubService.ListAsync(page, SearchText.Trim(), SortIndex, Author, Mine, ct);
+        Entries = result.Entries;
+        _page = result.Page;
+        _pages = result.Pages;
+        Summary = string.Format(L("Count"), result.Total);
+        OnPropertyChanged(nameof(Page));
+        OnPropertyChanged(nameof(TotalPages));
+        IsEmpty = Entries.Count == 0;
+        OnPropertyChanged(nameof(CanPrevious));
+        OnPropertyChanged(nameof(CanNext));
+        OnPropertyChanged(nameof(HasPages));
+        OnPropertyChanged(nameof(EmptyLabel));
+    }
+
+    private async Task RunAsync(Func<CancellationToken, Task> action)
+    {
+        if (_disposed || Busy) return;
+        Busy = true;
+        Status = "";
+        try { await action(_lifetime.Token); }
+        catch (OperationCanceledException) when (_disposed) { }
+        catch (InvalidDataException) { Status = L("BadReplay"); }
+        catch (InvalidOperationException e) { Status = e.Message; }
+        catch (Exception) { Status = L("Error"); }
+        finally
+        {
+            Busy = false;
+            if (_reload) { _reload = false; await RefreshAsync(); }
+        }
+    }
+
+    [RelayCommand]
+    private Task RefreshAsync() => RunAsync(ct => LoadAsync(1, ct));
+    [RelayCommand] private Task FirstAsync() => RunAsync(ct => LoadAsync(1, ct));
+    [RelayCommand] private Task LastAsync() => RunAsync(ct => LoadAsync(_pages, ct));
+    [RelayCommand] private Task PreviousAsync() => RunAsync(ct => LoadAsync(_page - 1, ct));
+    [RelayCommand] private Task NextAsync() => RunAsync(ct => LoadAsync(_page + 1, ct));
+
+    [RelayCommand]
+    private Task DownloadAsync(ReplayInfo entry) => RunAsync(async ct =>
+    {
+        var game = Ioc.Default.GetRequiredService<IConfigService>().Config.GamePath;
+        if (string.IsNullOrWhiteSpace(game) || !Ioc.Default.GetRequiredService<IGamePathService>().IsValidGamePath(game))
+        {
+            Status = I18nService.Instance["Replay_NoGame"];
+            return;
+        }
+        Status = I18nService.Instance["Replay_Importing"];
+        Status = L(await ReplayHubService.DownloadAsync(entry, game, ct) ? "Imported" : "Exists");
+    });
+
+    private bool CanRemove(ReplayInfo? entry) => CanManage && entry is { CanWithdraw: true } && Entries.Contains(entry);
+
+    [RelayCommand(CanExecute = nameof(CanRemove))]
+    private Task RemoveAsync(ReplayInfo entry) => RunAsync(async ct =>
+    {
+        if (!CanRemove(entry) || (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow
+            is not MainWindow window) return;
+        if (!await window.ShowConfirmMessageBoxAsync(string.Format(L("Ask"), entry.Title, entry.Player, entry.Recorded)) || !CanRemove(entry)) return;
+        var result = await TimingZoneService.CommunityAsync(new { replay = "delete", id = Path.GetFileNameWithoutExtension(entry.FilePath) }, ct);
+        if (!result.TryGetProperty("deleted", out var deleted) || !deleted.GetBoolean()) { Status = L("Error"); return; }
+        await LoadAsync(_page, ct);
+        Status = L("Removed");
+    });
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        Managing = false;
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

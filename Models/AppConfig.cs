@@ -6,10 +6,8 @@ public class AppConfig
 {
     public string GamePath { get; set; } = "";
 
-    public string DownloadSource { get; set; } = "suzimo";
-
-    /// <summary>启用高速 DNS 优选 (Cloudflare 节点竞速)</summary>
-    public bool UseOptimizedDns { get; set; } = true;
+    [JsonIgnore]
+    public string DownloadSource => Helpers.MirrorDomainRegistry.SuzimoAlias;
 
     /// <summary>永久关闭"下载不兼容 mod"的二次确认弹窗</summary>
     public bool SuppressIncompatibleModWarning { get; set; } = false;
@@ -58,17 +56,13 @@ public class AppConfig
     /// <summary>窗口透明效果: None / AcrylicBlur / Transparent</summary>
     public string WindowTransparencyMode { get; set; } = "None";
 
-    /// <summary>应用主题: Dark / Light</summary>
-    public string AppTheme { get; set; } = "Dark";
-
     /// <summary>窗口整体透明度 (0.1 ~ 1.0)</summary>
     public double WindowOpacity { get; set; } = 1.0;
 
     /// <summary>自定义字体名称（为空时使用默认字体）</summary>
     public string CustomFontFamily { get; set; } = "";
 
-    /// <summary>自定义字体大小</summary>
-    public double CustomFontSize { get; set; } = 15.0;
+    public bool HasAppliedMdtFont { get; set; }
 
     /// <summary>以原版启动游戏（禁用 MelonLoader）</summary>
     public bool IsOriginalModeEnabled { get; set; } = false;
@@ -81,12 +75,6 @@ public class AppConfig
 
     /// <summary>已屏蔽（不再显示）的公告 ID 列表</summary>
     public System.Collections.Generic.List<string> SuppressedAnnouncements { get; set; } = new();
-
-    /// <summary>是否使用用户自定义的优选 IP</summary>
-    public bool UseCustomIp { get; set; } = false;
-
-    /// <summary>用户自定义的优选 IP 地址</summary>
-    public string CustomIpAddress { get; set; } = "";
 
     /// <summary>用户已点击确认过的红点标记列表（格式: "版本号:标记名"，如 "1.2.6:Tutorial"）</summary>
     public System.Collections.Generic.List<string> DismissedBadges { get; set; } = new();
@@ -154,6 +142,12 @@ public class EnsembleLobbyNodeConfig
 
 public class NoticeInfo
 {
+    [JsonPropertyName("image_url")]
+    public string? ImageUrl { get; set; }
+
+    [JsonPropertyName("url")]
+    public string? Url { get; set; }
+
     [JsonPropertyName("id")]
     public string Id { get; set; } = "";
 

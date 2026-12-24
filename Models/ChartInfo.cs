@@ -8,6 +8,8 @@ namespace MdModManager.Models;
 
 public partial class ChartInfo : ObservableObject
 {
+    public ChartFeatures Features { get; set; }
+
     /// <summary>mdm 文件的完整路径</summary>
     public string FilePath { get; set; } = string.Empty;
 

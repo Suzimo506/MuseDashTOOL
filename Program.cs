@@ -11,9 +11,10 @@ sealed class Program
     {
         if (args is ["--web", ..])
         {
-            if (args.Length != 2 || !string.Equals(args[1].TrimEnd('/'), Services.DeepLinkService.SponsorUri, StringComparison.OrdinalIgnoreCase))
+            if (args.Length != 2 || !Services.DeepLinkService.ProfileLink(args[1], out _) &&
+                !string.Equals(args[1].TrimEnd('/'), Services.DeepLinkService.SponsorUri, StringComparison.OrdinalIgnoreCase))
                 return;
-            args = [Services.DeepLinkService.SponsorUri];
+            args = [args[1]];
         }
 
         bool createdNew;
@@ -66,6 +67,7 @@ sealed class Program
                 _pendingRenderer = marker;
                 return new Win32PlatformOptions
                 {
+                    WinUICompositionBackdropCornerRadius = 16,
                     RenderingMode = [Win32RenderingMode.AngleEgl, Win32RenderingMode.Software],
                     CompositionMode = [Win32CompositionMode.WinUIComposition, Win32CompositionMode.DirectComposition,
                         Win32CompositionMode.RedirectionSurface]
@@ -100,7 +102,7 @@ sealed class Program
         var builder = AppBuilder.Configure<App>()
             .UsePlatformDetect()
             .With(CreateWindowOptions())
-            .WithInterFont()
+            .With(Services.AppFonts.CreateOptions())
             .LogToTrace();
 
         return builder;

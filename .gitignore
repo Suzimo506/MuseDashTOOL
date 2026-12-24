@@ -431,6 +431,7 @@ FodyWeavers.xsd
 *.msp
 
 # Project-specific ignores
+/.impeccable/review/
 TestPictures/
 Headquarters.dll
 Headquarters_Decompiled/

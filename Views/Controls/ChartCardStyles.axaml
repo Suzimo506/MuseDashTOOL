@@ -1,10 +1,188 @@
-<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:helpers="using:MdModManager.Helpers"
+             xmlns:models="using:MdModManager.Models"
+             xmlns:controls="using:MdModManager.Views.Controls"
+             xmlns:views="using:MdModManager.Views"
+             xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
+             xmlns:animated="clr-namespace:AnimatedImage.Avalonia;assembly=AnimatedImage.Avalonia"
+        xmlns:i18n="using:MdModManager.Services">
+    <Styles.Resources>
+        <StreamGeometry x:Key="FilmMark">M2 2H26V20H2Z M7 2V20 M21 2V20 M2 7H7 M2 12H7 M2 16H7 M21 7H26 M21 12H26 M21 16H26 M12 8L17 11L12 14Z</StreamGeometry>
+        <StreamGeometry x:Key="TalkMark">M6 2H20Q24 2 24 6V13Q24 17 20 17H12L6 22V17Q2 17 2 13V6Q2 2 6 2Z M7 8H19 M7 12H14</StreamGeometry>
+        <DataTemplate x:Key="ChartBackdrop" x:DataType="models:ChartFeatures">
+            <StackPanel IsHitTestVisible="False" Orientation="Horizontal" Spacing="6" Opacity="0.10"
+                        HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,94,0" RenderTransform="rotate(-12deg)">
+                <Path IsVisible="{Binding HasVideo}" Data="{StaticResource FilmMark}" Stroke="#63DDF7" Width="78" Height="64"
+                      StrokeThickness="3" Stretch="Uniform" StrokeJoin="Round"/>
+                <Path IsVisible="{Binding HasTalk}" Data="{StaticResource TalkMark}" Stroke="#FFBA76" Width="66" Height="63"
+                      StrokeThickness="3" Stretch="Uniform" StrokeJoin="Round" StrokeLineCap="Round"/>
+            </StackPanel>
+        </DataTemplate>
+        <ItemsPanelTemplate x:Key="ChartPanel">
+            <controls:ChartGrid Columns="2"/>
+        </ItemsPanelTemplate>
+        <DataTemplate x:Key="TimingBadge" x:DataType="models:ChartFeatures">
+            <Border IsVisible="{Binding HasTiming}" HorizontalAlignment="Left" VerticalAlignment="Top"
+                    CornerRadius="8" ClipToBounds="True" Width="67" Height="22"
+                    ToolTip.Tip="{Binding [Card_Timing], Source={x:Static i18n:I18nService.Instance}}">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,70%">
+                        <GradientStop Color="#BA2169" Offset="0"/>
+                        <GradientStop Color="#7C40D4" Offset="0.5"/>
+                        <GradientStop Color="#007E95" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Panel>
+                    <Border Classes.TimingShine="{Binding HasTiming}" IsVisible="{x:Static views:SponsorMotion.MotionEnabled}" Width="32" HorizontalAlignment="Left">
+                        <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0%,10%" EndPoint="100%,60%">
+                                <GradientStop Color="#00FFFFFF" Offset="0"/>
+                                <GradientStop Color="#A0FFFFFF" Offset="0.5"/>
+                                <GradientStop Color="#00FFFFFF" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
+                    <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <PathIcon Width="11" Height="11" Foreground="White" Data="M0 10Q9 9 10 0Q11 9 20 10Q11 11 10 20Q9 11 0 10"/>
+                        <TextBlock Text="Timing" FontWeight="Bold" FontSize="11" Foreground="White"/>
+                    </StackPanel>
+                </Panel>
+            </Border>
+        </DataTemplate>
+        <ControlTheme x:Key="DifficultyRow" TargetType="ItemsControl" BasedOn="{StaticResource {x:Type ItemsControl}}">
+            <Setter Property="Height" Value="21"/>
+            <Setter Property="ClipToBounds" Value="True"/>
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+            </Setter>
+            <Setter Property="ItemTemplate">
+                    <DataTemplate>
+                        <Panel Width="{x:Static controls:DifficultyStrip.SlotWidth}">
+                            <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="5" Padding="2,1" Margin="0,0,4,0">
+                                <Viewbox StretchDirection="DownOnly">
+                                    <TextBlock Text="{Binding}" FontSize="11" Foreground="{DynamicResource SvgIconBrush}" FontWeight="Bold"/>
+                                </Viewbox>
+                            </Border>
+                        </Panel>
+                    </DataTemplate>
+            </Setter>
+        </ControlTheme>
+        <DataTemplate x:Key="DownloadFace" x:DataType="models:MdmcChart">
+            <Grid ColumnDefinitions="104,*" ColumnSpacing="12">
+                <Panel Width="104" Height="104" VerticalAlignment="Center">
+                    <Border Width="104" Height="104" CornerRadius="52" ClipToBounds="True" VerticalAlignment="Center">
+                        <Panel Classes="CoverArt">
+                            <Border Background="{DynamicResource AccentSoftBrush}" IsVisible="{Binding !HasDisplayCoverSource}">
+                                <PathIcon Data="M9 3L21 1V16A4 4 0 1 1 19 12.54V6L9 8V19A4 4 0 1 1 7 15.54V3.4Z" Width="42" Height="42" Foreground="{DynamicResource ThemeAccentBrush}"/>
+                            </Border>
+                            <Image IsVisible="{Binding ShouldShowAnimatedCover}" Stretch="UniformToFill" animated:ImageBehavior.AnimatedSource="{Binding AnimatedDisplayCoverSource}"/>
+                            <asyncImageLoader:AdvancedImage Loader="{Binding CoverLoader}" Source="{Binding DisplayCoverSource}" IsVisible="{Binding ShouldShowStaticCover}" Stretch="UniformToFill"/>
+                            <Border IsVisible="{Binding IsPlaying}" Background="#A512101C">
+                                <TextBlock Text="{Binding [Str_030], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </Panel>
+                    </Border>
+                    <ContentControl Classes="timingBadge" Content="{Binding DisplayFeatures}" ContentTemplate="{StaticResource TimingBadge}" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                    <Border IsVisible="{Binding Ranked}" Background="#143B33" BorderBrush="#487EE9BF" BorderThickness="1"
+                            CornerRadius="8" Padding="7,2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-3,-1">
+                        <TextBlock Text="{Binding [Str_063], Source={x:Static i18n:I18nService.Instance}}" FontSize="11"
+                                   TextWrapping="NoWrap" FontWeight="SemiBold" Foreground="#92FFD8"/>
+                    </Border>
+                </Panel>
+                <Grid Grid.Column="1" RowDefinitions="24,20,20,22,24" VerticalAlignment="Center">
+                    <controls:MarqueeText AlignLeft="True" Text="{Binding Title}" HighlightText="{Binding Title}" SearchText="{Binding SearchText}"
+                        FontSize="16" FontWeight="Bold" Foreground="{DynamicResource CardTextMainBrush}" Height="22"
+                        IsScrollingEnabled="{ReflectionBinding $parent[UserControl].DataContext.EnableMarquee}" ToolTip.Tip="{Binding Title}"/>
+                    <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="{Binding DisplayArtist}" helpers:TextBlockHelper.HighlightText="{Binding DisplayArtist}" helpers:TextBlockHelper.SearchText="{Binding SearchText}"
+                               FontSize="12" Foreground="{DynamicResource CardTextSubBrush}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DisplayArtist}"/>
+                    <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="{Binding DisplayCharter}" helpers:TextBlockHelper.HighlightText="{Binding DisplayCharter}" helpers:TextBlockHelper.SearchText="{Binding SearchText}"
+                               FontSize="12" Foreground="{DynamicResource CardTextSubBrush}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DisplayCharter}"/>
+                    <TextBlock Grid.Row="3" Text="{Binding Bpm, StringFormat='BPM: {0}'}" VerticalAlignment="Center" ToolTip.Tip="{Binding Bpm}"
+                               IsVisible="{Binding Bpm, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{DynamicResource CardTextSubBrush}"/>
+                    <controls:DifficultyStrip Grid.Row="4" Theme="{StaticResource DifficultyRow}" Labels="{Binding DifficultyLabels}"/>
+                </Grid>
+            </Grid>
+        </DataTemplate>
+    </Styles.Resources>
+    <Style Selector="ComboBox.chartSort">
+        <Setter Property="MinHeight" Value="42"/>
+        <Setter Property="MinWidth" Value="118"/>
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource CardTextMainBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="ItemTemplate">
+            <DataTemplate x:DataType="x:String">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <PathIcon Width="14" Height="14" Foreground="{DynamicResource SvgIconBrush}" Data="M1 3H21V5H1ZM1 10H15V12H1ZM1 17H9V19H1Z"/>
+                    <TextBlock Text="{Binding}"/>
+                </StackPanel>
+            </DataTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Border.ChartTile">
+        <Setter Property="Height" Value="140"/>
+    </Style>
+    <Style Selector="Border.ChartTile Button.download">
+        <Setter Property="MinWidth" Value="78"/>
+    </Style>
+    <Style Selector="ItemsControl.compactCharts Border.ChartTile Button.download">
+        <Setter Property="MinWidth" Value="38"/>
+    </Style>
+    <Style Selector="ItemsControl.compactCharts Border.ChartTile Button.download TextBlock">
+        <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="Border.TimingShine[IsVisible=True]">
+        <Style.Animations>
+            <Animation Duration="0:0:12" IterationCount="Infinite">
+                <KeyFrame Cue="0%"><Setter Property="TranslateTransform.X" Value="-42"/></KeyFrame>
+                <KeyFrame Cue="13%"><Setter Property="TranslateTransform.X" Value="95"/></KeyFrame>
+                <KeyFrame Cue="100%"><Setter Property="TranslateTransform.X" Value="95"/></KeyFrame>
+            </Animation>
+        </Style.Animations>
+    </Style>
+    <Style Selector="Button.listen">
+        <Setter Property="Width" Value="38"/>
+        <Setter Property="Height" Value="38"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="VerticalAlignment" Value="Bottom"/>
+        <Setter Property="Margin" Value="-3,0,0,-3"/>
+        <Setter Property="Background" Value="#F3342F41"/>
+        <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" CornerRadius="19" BorderThickness="2" BorderBrush="{DynamicResource CardBgBrush}">
+                    <Panel>
+                        <PathIcon Name="PlaySymbol" Width="17" Height="17" Margin="3,0,0,0" Data="M4 2Q4 0 6 1L21 10Q24 12 21 14L6 23Q4 24 4 22Z"
+                                  Foreground="{TemplateBinding Foreground}"/>
+                        <Border Name="StopSymbol" Width="16" Height="16" CornerRadius="3" Background="{TemplateBinding Foreground}"/>
+                    </Panel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.listen.playing /template/ PathIcon#PlaySymbol, Button.listen:not(.playing) /template/ Border#StopSymbol">
+        <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="Button.listen:pointerover, Button.listen:focus-visible, Button.listen.playing">
+        <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+    </Style>
+    <Style Selector="Button.listen:pressed"><Setter Property="Opacity" Value="0.75"/></Style>
+    <Style Selector="Button.listen:disabled"><Setter Property="Opacity" Value="0.4"/></Style>
     <!-- 仅移动外框，缩放限制在封面内 -->
     <Style Selector="Border.Card">
         <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="17"/>
+        <Setter Property="CornerRadius" Value="14"/>
         <Setter Property="RenderTransform" Value="translateY(0px)"/>
         <Setter Property="Transitions">
             <Transitions>
@@ -15,9 +193,8 @@
         </Setter>
     </Style>
     <Style Selector="Border.Card:pointerover">
-        <Setter Property="RenderTransform" Value="translateY(-3px)"/>
+        <Setter Property="RenderTransform" Value="translateY(-2px)"/>
         <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
-        <Setter Property="Background" Value="{DynamicResource CardHoverBgBrush}"/>
     </Style>
     <Style Selector="Panel.CoverArt">
         <Setter Property="RenderTransform" Value="scale(1)"/>

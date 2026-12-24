@@ -72,6 +72,7 @@ public static class DesignerChartUpdateComparer
             Normalize(chart.Author),
             Normalize(chart.Artist),
             Normalize(chart.Bpm),
+            chart.Features,
             difficulties);
     }
 
@@ -103,6 +104,7 @@ public static class DesignerChartUpdateComparer
             Normalize(chart.Charter),
             Normalize(chart.Artist),
             Normalize(chart.Bpm),
+            chart.Features,
             difficulties);
     }
 

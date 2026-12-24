@@ -1,7 +1,7 @@
 using System;
 using System.Globalization;
 using Avalonia.Data.Converters;
-using Avalonia.Media;
+using MdModManager.Services;
 
 namespace MdModManager.Converters;
 
@@ -11,20 +11,7 @@ public class StringToFontFamilyConverter : IValueConverter
     public static readonly StringToFontFamilyConverter Instance = new();
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        if (value is string name && !string.IsNullOrWhiteSpace(name))
-        {
-            try
-            {
-                return FontFamily.Parse(name);
-            }
-            catch
-            {
-                // 回退
-            }
-        }
-        return FontFamily.Default;
-    }
+        => AppFonts.Resolve(value as string);
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => throw new NotSupportedException();

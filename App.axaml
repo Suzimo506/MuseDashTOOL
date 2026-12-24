@@ -15,6 +15,7 @@
     </Application.DataTemplates>
   
     <Application.Resources>
+        <SolidColorBrush x:Key="DialogScrimBrush" Color="#B5000000"/>
         <ColorPaletteResources x:Key="Dark" Accent="#d4237a" RegionColor="#1E1E1E" ErrorText="Red" />
 
         <LinearGradientBrush x:Key="PageTitleGradientBrush" StartPoint="0%,0%" EndPoint="100%,0%">
@@ -24,6 +25,14 @@
 
         <StreamGeometry x:Key="QQGlyph">M824.8 613.2c-16-51.4-34.4-94.6-62.7-165.3C766.5 262.2 689.3 112 511.5 112 331.7 112 256.2 265.2 261 447.9c-28.4 70.8-46.7 113.7-62.7 165.3-34 109.5-23 154.8-14.6 155.8 18 2.2 70.1-82.4 70.1-82.4 0 49 25.2 112.9 79.8 159-26.4 8.1-85.7 29.9-71.6 53.8 11.4 19.3 196.2 12.3 249.5 6.3 53.3 6 238.1 13 249.5-6.3 14.1-23.8-45.3-45.7-71.6-53.8 54.6-46.2 79.8-110.1 79.8-159 0 0 52.1 84.6 70.1 82.4 8.5-1.1 19.5-46.4-14.5-155.8z</StreamGeometry>
         <StreamGeometry x:Key="RefreshGlyph">M20 5.7V2.8A1 1 0 0 1 22 2.8V9A1 1 0 0 1 21 10H14.8A1 1 0 0 1 14.8 8H19A8 8 0 0 0 5 8.2A1 1 0 0 1 3.2 7.2A10 10 0 0 1 20 5.7ZM4 18.3V21.2A1 1 0 0 1 2 21.2V15A1 1 0 0 1 3 14H9.2A1 1 0 0 1 9.2 16H5A8 8 0 0 0 19 15.8A1 1 0 0 1 20.8 16.8A10 10 0 0 1 4 18.3Z</StreamGeometry>
+        <StreamGeometry x:Key="ActionImport">M12 3V15 M7 10L12 15L17 10 M3 15V20H21V15</StreamGeometry>
+        <StreamGeometry x:Key="ActionFolder">M3 6Q3 4 5 4H10L13 7H19Q21 7 21 9V18Q21 20 19 20H5Q3 20 3 18Z M3 10H21</StreamGeometry>
+        <StreamGeometry x:Key="ActionBatch">M17 13V19Q17 21 15 21H5Q3 21 3 19V9Q3 7 5 7H13 M9 13L12 16L21 6 M8 3H15</StreamGeometry>
+        <StreamGeometry x:Key="ActionClose">M5 5L19 19 M19 5L5 19</StreamGeometry>
+        <StreamGeometry x:Key="ActionAll">M3 6L5 8L9 4 M3 15L5 17L9 13 M13 6H21 M13 15H21</StreamGeometry>
+        <StreamGeometry x:Key="ActionMove">M3 6Q3 4 5 4H10L13 7H19Q21 7 21 9V18Q21 20 19 20H5Q3 20 3 18Z M8 13H16 M13 10L16 13L13 16</StreamGeometry>
+        <StreamGeometry x:Key="ActionDelete">M3 6H21 M9 6V3H15V6 M5 6L6 21H18L19 6 M10 10V17 M14 10V17</StreamGeometry>
+        <StreamGeometry x:Key="ActionTools">M3 7H21V20H3Z M8 7V4H16V7 M3 12H21 M12 11V14</StreamGeometry>
         <ControlTheme x:Key="RefreshButton" TargetType="Button">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Height" Value="40"/>
@@ -90,6 +99,26 @@
             <Setter Property="HorizontalAlignment" Value="Center"/>
         </ControlTheme>
 
+        <ControlTheme x:Key="ZoneBackButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Surface" Background="{TemplateBinding Background}" CornerRadius="9" Padding="10,6">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Path Classes="ActionGlyph" Width="8" Height="13" Data="M16 4L8 12L16 20"/>
+                            <TextBlock Text="{TemplateBinding Content}" VerticalAlignment="Center" FontSize="13" Foreground="{TemplateBinding Foreground}"/>
+                        </StackPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#Surface, ^:focus-visible /template/ Border#Surface">
+                <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+            </Style>
+        </ControlTheme>
+
         <ControlTheme x:Key="PagingIconBtn" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
@@ -148,7 +177,6 @@
         <SolidColorBrush x:Key="CardTextMainBrush" Color="#F7F4FA"/>
         <SolidColorBrush x:Key="CardTextSubBrush" Color="#C5BFCE"/>
         <SolidColorBrush x:Key="DialogBgBrush" Color="#211F2A"/>
-        <SolidColorBrush x:Key="CardHoverBgBrush" Color="#2B2836"/>
         <SolidColorBrush x:Key="ModCardBgBrush" Color="#211F2A"/>
         <SolidColorBrush x:Key="ControlBgBrush" Color="#1D1B25"/>
         <SolidColorBrush x:Key="ControlHoverBgBrush" Color="#2B2836"/>
@@ -159,7 +187,7 @@
         <SolidColorBrush x:Key="ShellContentBrush" Color="#131219"/>
         <SolidColorBrush x:Key="ShellOutlineBrush" Color="#373441"/>
         <SolidColorBrush x:Key="ShellDividerBrush" Color="#302D39"/>
-        <SolidColorBrush x:Key="NavHoverBrush" Color="#282531"/>
+        <SolidColorBrush x:Key="NavHoverBrush" Color="#14FF76A9"/>
         <SolidColorBrush x:Key="NavPressedBrush" Color="#3B2937"/>
         <SolidColorBrush x:Key="AccentSoftBrush" Color="#23FF76A9"/>
         <SolidColorBrush x:Key="ControlBorderBrush" Color="#45404F"/>
@@ -169,6 +197,77 @@
 
     <Application.Styles>
         <FluentTheme />
+        <!-- Keep the resting surface on Fluent presenters; local action styles still own their highlights. -->
+        <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                         Button:pressed /template/ ContentPresenter#PART_ContentPresenter,
+                         ToggleButton:not(:checked):pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                         ToggleButton:not(:checked):pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{ReflectionBinding Background, RelativeSource={RelativeSource TemplatedParent}}"/>
+            <Setter Property="BorderBrush" Value="{ReflectionBinding BorderBrush, RelativeSource={RelativeSource TemplatedParent}}"/>
+            <Setter Property="Foreground" Value="{ReflectionBinding Foreground, RelativeSource={RelativeSource TemplatedParent}}"/>
+        </Style>
+        <Style Selector="ListBoxItem:not(:selected):pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                         ComboBoxItem:not(:selected):pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{ReflectionBinding Background, RelativeSource={RelativeSource TemplatedParent}}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+        <!-- 工具栏操作按钮样式 -->
+        <Style Selector="Button.ToolbarActionBtn">
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="8"/>
+            <Setter Property="Width" Value="38"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="RenderTransform" Value="scale(1.0)"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.1" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.ToolbarActionBtn /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.15" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.ToolbarActionBtn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+        </Style>
+        <Style Selector="Button.ToolbarActionBtn:pointerover">
+            <Setter Property="RenderTransform" Value="translateY(-1px)"/>
+        </Style>
+        <Style Selector="Button.ToolbarActionBtn:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource NavPressedBrush}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+        </Style>
+        <Style Selector="Button.ToolbarActionBtn:pressed">
+            <Setter Property="RenderTransform" Value="scale(0.92)"/>
+        </Style>
+        <Style Selector="Path.ActionGlyph">
+            <Setter Property="Width" Value="20"/>
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="Stretch" Value="Uniform"/>
+            <Setter Property="StrokeThickness" Value="1.65"/>
+            <Setter Property="StrokeLineCap" Value="Round"/>
+            <Setter Property="StrokeJoin" Value="Round"/>
+            <Setter Property="Stroke" Value="{Binding $parent[Button].Foreground}"/>
+        </Style>
+        <Style Selector="Button:pointerover Path.ActionGlyph">
+            <Setter Property="Stroke" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+        <Style Selector="Button:pointerover Path.ActionGlyph.danger">
+            <Setter Property="Stroke" Value="#ED475D"/>
+        </Style>
         <Style Selector="PathIcon.PageMark">
             <Setter Property="Data" Value="M0 9H3V18H0ZM6 3H9V24H6ZM12 0H15V19H12ZM18 6H21V15H18Z"/>
             <Setter Property="Width" Value="18"/>

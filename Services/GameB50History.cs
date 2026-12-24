@@ -6,6 +6,9 @@ namespace MdModManager.Services;
 
 internal record GameB50History(double? Total = null, DateTime? RecordedAt = null, bool ReadFailed = false, int? GoldS = null)
 {
+    internal static string AccountKey(string uid) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(uid.Trim())))[..16];
+
     // BetterMD 的旧版 SoloCareerHistory 只有总分，缺少金 S 数不等于零。
     internal static GameB50History Read(string? gamePath, string uid)
     {
@@ -15,7 +18,7 @@ internal record GameB50History(double? Total = null, DateTime? RecordedAt = null
         try
         {
             var folder = Path.Combine(gamePath, "UserData", "BetterMD", "AnnualReview");
-            var account = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(uid.Trim())))[..16];
+            var account = AccountKey(uid);
             foreach (var file in Directory.EnumerateFiles(folder, $"????-{account}.solo.jsonl")
                          .OrderByDescending(Path.GetFileName, StringComparer.Ordinal))
             {

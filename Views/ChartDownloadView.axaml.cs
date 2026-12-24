@@ -38,16 +38,6 @@ public partial class ChartDownloadView : UserControl
                         // 重置请求防止重复
                         vm.RequestedScrollY = null;
                     }
-                    if (args.PropertyName == nameof(ChartDownloadViewModel.CurrentPage))
-                    {
-                        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                        {
-                            if (scrollViewer != null)
-                            {
-                                scrollViewer.Offset = new Avalonia.Vector(scrollViewer.Offset.X, 0); // 翻页后重置滚动位置
-                            }
-                        }, Avalonia.Threading.DispatcherPriority.Background);
-                    }
                     if (args.PropertyName == nameof(ChartDownloadViewModel.IsEditingPageNumber) 
                         && vm.IsEditingPageNumber)
                     {

@@ -1,0 +1,168 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:i18n="using:MdModManager.Services" xmlns:controls="using:MdModManager.Views.Controls"
+        xmlns:vm="using:MdModManager.ViewModels" xmlns:views="using:MdModManager.Views"
+        x:Class="MdModManager.Views.ZoneFilterDialog" x:DataType="views:ZoneFilterDialog"
+        Title="{Binding [Zone_FilterTitle], Source={x:Static i18n:I18nService.Instance}}"
+        Width="680" Height="570" CanResize="False" WindowStartupLocation="CenterOwner"
+        SystemDecorations="None" Background="Transparent" TransparencyLevelHint="Transparent"
+        Foreground="{DynamicResource ThemeTextMainBrush}" ShowInTaskbar="False">
+    <Window.Styles>
+        <StyleInclude Source="/Views/Controls/PromptStyles.axaml"/>
+        <StyleInclude Source="/Views/Controls/ChartTagStyles.axaml"/>
+        <Style Selector="TextBlock.section">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.level">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                        <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                                   FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.level:pointerover, Button.level.inside">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+        <Style Selector="Button.level.endpoint">
+            <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+        </Style>
+        <Style Selector="ToggleButton.option">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="9" ClipToBounds="True">
+                        <Panel>
+                            <ContentPresenter Content="{TemplateBinding Content}" HorizontalContentAlignment="Stretch"
+                                              VerticalContentAlignment="Stretch" Foreground="{TemplateBinding Foreground}"/>
+                            <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1.5" CornerRadius="9"/>
+                        </Panel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ToggleButton.option:pointerover, ToggleButton.option:focus-visible, ToggleButton.option:checked">
+            <Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+        <Style Selector="ToggleButton.option:checked">
+            <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+        </Style>
+        <Style Selector="ToggleButton.option:checked Border.sceneTint">
+            <Setter Property="Background" Value="#65000000"/>
+        </Style>
+    </Window.Styles>
+    <Border Classes="prompt" BorderBrush="{DynamicResource ControlBorderBrush}">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+            <controls:PromptHeader/>
+            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="16" Margin="0,0,6,0">
+                    <Grid ColumnDefinitions="*,222" ColumnSpacing="24" RowDefinitions="32,36" RowSpacing="6">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <TextBlock Classes="section" Text="{Binding [Zone_Level], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <TextBlock Grid.Column="1" x:Name="RangeText" FontSize="14" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource SvgIconBrush}" VerticalAlignment="Center"/>
+                            <CheckBox Grid.Column="2" x:Name="SpecialOnly" Classes="remember"
+                                      Content="{Binding [Zone_FilterSpecial], Source={x:Static i18n:I18nService.Instance}}"/>
+                        </Grid>
+                        <Grid Grid.Row="1" x:Name="RangeBar" Background="Transparent" Cursor="Hand"
+                              IsEnabled="{Binding !#SpecialOnly.IsChecked}" ToolTip.Tip="{Binding [Zone_RangeHint], Source={x:Static i18n:I18nService.Instance}}"
+                              PointerMoved="MoveRange" PointerReleased="EndRange" PointerCaptureLost="StopRange" KeyDown="AdjustRange">
+                            <Grid.Styles>
+                                <Style Selector="Grid#RangeBar:disabled"><Setter Property="Opacity" Value="0.4"/></Style>
+                            </Grid.Styles>
+                            <Border Background="{DynamicResource ControlBgBrush}" BorderBrush="{DynamicResource ShellOutlineBrush}"
+                                    BorderThickness="1" CornerRadius="9" Padding="2">
+                                <UniformGrid Rows="1" x:Name="LevelLabels"/>
+                            </Border>
+                        </Grid>
+                        <TextBlock Grid.Column="1" Classes="section" Text="{Binding [UploadPane_Features], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <Grid Grid.Column="1" Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="6">
+                            <ToggleButton Grid.Column="0" x:Name="VideoOption" Classes="option" AutomationProperties.Name="{Binding [Zone_FilterVideo], Source={x:Static i18n:I18nService.Instance}}">
+                                <TextBlock Text="{Binding [Zone_FilterVideo], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"/>
+                            </ToggleButton>
+                            <ToggleButton Grid.Column="1" x:Name="TimingOption" Classes="option" AutomationProperties.Name="{Binding [Tag_Timing], Source={x:Static i18n:I18nService.Instance}}">
+                                <TextBlock Text="{Binding [Tag_Timing], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"/>
+                            </ToggleButton>
+                            <ToggleButton Grid.Column="2" x:Name="TalkOption" Classes="option" AutomationProperties.Name="{Binding [Zone_FilterTalk], Source={x:Static i18n:I18nService.Instance}}">
+                                <TextBlock Text="{Binding [Zone_FilterTalk], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"/>
+                            </ToggleButton>
+                        </Grid>
+                    </Grid>
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="section" Text="{Binding [Draft_Scene], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <ItemsControl ItemsSource="{Binding Scenes}" Margin="-4,-4">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="views:FilterOption">
+                                    <ToggleButton Classes="option" Height="54" Margin="4" IsChecked="{Binding Selected, Mode=TwoWay}"
+                                                  AutomationProperties.Name="{Binding Label}">
+                                        <Panel>
+                                            <Image Source="{Binding Image}" Stretch="UniformToFill"/>
+                                            <Border Classes="sceneTint" Background="#89000000"/>
+                                            <TextBlock Text="{Binding Label}" FontSize="13" Foreground="White" FontWeight="SemiBold"
+                                                       VerticalAlignment="Center" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                                            <Border IsVisible="{Binding Selected}" Width="16" Height="16" CornerRadius="8" Margin="4"
+                                                    Background="{DynamicResource SvgIconBrush}" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                                <PathIcon Data="M0 7L2 5L6 9L14 1L16 3L6 13Z" Width="10" Height="8" Foreground="{DynamicResource SvgIconContrastBrush}"/>
+                                            </Border>
+                                        </Panel>
+                                    </ToggleButton>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                    <StackPanel Spacing="6">
+                        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="10">
+                            <TextBlock Classes="section" Text="{Binding [Tag_Title], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <TextBlock Grid.Column="1" Text="{Binding Picker.Count, StringFormat='{}{0}/4'}" FontSize="12" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource ThemeTextSubBrush}"/>
+                            <Button Grid.Column="2" Classes="action" MinWidth="64" Padding="8,0" HorizontalAlignment="Right" IsVisible="{Binding Picker.CanExpand}"
+                                    Command="{Binding Picker.ExpandCommand}" Height="32" Background="Transparent" Cursor="Hand">
+                                <Panel>
+                                    <TextBlock FontSize="13" IsVisible="{Binding !Picker.Expanded}" Text="{Binding [Tag_All], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    <TextBlock FontSize="13" IsVisible="{Binding Picker.Expanded}" Text="{Binding [Tag_Less], Source={x:Static i18n:I18nService.Instance}}"/>
+                                </Panel>
+                            </Button>
+                            <TextBox Grid.Column="3" Height="34" MinHeight="32" Width="180" CornerRadius="9" FontSize="13" MaxLength="24"
+                                     VerticalContentAlignment="Center" Padding="10,4" Text="{Binding Picker.Input, Mode=TwoWay}"
+                                     Watermark="{Binding [Zone_FilterTagSearch], Source={x:Static i18n:I18nService.Instance}}"/>
+                        </Grid>
+                        <ItemsControl Classes="tagList" ItemsSource="{Binding Picker.Choices}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TagChoice">
+                                    <Button Classes="chartTag" Classes.chosen="{Binding Selected}" Content="{Binding Tag.Label}"
+                                            IsEnabled="{Binding Available}" Command="{Binding ToggleCommand}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+            <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+                <Button Classes="action" Click="Reset" Content="{Binding [Zone_Reset], Source={x:Static i18n:I18nService.Instance}}"/>
+                <Button Grid.Column="2" Classes="action" Click="Cancel" Content="{Binding [Draft_Cancel], Source={x:Static i18n:I18nService.Instance}}"/>
+                <Button Grid.Column="3" Classes="action primary" Click="Apply" Content="{Binding [Zone_FilterApply], Source={x:Static i18n:I18nService.Instance}}"/>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

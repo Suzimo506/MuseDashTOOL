@@ -102,19 +102,77 @@
             </Style>
         </ControlTheme>
 
-        <!-- 滑动条禁用态重写：提升深色模式可见度 -->
-        <SolidColorBrush x:Key="SliderTrackFillDisabled" Color="#555555"/>
-        <SolidColorBrush x:Key="SliderTrackValueFillDisabled" Color="#777777"/>
-        <SolidColorBrush x:Key="SliderThumbBackgroundDisabled" Color="#888888"/>
+        <!-- 仅调整设置页滑块，沿用 Fluent 的拖动、刻度和键盘交互。 -->
+        <x:Double x:Key="SliderTrackThemeHeight">16</x:Double>
+        <x:Double x:Key="SliderHorizontalThumbWidth">16</x:Double>
+        <x:Double x:Key="SliderHorizontalThumbHeight">16</x:Double>
+        <GridLength x:Key="SliderPreContentMargin">9</GridLength>
+        <GridLength x:Key="SliderPostContentMargin">9</GridLength>
+        <SolidColorBrush x:Key="SliderTrackFillDisabled" Color="#393642"/>
+        <SolidColorBrush x:Key="SliderTrackValueFillDisabled" Color="#5F596C"/>
+        <SolidColorBrush x:Key="SliderThumbBackgroundDisabled" Color="#91899E"/>
     </UserControl.Resources>
 
     <UserControl.Styles>
+        <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml"/>
+        <!-- 两段轨道在滑钮中心衔接，首尾保持半圆。 -->
+        <Style Selector="Slider /template/ RepeatButton">
+            <Setter Property="ClipToBounds" Value="False"/>
+        </Style>
+        <Style Selector="Slider /template/ RepeatButton#PART_DecreaseButton">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid Background="Transparent" Margin="0,-9,0,-9">
+                        <Border Name="TrackBackground" Background="{TemplateBinding Background}" VerticalAlignment="Center"
+                                Height="{DynamicResource SliderTrackThemeHeight}" CornerRadius="8,0,0,8" Margin="0,0,-8,0"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Slider /template/ RepeatButton#PART_IncreaseButton">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid Background="Transparent" Margin="0,-9,0,-9">
+                        <Border Name="TrackBackground" Background="{TemplateBinding Background}" VerticalAlignment="Center"
+                                Height="{DynamicResource SliderTrackThemeHeight}" CornerRadius="0,8,8,0" Margin="-8,0,0,0"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Slider /template/ Thumb">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border CornerRadius="8" Background="{TemplateBinding Background}">
+                        <Ellipse Width="8" Height="8" Fill="{DynamicResource SvgIconContrastBrush}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
         <Style Selector="Border.SettingGroup">
-            <Setter Property="Background" Value="{DynamicResource SettingsCardBgBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="14"/>
-            <Setter Property="Padding" Value="20,16"/>
+            <Setter Property="Padding" Value="4,10,4,14"/>
+        </Style>
+        <Style Selector="Button.locale">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
+            <Setter Property="Padding" Value="20,8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Background="{TemplateBinding Background}" Foreground="{TemplateBinding Foreground}"
+                                      CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}"
+                                      Content="{TemplateBinding Content}" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.locale:pointerover, Button.locale:focus-visible">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+        </Style>
+        <Style Selector="Button.locale.chosen">
+            <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
         </Style>
         <Style Selector="TextBlock.SettingName">
             <Setter Property="Foreground" Value="{DynamicResource CardTextMainBrush}"/>
@@ -177,22 +235,6 @@
         <Style Selector="CheckBox.Switch:disabled">
             <Setter Property="Opacity" Value="0.55"/>
         </Style>
-        <Style Selector="Button.Install">
-            <Setter Property="Background" Value="{DynamicResource ThemeAccentBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
-            <Setter Property="Padding" Value="16,9"/>
-            <Setter Property="CornerRadius" Value="10"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-        </Style>
-        <Style Selector="Button.Install:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource ThemeAccentBrushPointerOver}"/>
-            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
-        </Style>
-        <Style Selector="Button.Install:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource ThemeAccentBrushPressed}"/>
-            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
-        </Style>
     </UserControl.Styles>
 
     <Panel>
@@ -200,25 +242,22 @@
              主设置面板 (IsColorPanelVisible = false 时显示)
              ══════════════════════════════════════════════════════ -->
         <Grid IsVisible="{Binding IsMainPanelVisible}" RowDefinitions="Auto,*" RowSpacing="20">
-            <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Orientation="Horizontal" Spacing="11" VerticalAlignment="Center">
-                    <PathIcon Classes="PageMark"/>
-                    <TextBlock Text="{Binding [Str_155], Source={x:Static i18n:I18nService.Instance}}" FontSize="24"
-                               FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                </StackPanel>
-                <Button Grid.Column="1" Classes="Install" Command="{Binding InstallCustomChartsCommand}"
-                        Content="{Binding [Str_190], Source={x:Static i18n:I18nService.Instance}}" FontSize="14" FontWeight="SemiBold"
-                        ToolTip.Tip="{Binding [Str_189], Source={x:Static i18n:I18nService.Instance}}"/>
-            </Grid>
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Orientation="Horizontal" Spacing="11" VerticalAlignment="Center">
+                <PathIcon Classes="PageMark"/>
+                <TextBlock IsVisible="{Binding IsRun}" Text="{Binding [Str_191], Source={x:Static i18n:I18nService.Instance}}" FontSize="24"
+                           FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                <TextBlock IsVisible="{Binding IsDownload}" Text="{Binding [Str_200], Source={x:Static i18n:I18nService.Instance}}" FontSize="24"
+                           FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                <TextBlock IsVisible="{Binding IsMedia}" Text="{Binding [Nav_Media], Source={x:Static i18n:I18nService.Instance}}" FontSize="24"
+                           FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                <TextBlock IsVisible="{Binding IsLanguage}" Text="{Binding [Str_356], Source={x:Static i18n:I18nService.Instance}}" FontSize="24"
+                           FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource ThemeTextMainBrush}"/>
+            </StackPanel>
+            <ScrollViewer Name="CategoryScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Spacing="22" Margin="0,0,12,16">
 
                     <!-- 运行与启动设置 -->
-                    <StackPanel Spacing="8">
-                        <StackPanel Orientation="Horizontal" Spacing="9" Margin="2,0,0,2">
-                            <PathIcon Data="M6 3L21 12L6 21ZM8 6.6V17.4L17.2 12Z" Width="16" Height="16" Foreground="{DynamicResource ThemeAccentBrush}"/>
-                            <TextBlock Text="{Binding [Str_191], Source={x:Static i18n:I18nService.Instance}}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                        </StackPanel>
+                    <StackPanel IsVisible="{Binding IsRun}">
                         <Border Classes="SettingGroup">
                             <StackPanel Spacing="13">
 
@@ -273,28 +312,9 @@
                     </StackPanel>
 
                     <!-- 下载与搜索设置 -->
-                    <StackPanel Spacing="8">
-                        <StackPanel Orientation="Horizontal" Spacing="9" Margin="2,0,0,2">
-                            <PathIcon Data="M11 2H13V13L17 9L18.5 10.5L12 17L5.5 10.5L7 9L11 13ZM3 16H5V20H19V16H21V22H3Z" Width="16" Height="16" Foreground="{DynamicResource ThemeAccentBrush}"/>
-                            <TextBlock Text="{Binding [Str_200], Source={x:Static i18n:I18nService.Instance}}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                        </StackPanel>
+                    <StackPanel IsVisible="{Binding IsDownload}">
                         <Border Classes="SettingGroup">
                             <StackPanel Spacing="13">
-                                <!-- 下载源配置 -->
-                                <Grid ColumnDefinitions="*, Auto">
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" Margin="0,0,20,0">
-                                        <TextBlock Text="{Binding [Str_201], Source={x:Static i18n:I18nService.Instance}}" Classes="SettingName"/>
-                                        <TextBlock Text="{Binding [Str_202], Source={x:Static i18n:I18nService.Instance}}" Classes="Description"/>
-                                    </StackPanel>
-                                    <ComboBox Grid.Column="1" ItemsSource="{Binding DownloadSources}"
-                                              SelectedItem="{Binding SelectedDownloadSource}"
-                                              Foreground="{DynamicResource ThemeTextMainBrush}"
-                                              Width="150" HorizontalContentAlignment="Left"
-                                              VerticalAlignment="Center"/>
-                                </Grid>
-
-                                <Border Height="1" Background="{DynamicResource ShellOutlineBrush}" Opacity="0.75"/>
-
                                 <!-- 启用搜索模糊匹配 -->
                                 <Grid ColumnDefinitions="*, Auto">
                                     <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" Margin="0,0,20,0">
@@ -363,11 +383,7 @@
                     </StackPanel>
 
                     <!-- 多媒体与个性化设置 -->
-                    <StackPanel Spacing="8">
-                        <StackPanel Orientation="Horizontal" Spacing="9" Margin="2,0,0,2">
-                            <PathIcon Data="M2 6H5V3H7V6H22V8H7V11H5V8H2ZM2 16H15V13H17V16H22V18H17V21H15V18H2Z" Width="16" Height="16" Foreground="{DynamicResource ThemeAccentBrush}"/>
-                            <TextBlock Text="{Binding [Str_211], Source={x:Static i18n:I18nService.Instance}}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                        </StackPanel>
+                    <StackPanel IsVisible="{Binding IsMedia}">
                         <Border Classes="SettingGroup">
                             <StackPanel Spacing="13">
                                 <!-- 谱面试听音量 -->
@@ -396,63 +412,27 @@
                                     </StackPanel>
                                     <CheckBox Grid.Column="1" Classes="Switch" AutomationProperties.Name="{Binding [Str_214], Source={x:Static i18n:I18nService.Instance}}" IsChecked="{Binding EnableChartNameMarquee}" VerticalAlignment="Center"/>
                                 </Grid>
-
-                                <Border Height="1" Background="{DynamicResource ShellOutlineBrush}" Opacity="0.75"/>
-
-                                <!-- 调整界面样式 -->
-                                <Button Command="{Binding OpenColorPanelCommand}"
-                                        HorizontalAlignment="Stretch"
-                                        Theme="{StaticResource RobustPlainIconBtn}">
-                                    <Grid ColumnDefinitions="*, Auto" Background="Transparent">
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" HorizontalAlignment="Left">
-                                            <TextBlock Text="{Binding [Str_216], Source={x:Static i18n:I18nService.Instance}}" Classes="SettingName"/>
-                                            <TextBlock Text="{Binding [Str_217], Source={x:Static i18n:I18nService.Instance}}" Classes="Description"/>
-                                        </StackPanel>
-                                        <PathIcon Grid.Column="1" Data="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" Foreground="{DynamicResource ThemeTextSubBrush}" Width="14" Height="14" VerticalAlignment="Center"/>
-                                    </Grid>
-                                </Button>
-
-                                <Border Height="1" Background="{DynamicResource ShellOutlineBrush}" Opacity="0.75"/>
-
-                                <!-- 高级设置 -->
-                                <Button Command="{Binding OpenAdvancedPanelCommand}"
-                                        HorizontalAlignment="Stretch"
-                                        Theme="{StaticResource RobustPlainIconBtn}">
-                                    <Grid ColumnDefinitions="*, Auto" Background="Transparent">
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" HorizontalAlignment="Left">
-                                            <TextBlock Text="{Binding [Str_218], Source={x:Static i18n:I18nService.Instance}}" Classes="SettingName"/>
-                                            <TextBlock Text="{Binding [Str_219], Source={x:Static i18n:I18nService.Instance}}" Classes="Description"/>
-                                        </StackPanel>
-                                        <PathIcon Grid.Column="1" Data="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" Foreground="{DynamicResource ThemeTextSubBrush}" Width="14" Height="14" VerticalAlignment="Center"/>
-                                    </Grid>
-                                </Button>
                             </StackPanel>
                         </Border>
                     </StackPanel>
 
                     <!-- 语言设置 / Language -->
-                    <StackPanel Spacing="8">
-                        <StackPanel Orientation="Horizontal" Spacing="9" Margin="2,0,0,2">
-                            <PathIcon Data="M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2ZM4.1 11A8 8 0 0 1 9 4.6Q7.5 7 7.4 11ZM4.1 13H7.4Q7.5 17 9 19.4A8 8 0 0 1 4.1 13ZM9.4 11Q9.6 6.5 12 4Q14.4 6.5 14.6 11ZM9.4 13H14.6Q14.4 17.5 12 20Q9.6 17.5 9.4 13ZM16.6 11Q16.5 7 15 4.6A8 8 0 0 1 19.9 11ZM16.6 13H19.9A8 8 0 0 1 15 19.4Q16.5 17 16.6 13Z" Width="16" Height="16" Foreground="{DynamicResource ThemeAccentBrush}"/>
-                            <TextBlock Text="{Binding [Str_356], Source={x:Static i18n:I18nService.Instance}}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                        </StackPanel>
+                    <StackPanel IsVisible="{Binding IsLanguage}">
                         <Border Classes="SettingGroup">
                             <Grid ColumnDefinitions="*, Auto">
                                 <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" Margin="0,0,20,0">
                                     <TextBlock Text="{Binding [Str_357], Source={x:Static i18n:I18nService.Instance}}" Classes="SettingName"/>
                                     <TextBlock Text="{Binding [Str_358], Source={x:Static i18n:I18nService.Instance}}" Classes="Description"/>
                                 </StackPanel>
-                                <ComboBox Grid.Column="1" ItemsSource="{Binding Languages}"
-                                          SelectedItem="{Binding SelectedLanguage}"
-                                          Foreground="{DynamicResource ThemeTextMainBrush}"
-                                          Width="150" HorizontalContentAlignment="Left"
-                                          VerticalAlignment="Center">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Text="{Binding}"/>
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
+                                <Border Grid.Column="1" Background="{DynamicResource ControlBgBrush}" BorderBrush="{DynamicResource ShellOutlineBrush}"
+                                        BorderThickness="1" Padding="4" CornerRadius="12" VerticalAlignment="Center">
+                                    <UniformGrid Columns="2">
+                                        <Button Classes="locale" Classes.chosen="{Binding !IsEnglish}" Command="{Binding ChooseLanguageCommand}"
+                                                CommandParameter="zh-CN" Content="简体中文"/>
+                                        <Button Classes="locale" Classes.chosen="{Binding IsEnglish}" Command="{Binding ChooseLanguageCommand}"
+                                                CommandParameter="en-US" Content="English"/>
+                                    </UniformGrid>
+                                </Border>
                             </Grid>
                         </Border>
                     </StackPanel>
@@ -463,39 +443,25 @@
         <!-- ══════════════════════════════════════════════════════
              颜色子面板 (IsColorPanelVisible = true 时显示)
              ══════════════════════════════════════════════════════ -->
-        <!-- Added ScrollViewer inside the Color Panel -->
-        <Grid IsVisible="{Binding IsColorPanelVisible}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Spacing="16" Margin="0,0,12,16">
+        <Grid IsVisible="{Binding IsColorPanelVisible}" RowDefinitions="Auto,*" RowSpacing="20">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="11" VerticalAlignment="Center">
+                    <PathIcon Classes="PageMark"/>
+                    <TextBlock Text="{Binding [Str_216], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                </StackPanel>
 
-                <!-- 顶部栏：返回按钮 + 标题 + 右侧操作按钮组 -->
-                <Grid ColumnDefinitions="Auto,*,Auto">
-
-                    <!-- 左上角：返回按钮 -->
-                    <Button Grid.Column="0"
-                            Command="{Binding CloseColorPanelCommand}"
-                            Theme="{StaticResource SmallRoundBtn}"
-                            ToolTip.Tip="{Binding [Str_220], Source={x:Static i18n:I18nService.Instance}}">
-                        <StackPanel Orientation="Horizontal" Spacing="4">
-                            <!-- New SVG back arrow icon -->
-                            <Path Data="M732.794579 1020.867765a58.608941 58.608941 0 0 1-41.803294-17.558589L247.478814 553.984a60.446118 60.446118 0 0 1 0-84.720941L690.991285 19.847529a58.578824 58.578824 0 0 1 83.606588 0 60.446118 60.446118 0 0 1 0 84.720942L372.979049 511.638588 774.597873 918.588235a60.446118 60.446118 0 0 1 0 84.720941 58.608941 58.608941 0 0 1-41.803294 17.558589z"
-                                  Fill="{DynamicResource SvgIconBrush}" Stretch="Uniform" Width="17" Height="17" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-
-                        <TextBlock Grid.Column="1" Margin="12,0" FontSize="24" VerticalAlignment="Center" FontWeight="Bold"
-                                   Foreground="{DynamicResource PageTitleGradientBrush}" Text="{Binding [Str_216], Source={x:Static i18n:I18nService.Instance}}"/>
-                    <!-- 右上角：主题切换 + 导入图片 -->
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8"
-                                VerticalAlignment="Center">
-
-                        <Button Command="{Binding ToggleThemeCommand}"
-                                Theme="{StaticResource SmallRoundBtn}"
-                                ToolTip.Tip="{Binding [Str_221], Source={x:Static i18n:I18nService.Instance}}">
-                            <PathIcon Data="{Binding ThemeToggleIconData}"
-                                      Foreground="{DynamicResource SvgIconBrush}" Width="18" Height="18" />
-                        </Button>
-
+            </Grid>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="14" Margin="0,0,12,16">
+                    <Border Classes="SettingGroup">
+                        <StackPanel Spacing="16">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                                <TextBlock Text="{Binding [Style_Background], Source={x:Static i18n:I18nService.Instance}}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextMainBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="{Binding CustomBackgroundImagePath}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource ThemeTextSubBrush}" FontSize="12"/>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                                    <Button Theme="{StaticResource SmallRoundBtn}" Command="{Binding ClearBackgroundImageCommand}" IsVisible="{Binding HasBackgroundImage}">
+                                    <TextBlock Text="{Binding [Style_Clear], Source={x:Static i18n:I18nService.Instance}}" Foreground="{DynamicResource ThemeTextMainBrush}" FontSize="13"/>
+                                </Button>
                         <Button Command="{Binding SelectBackgroundImageCommand}"
                                 Theme="{StaticResource SmallRoundBtn}"
                                 ToolTip.Tip="{Binding [Str_222], Source={x:Static i18n:I18nService.Instance}}"
@@ -506,17 +472,79 @@
                                 <TextBlock Text="{Binding [Str_223], Source={x:Static i18n:I18nService.Instance}}" Foreground="{DynamicResource ThemeTextMainBrush}" FontSize="13"/>
                             </StackPanel>
                         </Button>
-                    </StackPanel>
-                </Grid>
-
-                <!-- ─── 分组：透明窗口效果 ─── -->
-                <Border Classes="SettingGroup">
-                    <StackPanel Spacing="12">
-                        <TextBlock Text="{Binding [Str_224], Source={x:Static i18n:I18nService.Instance}}"
-                                   FontSize="16" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-
+                                </StackPanel>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="22">
+                            <StackPanel Grid.Column="0" Spacing="10">
+                                <TextBlock Text="{Binding [Str_229], Source={x:Static i18n:I18nService.Instance}}"
+                                           FontSize="14" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                                <Grid ColumnDefinitions="*,50">
+                                    <Slider Grid.Column="0"
+                                            Minimum="0.05" Maximum="1.0"
+                                            Value="{Binding CustomBackgroundOpacity}"
+                                            IsEnabled="{Binding HasBackgroundImage}"
+                                            TickFrequency="0.01"
+                                            VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" VerticalAlignment="Center"
+                                               HorizontalAlignment="Right"
+                                               Foreground="{DynamicResource ThemeTextSubBrush}"
+                                               FontSize="13">
+                                        <TextBlock.Text>
+                                            <Binding Path="CustomBackgroundOpacity" StringFormat="{}{0:P0}"/>
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                </Grid>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="10">
+                                <TextBlock Text="{Binding [Str_231], Source={x:Static i18n:I18nService.Instance}}"
+                                           FontSize="14" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                                <Grid ColumnDefinitions="*,50">
+                                    <Slider Grid.Column="0"
+                                            Minimum="0.1" Maximum="1.0"
+                                            Value="{Binding WindowOpacity}"
+                                            IsEnabled="{Binding IsWindowOpacityEnabled}"
+                                            TickFrequency="0.01"
+                                            VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" VerticalAlignment="Center"
+                                               HorizontalAlignment="Right"
+                                               Foreground="{DynamicResource ThemeTextSubBrush}"
+                                               FontSize="13">
+                                        <TextBlock.Text>
+                                            <Binding Path="WindowOpacity" StringFormat="{}{0:P0}"/>
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                </Grid>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Spacing="10">
+                                <TextBlock Text="{Binding [Str_232], Source={x:Static i18n:I18nService.Instance}}"
+                                           FontSize="14" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                                <Grid ColumnDefinitions="*,50">
+                                    <Slider Grid.Column="0"
+                                            Minimum="0" Maximum="50"
+                                            Value="{Binding BackgroundBlurRadius}"
+                                            IsEnabled="{Binding HasBackgroundImage}"
+                                            TickFrequency="1"
+                                            VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" VerticalAlignment="Center"
+                                               HorizontalAlignment="Right"
+                                               Foreground="{DynamicResource ThemeTextSubBrush}"
+                                               FontSize="13" Text="{Binding BackgroundBlurRadius, StringFormat={}{0:F0}}"/>
+                                </Grid>
+                            </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                    <Border Height="1" Background="{DynamicResource ShellDividerBrush}"/>
+                    <Border Classes="SettingGroup">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="4" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding [Str_224], Source={x:Static i18n:I18nService.Instance}}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextMainBrush}" VerticalAlignment="Center"/>
+                                <TextBlock FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" Text="{Binding TransparencyModeDisplayName}"/>
+                            </StackPanel>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal" Spacing="10">
                             <!-- 无效果 -->
                             <Button Command="{Binding SetTransparencyModeCommand}"
                                     CommandParameter="None"
@@ -524,9 +552,6 @@
                                 <TextBlock Text="{Binding [Str_225], Source={x:Static i18n:I18nService.Instance}}"
                                            Foreground="{DynamicResource ThemeTextMainBrush}"/>
                             </Button>
-
-
-
                             <!-- 全透明 -->
                             <Button Command="{Binding SetTransparencyModeCommand}"
                                     CommandParameter="Transparent"
@@ -534,7 +559,6 @@
                                 <TextBlock Text="{Binding [Str_226], Source={x:Static i18n:I18nService.Instance}}"
                                            Foreground="{DynamicResource ThemeTextMainBrush}"/>
                             </Button>
-
                             <!-- Mica（云母）Windows 11 -->
                             <Button Command="{Binding SetTransparencyModeCommand}"
                                     CommandParameter="Mica"
@@ -543,7 +567,6 @@
                                 <TextBlock Text="Mica"
                                            Foreground="{DynamicResource ThemeTextMainBrush}"/>
                             </Button>
-
                             <!-- Acrylic（亚克力） -->
                             <Button Command="{Binding SetTransparencyModeCommand}"
                                     CommandParameter="AcrylicBlur"
@@ -552,125 +575,18 @@
                                 <TextBlock Text="Acrylic"
                                            Foreground="{DynamicResource ThemeTextMainBrush}"/>
                             </Button>
-
                         </StackPanel>
-
-                        <!-- 当前选择状态提示 -->
-                        <TextBlock FontSize="13"
-                                   Foreground="{DynamicResource ThemeTextMainBrush}"
-                                   Text="{Binding TransparencyModeDisplayName}"/>
-                    </StackPanel>
-                </Border>
-
-                <!-- ─── 分组：背景亮度 / 左侧按键字体横向间隔 ─── -->
-                <Border Classes="SettingGroup">
-                    <Grid ColumnDefinitions="*, 20, *">
-                        <!-- 左半边：背景亮度 -->
-                        <StackPanel Grid.Column="0" Spacing="10">
-                            <TextBlock Text="{Binding [Str_229], Source={x:Static i18n:I18nService.Instance}}"
-                                       FontSize="16" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                            <Grid ColumnDefinitions="*,50">
-                                <Slider Grid.Column="0"
-                                        Minimum="0.05" Maximum="1.0"
-                                        Value="{Binding CustomBackgroundOpacity}"
-                                        IsEnabled="{Binding HasBackgroundImage}"
-                                        TickFrequency="0.01"
-                                        VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" VerticalAlignment="Center"
-                                           HorizontalAlignment="Right"
-                                           Foreground="{DynamicResource ThemeTextSubBrush}"
-                                           FontSize="13">
-                                    <TextBlock.Text>
-                                        <Binding Path="CustomBackgroundOpacity" StringFormat="{}{0:P0}"/>
-                                    </TextBlock.Text>
-                                </TextBlock>
-                            </Grid>
-                        </StackPanel>
-
-                        <!-- 分割线 -->
-                        <Border Grid.Column="1" Width="1" Background="{DynamicResource ThemeTextSubBrush}" Opacity="0.2" Margin="0,5"/>
-
-                        <!-- 右半边：左侧按键字体横向间隔 -->
-                        <StackPanel Grid.Column="2" Spacing="10">
-                            <TextBlock Text="{Binding [Str_230], Source={x:Static i18n:I18nService.Instance}}"
-                                       FontSize="16" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                            <Grid ColumnDefinitions="*,50">
-                                <Slider Grid.Column="0"
-                                        Minimum="0" Maximum="20"
-                                        Value="{Binding NavButtonLetterSpacing}"
-                                        TickFrequency="1"
-                                        VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" VerticalAlignment="Center"
-                                           HorizontalAlignment="Right"
-                                           Foreground="{DynamicResource ThemeTextSubBrush}"
-                                           FontSize="13" Text="{Binding NavButtonLetterSpacing, StringFormat={}{0:F0}}"/>
-                            </Grid>
-                        </StackPanel>
-                    </Grid>
-                </Border>
-
-                <!-- ─── 分组：背景不透明度 / 背景模糊程度 ─── -->
-                <Border Classes="SettingGroup">
-                    <Grid ColumnDefinitions="*, 20, *">
-                        <!-- 左半边：背景透明度 (原窗口透明度) -->
-                        <StackPanel Grid.Column="0" Spacing="10">
-                            <TextBlock Text="{Binding [Str_231], Source={x:Static i18n:I18nService.Instance}}"
-                                       FontSize="16" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                            <Grid ColumnDefinitions="*,50">
-                                <Slider Grid.Column="0"
-                                        Minimum="0.1" Maximum="1.0"
-                                        Value="{Binding WindowOpacity}"
-                                        IsEnabled="{Binding IsWindowOpacityEnabled}"
-                                        TickFrequency="0.01"
-                                        VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" VerticalAlignment="Center"
-                                           HorizontalAlignment="Right"
-                                           Foreground="{DynamicResource ThemeTextSubBrush}"
-                                           FontSize="13">
-                                    <TextBlock.Text>
-                                        <Binding Path="WindowOpacity" StringFormat="{}{0:P0}"/>
-                                    </TextBlock.Text>
-                                </TextBlock>
-                            </Grid>
-                        </StackPanel>
-
-                        <!-- 分割线 -->
-                        <Border Grid.Column="1" Width="1" Background="{DynamicResource ThemeTextSubBrush}" Opacity="0.2" Margin="0,5"/>
-
-                        <!-- 右半边：背景模糊程度 -->
-                        <StackPanel Grid.Column="2" Spacing="10">
-                            <TextBlock Text="{Binding [Str_232], Source={x:Static i18n:I18nService.Instance}}"
-                                       FontSize="16" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                            <Grid ColumnDefinitions="*,50">
-                                <Slider Grid.Column="0"
-                                        Minimum="0" Maximum="50"
-                                        Value="{Binding BackgroundBlurRadius}"
-                                        IsEnabled="{Binding HasBackgroundImage}"
-                                        TickFrequency="1"
-                                        VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" VerticalAlignment="Center"
-                                           HorizontalAlignment="Right"
-                                           Foreground="{DynamicResource ThemeTextSubBrush}"
-                                           FontSize="13" Text="{Binding BackgroundBlurRadius, StringFormat={}{0:F0}}"/>
-                            </Grid>
-                        </StackPanel>
-                    </Grid>
-                </Border>
-
-                <!-- ─── 分组：字体选择 ─── -->
-                <Border Classes="SettingGroup">
-                    <Grid ColumnDefinitions="*, 20, *">
-                        <!-- 左半边：字体选择与预览 -->
+                        </Grid>
+                    </Border>
+                    <Border Height="1" Background="{DynamicResource ShellDividerBrush}"/>
+                    <Border Classes="SettingGroup">
+                        <Grid ColumnDefinitions="1.7*,*" ColumnSpacing="20">
                         <StackPanel Grid.Column="0" Spacing="10" VerticalAlignment="Center">
                             <TextBlock Text="{Binding [Str_233], Source={x:Static i18n:I18nService.Instance}}"
-                                       FontSize="16" FontWeight="SemiBold"
+                                       FontSize="14" FontWeight="SemiBold"
                                        Foreground="{DynamicResource ThemeTextMainBrush}"
                                        VerticalAlignment="Center"/>
-                            <Grid ColumnDefinitions="1.5*,Auto,*" ColumnSpacing="15">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="15">
                                 <ComboBox Grid.Column="0" 
                                           ItemsSource="{Binding AvailableFonts}" 
                                           SelectedIndex="{Binding SelectedFontIndex}" 
@@ -693,7 +609,7 @@
                                            Foreground="{DynamicResource ThemeTextSubBrush}"
                                            FontSize="14" TextTrimming="CharacterEllipsis">
                                     <TextBlock.FontFamily>
-                                        <Binding Path="CustomFontFamily"/>
+                                        <Binding Path="CustomFontFamily" Converter="{StaticResource FontFamilyConverter}"/>
                                     </TextBlock.FontFamily>
                                 </TextBlock>
                                 <Button Grid.Column="2"
@@ -707,245 +623,66 @@
                                 </Button>
                             </Grid>
                         </StackPanel>
-
-                        <!-- 中间：分割线 -->
-                        <Border Grid.Column="1" Width="1" Background="{DynamicResource ThemeTextSubBrush}" Opacity="0.2" Margin="0,5"/>
-
-                        <!-- 右半边：字体大小调整 -->
-                        <StackPanel Grid.Column="2" Spacing="10" VerticalAlignment="Center" Margin="0,0,0,0">
-                            <TextBlock Text="{Binding [Str_236], Source={x:Static i18n:I18nService.Instance}}"
-                                       FontSize="16" FontWeight="SemiBold"
+                        <StackPanel Grid.Column="1" Spacing="10">
+                            <TextBlock Text="{Binding [Str_230], Source={x:Static i18n:I18nService.Instance}}"
+                                       FontSize="14" FontWeight="SemiBold"
                                        Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                <Slider Grid.Column="0" Minimum="12" Maximum="17" Value="{Binding CustomFontSize}" 
-                                        TickFrequency="1" IsSnapToTickEnabled="True"
+                            <Grid ColumnDefinitions="*,50">
+                                <Slider Grid.Column="0"
+                                        Minimum="0" Maximum="20"
+                                        Value="{Binding NavButtonLetterSpacing}"
+                                        TickFrequency="1"
                                         VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Text="{Binding CustomFontSize, StringFormat='\{0\}'}" 
-                                           Foreground="{DynamicResource ThemeTextMainBrush}"
-                                           FontSize="14" VerticalAlignment="Center" Width="20" TextAlignment="Right"/>
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center"
+                                           HorizontalAlignment="Right"
+                                           Foreground="{DynamicResource ThemeTextSubBrush}"
+                                           FontSize="13" Text="{Binding NavButtonLetterSpacing, StringFormat={}{0:F0}}"/>
                             </Grid>
                         </StackPanel>
-                    </Grid>
-                </Border>
-
-                <!-- ─── 分组：文本颜色 ─── -->
-                <Border Classes="SettingGroup">
-                    <StackPanel Orientation="Vertical" Spacing="10">
-                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding [Str_237], Source={x:Static i18n:I18nService.Instance}}"
-                                       FontWeight="SemiBold" 
-                                       Foreground="{DynamicResource ThemeTextMainBrush}"
-                                       VerticalAlignment="Center"/>
-                            <Button Command="{Binding OpenHexColorHelpCommand}"
-                                    Background="Transparent" BorderThickness="0" Padding="0"
-                                    Margin="5,2,0,0" VerticalAlignment="Bottom">
-                                <Button.Styles>
-                                    <Style Selector="Button:pointerover /template/ ContentPresenter">
-                                        <Setter Property="Background" Value="Transparent"/>
-                                    </Style>
-                                </Button.Styles>
-                                <TextBlock Text="{Binding [Str_238], Source={x:Static i18n:I18nService.Instance}}" 
-                                           FontSize="12"
-                                           TextDecorations="Underline"
-                                           Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                            </Button>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="10" MinHeight="30">
-                            <TextBlock Text="{Binding [Str_239], Source={x:Static i18n:I18nService.Instance}}"
-                                       Foreground="{DynamicResource ThemeTextMainBrush}"
-                                       VerticalAlignment="Center"
-                                       FontSize="13"/>
-                            <TextBox Text="{Binding CustomThemeTextColor}"
-                                     Watermark="#FFFFFF"
-                                     Width="100" Height="30"
-                                     Padding="8,0"
-                                     VerticalAlignment="Center"
-                                     VerticalContentAlignment="Center"
-                                     FontSize="13"/>
-
-                            <Control Width="1" Margin="10,5"/>
-
-                            <TextBlock Text="{Binding [Str_240], Source={x:Static i18n:I18nService.Instance}}"
-                                       Foreground="{DynamicResource ThemeTextMainBrush}"
-                                       VerticalAlignment="Center"
-                                       FontSize="13"/>
-                            <TextBox Text="{Binding RightPanelTextColor}"
-                                     Watermark="#FFFFFF"
-                                     Width="100" Height="30"
-                                     Padding="8,0"
-                                     VerticalAlignment="Center"
-                                     VerticalContentAlignment="Center"
-                                     FontSize="13"/>
-                                     
-                            <Control Width="1" Margin="10,5"/>
-
-                            <TextBlock Text="{Binding [Str_241], Source={x:Static i18n:I18nService.Instance}}"
-                                       Foreground="{DynamicResource ThemeTextMainBrush}"
-                                       VerticalAlignment="Center"
-                                       FontSize="13"/>
-                            <TextBox Text="{Binding CustomThemeColor}"
-                                     Watermark="#d4237a"
-                                     Width="100" Height="30"
-                                     Padding="8,0"
-                                     VerticalAlignment="Center"
-                                     VerticalContentAlignment="Center"
-                                     FontSize="13"/>
-
-                            <!-- 一键清除按键 -->
-                            <Button Command="{Binding ResetColorsCommand}"
-                                    Width="30" Height="30"
-                                    Margin="15,0,0,0"
-                                    Background="Transparent"
-                                    BorderThickness="0"
-                                    Padding="5"
-                                    ToolTip.Tip="{Binding [Str_242], Source={x:Static i18n:I18nService.Instance}}">
-                                <Button.Styles>
-                                    <Style Selector="Button:pointerover /template/ ContentPresenter">
-                                        <Setter Property="Background" Value="Transparent" />
-                                    </Style>
-                                </Button.Styles>
-                                <PathIcon Data="M886.401 395.097h-251.7V80.614c0-22.091-19.899-40-44.447-40H439.148c-24.547 0-44.447 17.909-44.447 40v314.483h-251.7c-22.315 0-40.404 17.909-40.404 40v506.471c0 22.091 18.09 40 40.404 40h743.4c22.315 0 40.404-17.909 40.404-40V435.097c0.001-22.092-18.089-40-40.404-40z m-10.72 536.47h-127.98V831c0-17.673-12.088-32-27-32s-27 14.327-27 32v100.567h-152V792c0-14.912-12.088-27-27-27s-27 12.088-27 27v139.567h-152V831c0-17.673-12.088-32-27-32s-27 14.327-27 32v100.567H152.597V688.332h723.084v243.235z m0-293.235H152.597V445.097h291.882V90.614h137.819v354.483H875.68v193.235z" 
-                                          Foreground="{DynamicResource SvgIconBrush}"/>
-                            </Button>
-
-                            <!-- 一键撤回按键 -->
-                            <Button Command="{Binding UndoColorsCommand}"
-                                    Width="30" Height="30"
-                                    Margin="5,0,0,0"
-                                    Background="Transparent"
-                                    BorderThickness="0"
-                                    Padding="5"
-                                    ToolTip.Tip="{Binding [Str_243], Source={x:Static i18n:I18nService.Instance}}">
-                                <Button.Styles>
-                                    <Style Selector="Button:pointerover /template/ ContentPresenter">
-                                        <Setter Property="Background" Value="Transparent" />
-                                    </Style>
-                                </Button.Styles>
-                                <PathIcon Data="M704 352H173.4l137.3-137.4a32 32 0 0 0-45.2-45.2L73.9 360.9a32 32 0 0 0 0 45.8l191.4 191.9a32 32 0 1 0 45.3-45.3L173.3 416H704a192 192 0 0 1 0 384h-320a32 32 0 1 0 0 64h320a256 256 0 0 0 0-512z" 
-                                          Foreground="{DynamicResource SvgIconBrush}"/>
-                            </Button>
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-
-                </StackPanel>
-            </ScrollViewer>
-        </Grid>
-
-        <!-- ══════════════════════════════════════════════════════
-             高级设置面板 (IsAdvancedPanelVisible = true 时显示)
-             ══════════════════════════════════════════════════════ -->
-        <Grid IsVisible="{Binding IsAdvancedPanelVisible}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Spacing="16" Margin="0,0,12,16">
-                    
-                    <!-- 顶部栏：返回按钮 + 标题 -->
-                    <Grid ColumnDefinitions="Auto, 10, *">
-                        <!-- 左方：返回按钮 -->
-                        <Button Grid.Column="0" HorizontalAlignment="Left"
-                                Command="{Binding CloseAdvancedPanelCommand}"
-                                Theme="{StaticResource SmallRoundBtn}"
-                                ToolTip.Tip="{Binding [Str_220], Source={x:Static i18n:I18nService.Instance}}">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <Path Data="M732.794579 1020.867765a58.608941 58.608941 0 0 1-41.803294-17.558589L247.478814 553.984a60.446118 60.446118 0 0 1 0-84.720941L690.991285 19.847529a58.578824 58.578824 0 0 1 83.606588 0 60.446118 60.446118 0 0 1 0 84.720942L372.979049 511.638588 774.597873 918.588235a60.446118 60.446118 0 0 1 0 84.720941 58.608941 58.608941 0 0 1-41.803294 17.558589z"
-                                      Fill="{DynamicResource SvgIconBrush}" Stretch="Uniform" Width="17" Height="17" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-
-                        <TextBlock Grid.Column="2" Text="{Binding [Str_218], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource PageTitleGradientBrush}"/>
-                    </Grid>
-                    
-                    <!-- ─── 分组：自定义 IP 设置 ─── -->
+                        </Grid>
+                    </Border>
+                    <Border Height="1" Background="{DynamicResource ShellDividerBrush}"/>
                     <Border Classes="SettingGroup">
-                        <StackPanel Spacing="15">
-                            <Grid ColumnDefinitions="*, Auto">
-                                <StackPanel Grid.Column="0" Spacing="4">
-                                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding [Str_244], Source={x:Static i18n:I18nService.Instance}}"
-                                                   FontSize="16" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                        <!-- 显示当前正在使用的 IP -->
-                                        <TextBlock Text="{Binding CurrentEffectiveIp}"
-                                                   FontSize="12" VerticalAlignment="Bottom" Margin="0,0,0,2"
-                                                   Foreground="{DynamicResource ThemeTextSubBrush}"
-                                                   IsVisible="{Binding UseOptimizedIps}"/>
-                                    </StackPanel>
-                                    <TextBlock Text="{Binding [Str_245], Source={x:Static i18n:I18nService.Instance}}"
-                                               FontSize="13"
-                                               Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                                </StackPanel>
-                                <CheckBox Grid.Column="1" 
-                                          IsChecked="{Binding UseCustomIp}"
-                                          VerticalAlignment="Top"/>
-                            </Grid>
-
-                            <Separator Background="{DynamicResource ThemeTextSubBrush}" Opacity="0.1" Height="1"/>
-
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                <TextBox Width="320"
-                                         HorizontalAlignment="Left"
-                                         Text="{Binding CustomIpAddress}"
-                                         Watermark="{Binding [Str_246], Source={x:Static i18n:I18nService.Instance}}"
-                                         IsEnabled="{Binding UseCustomIp}"
-                                         Height="36"
-                                         VerticalContentAlignment="Center"
-                                         Foreground="{DynamicResource ThemeTextMainBrush}"
-                                         CaretBrush="{DynamicResource ThemeTextMainBrush}"
-                                         SelectionBrush="Gray"
-                                         BorderThickness="0,0,0,1"
-                                         BorderBrush="{DynamicResource ThemeTextSubBrush}"
-                                         FocusAdorner="{x:Null}"
-                                         Background="Transparent"/>
-                                
-                                <Button Command="{Binding ConfirmCustomIpCommand}"
-                                        IsEnabled="{Binding UseCustomIp}"
-                                        Theme="{StaticResource RobustPlainIconBtn}"
-                                        Padding="15,0" Height="36">
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <PathIcon Data="M834.1 182.2c-15.1-15.1-39.6-15.1-54.7 0L383.6 578 244.7 439.1c-15.1-15.1-39.6-15.1-54.7 0-15.1 15.1-15.1 39.6 0 54.7l163.6 163.6c15.1 15.1 39.6 15.1 54.7 0l425.8-425.8c15.1-15.1 15.1-39.6-0-54.7z" 
-                                                  Width="14" Height="14" Foreground="{DynamicResource SvgIconBrush}"/>
-                                        <TextBlock Text="{Binding [Str_247], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center" FontSize="14"/>
-                                    </StackPanel>
+                        <StackPanel Spacing="14">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding [Style_Palette], Source={x:Static i18n:I18nService.Instance}}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextMainBrush}" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                <Button Theme="{StaticResource SmallRoundBtn}" Command="{Binding UndoColorsCommand}" IsVisible="{Binding CanUndoReset}">
+                                    <TextBlock Text="{Binding [Style_Undo], Source={x:Static i18n:I18nService.Instance}}" Foreground="{DynamicResource ThemeTextMainBrush}" FontSize="13"/>
                                 </Button>
-                            </StackPanel>
+                                <Button Theme="{StaticResource SmallRoundBtn}" Command="{Binding ResetColorsCommand}" >
+                                    <TextBlock Text="{Binding [Style_Reset], Source={x:Static i18n:I18nService.Instance}}" Foreground="{DynamicResource ThemeTextMainBrush}" FontSize="13"/>
+                                </Button>
+                                </StackPanel>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <TextBlock Text="{Binding [Str_241], Source={x:Static i18n:I18nService.Instance}}" Foreground="{DynamicResource ThemeTextMainBrush}" VerticalAlignment="Center"/>
+                                <views:ThemePalette Grid.Column="1" DefaultColor="#FF76A9" Value="{Binding CustomThemeColor, Mode=TwoWay}"/>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <TextBlock Text="{Binding [Str_239], Source={x:Static i18n:I18nService.Instance}}" Foreground="{DynamicResource ThemeTextMainBrush}" VerticalAlignment="Center"/>
+                                <views:ThemePalette Grid.Column="1" DefaultColor="#FFFFFF" Value="{Binding CustomThemeTextColor, Mode=TwoWay}"/>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <TextBlock Text="{Binding [Str_240], Source={x:Static i18n:I18nService.Instance}}" Foreground="{DynamicResource ThemeTextMainBrush}" VerticalAlignment="Center"/>
+                                <views:ThemePalette Grid.Column="1" DefaultColor="#FFFFFF" Value="{Binding RightPanelTextColor, Mode=TwoWay}"/>
+                            </Grid>
                         </StackPanel>
                     </Border>
-                    
-                    <!-- 以后在这里填充更多高级设置内容 -->
-                    <TextBlock Text="{Binding [Str_248], Source={x:Static i18n:I18nService.Instance}}" 
-                               FontSize="13" Opacity="0.85"
-                               Foreground="{DynamicResource ThemeTextMainBrush}"
-                               Margin="0,10,0,0"
-                               HorizontalAlignment="Center"/>
                 </StackPanel>
             </ScrollViewer>
         </Grid>
 
         <!-- MelonLoader 管理面板 -->
-        <Grid IsVisible="{Binding IsMelonLoaderPanelVisible}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Spacing="16" Margin="0,0,12,16">
-                    
-                    <!-- 顶部栏 -->
-                    <Grid ColumnDefinitions="Auto, 10, *">
-                        <!-- 返回按钮 -->
-                        <Button Grid.Column="0" HorizontalAlignment="Left"
-                                Command="{Binding CloseMelonLoaderPanelCommand}"
-                                Theme="{StaticResource SmallRoundBtn}"
-                                ToolTip.Tip="{Binding [Str_220], Source={x:Static i18n:I18nService.Instance}}">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <Path Data="M732.794579 1020.867765a58.608941 58.608941 0 0 1-41.803294-17.558589L247.478814 553.984a60.446118 60.446118 0 0 1 0-84.720941L690.991285 19.847529a58.578824 58.578824 0 0 1 83.606588 0 60.446118 60.446118 0 0 1 0 84.720942L372.979049 511.638588 774.597873 918.588235a60.446118 60.446118 0 0 1 0 84.720941 58.608941 58.608941 0 0 1-41.803294 17.558589z"
-                                      Fill="{DynamicResource SvgIconBrush}" Stretch="Uniform" Width="17" Height="17" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-
-                        <!-- 标题 -->
-                        <TextBlock Grid.Column="2" Text="{Binding [Str_249], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource PageTitleGradientBrush}"/>
-                    </Grid>
-                    
-                    <!-- MelonLoader 视图 -->
-                    <views:MelonLoaderView DataContext="{Binding MelonLoaderVm}"/>
-                </StackPanel>
+        <Grid IsVisible="{Binding IsMelonLoaderPanelVisible}" RowDefinitions="Auto,*" RowSpacing="20">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                <Button Theme="{StaticResource ZoneBackButton}" Content="{Binding [Detail_Back], Source={x:Static i18n:I18nService.Instance}}"
+                        Command="{Binding CloseMelonLoaderPanelCommand}" ToolTip.Tip="{Binding [Str_220], Source={x:Static i18n:I18nService.Instance}}"/>
+                <TextBlock Grid.Column="1" Text="{Binding [Str_249], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold"
+                           VerticalAlignment="Center" Foreground="{DynamicResource ThemeTextMainBrush}"/>
+            </Grid>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <views:MelonLoaderView Margin="4,10,16,16" DataContext="{Binding MelonLoaderVm}"/>
             </ScrollViewer>
         </Grid>
 

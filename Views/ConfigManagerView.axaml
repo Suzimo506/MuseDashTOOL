@@ -66,8 +66,7 @@
             <Setter Property="FontSize" Value="13"/>
         </Style>
         <Style Selector="Button.FileItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
         </Style>
         <Style Selector="Button.FileItem:focus /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
@@ -90,8 +89,7 @@
             <Setter Property="FontSize" Value="12"/>
         </Style>
         <Style Selector="Button.FileItemSub:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
         </Style>
         <Style Selector="Button.FileItemSub:focus /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
@@ -112,7 +110,7 @@
             <Setter Property="BorderThickness" Value="0"/>
         </Style>
         <Style Selector="Button.ActionBtn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
         </Style>
 
         <!-- 主操作按钮 -->

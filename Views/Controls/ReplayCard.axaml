@@ -1,0 +1,132 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="using:MdModManager.Models" xmlns:controls="using:MdModManager.Views.Controls"
+             xmlns:i18n="using:MdModManager.Services"
+             x:Class="MdModManager.Views.Controls.ReplayCard" x:DataType="models:ReplayInfo">
+    <UserControl.Styles>
+        <Style Selector="TextBlock">
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource CardTextMainBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.note">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="{DynamicResource CardTextSubBrush}"/>
+        </Style>
+        <Style Selector="Grid.stats TextBlock">
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+            <Setter Property="TextAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="Grid.stats TextBlock.note">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+        </Style>
+        <Style Selector="Button.link">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate><ContentPresenter Content="{TemplateBinding Content}"/></ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.link:pointerover TextBlock"><Setter Property="TextDecorations" Value="Underline"/></Style>
+    </UserControl.Styles>
+    <Grid ColumnDefinitions="92,1.27*,*,1.89*" ColumnSpacing="15" MinHeight="92">
+        <Panel Width="92" Height="92">
+            <Border CornerRadius="46" ClipToBounds="True" Background="{DynamicResource ControlBgBrush}">
+                <Panel>
+                    <controls:AlbumSleeve Title="{Binding Title}" IsVisible="{Binding #Cover.Source, Converter={x:Static ObjectConverters.IsNull}}"/>
+                    <controls:OfficialCover x:Name="Cover" ChartUid="{Binding OfficialUid}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                </Panel>
+            </Border>
+                <Border Background="#E4151321" CornerRadius="6" Padding="7,2" VerticalAlignment="Bottom"
+                        HorizontalAlignment="Left" Margin="0,0,0,1" IsVisible="{Binding IsValid}">
+                    <TextBlock Text="{Binding Level, StringFormat='Lv. {0}'}" Foreground="White" FontFamily="Segoe UI" FontWeight="Bold" FontSize="13"/>
+                </Border>
+        </Panel>
+        <StackPanel Grid.Column="1" Spacing="7" VerticalAlignment="Center" IsVisible="{Binding IsValid}">
+            <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="Bold" ToolTip.Tip="{Binding Title}"/>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9" ToolTip.Tip="{Binding ChartDetails}">
+                <TextBlock Text="{Binding DifficultyLabel}" Foreground="{DynamicResource SvgIconBrush}" FontSize="13" FontWeight="Bold" FontFamily="Segoe UI"/>
+                <TextBlock Grid.Column="1" Classes="note" Text="{Binding Composer}"/>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7" ToolTip.Tip="{Binding FileDetails}">
+                <TextBlock Classes="note" Text="{Binding RecordedMinute}" FontFamily="Segoe UI"/>
+                <TextBlock Grid.Column="1" Classes="note" Text="{Binding SizeText, StringFormat='·  {0}'}" FontFamily="Segoe UI"/>
+            </Grid>
+        </StackPanel>
+        <StackPanel Grid.Column="2" Spacing="9" VerticalAlignment="Center" IsVisible="{Binding IsValid}">
+            <Grid ColumnDefinitions="48,*" ColumnSpacing="8">
+                <Panel Width="48" Height="44" ToolTip.Tip="{Binding Character}" AutomationProperties.Name="{Binding Character}">
+                    <Border Width="40" Height="40" ClipToBounds="True" CornerRadius="20" VerticalAlignment="Top"
+                            HorizontalAlignment="Left" Background="{DynamicResource AccentSoftBrush}">
+                        <Panel>
+                            <PathIcon Data="{StaticResource NavAccount}" Width="17" Height="17" Foreground="{DynamicResource SvgIconBrush}"
+                                      IsVisible="{Binding Avatar, Converter={x:Static ObjectConverters.IsNull}}"/>
+                            <Image Source="{Binding Avatar}" Stretch="UniformToFill"/>
+                        </Panel>
+                    </Border>
+                    <Border Width="24" Height="24" ClipToBounds="True" CornerRadius="12" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                            BorderBrush="{DynamicResource CardBgBrush}" BorderThickness="2" Background="{DynamicResource ControlBgBrush}"
+                            IsVisible="{Binding Elfin, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <Image Source="{Binding Elfin}" Stretch="UniformToFill"/>
+                    </Border>
+                </Panel>
+                <TextBlock Grid.Column="1" Text="{Binding Player}" ToolTip.Tip="{Binding Player}" FontSize="15" FontWeight="SemiBold"/>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7" IsVisible="{Binding HasUploader}">
+                <TextBlock Classes="note" Text="{Binding [Zone_Uploader], Source={x:Static i18n:I18nService.Instance}}"/>
+                <Button Grid.Column="1" Classes="link" AutomationProperties.Name="{Binding Uploader}" IsEnabled="{Binding HasProfile}" Click="OpenUploader" ToolTip.Tip="{Binding Uploader}">
+                    <Grid ColumnDefinitions="22,*" ColumnSpacing="6">
+                        <Border Width="22" Height="22" CornerRadius="11" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
+                            <Panel>
+                                <PathIcon Data="{DynamicResource NavAccount}" Width="12" Height="12" Foreground="{DynamicResource SvgIconBrush}"/>
+                                <controls:CommunityAvatar Portrait="{Binding UploaderPortrait}" Stretch="UniformToFill"/>
+                            </Panel>
+                        </Border>
+                        <TextBlock Grid.Column="1" Text="{Binding Uploader}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource SvgIconBrush}"/>
+                    </Grid>
+                </Button>
+            </Grid>
+
+        </StackPanel>
+        <Border Grid.Column="3" BorderBrush="{DynamicResource ShellDividerBrush}" BorderThickness="1,0,0,0" Padding="14,0,0,0"
+                IsVisible="{Binding IsValid}" VerticalAlignment="Center" ToolTip.Tip="{Binding Judgements}">
+            <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center">
+                <Grid RowDefinitions="Auto,Auto" Width="318" RowSpacing="8">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9" Margin="5,0">
+                        <TextBlock Text="{Binding Score}" FontFamily="Segoe UI" FontSize="21" FontWeight="SemiBold"/>
+                        <Border Grid.Column="1" CornerRadius="5" Background="{DynamicResource ControlBgBrush}" IsVisible="{Binding HasResultBadge}"
+                                Padding="7,2" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding ResultBadge}" FontFamily="Segoe UI" Foreground="{Binding ResultBadgeBrush}" FontSize="14" FontWeight="Bold"/>
+                        </Border>
+                        <TextBlock Grid.Column="2" Text="{Binding Accuracy}" FontFamily="Segoe UI" FontSize="23" FontWeight="Bold" Foreground="{DynamicResource SvgIconBrush}"/>
+                    </Grid>
+                    <Grid Grid.Row="1" Classes="stats" ColumnDefinitions="58,48,44,48,48,72" RowDefinitions="Auto,Auto" RowSpacing="2">
+                        <TextBlock Classes="note" Text="Perfect"/>
+                        <TextBlock Classes="note" Grid.Column="1" Text="Great"/>
+                        <TextBlock Classes="note" Grid.Column="2" Text="Miss"/>
+                        <TextBlock Classes="note" Grid.Column="3" Text="Early"/>
+                        <TextBlock Classes="note" Grid.Column="4" Text="Late"/>
+                        <TextBlock Classes="note" Grid.Column="5" Text="Max Combo"/>
+                        <TextBlock Grid.Row="1" Text="{Binding Perfect}"/>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Great}"/>
+                        <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding Miss}"/>
+                        <TextBlock Grid.Row="1" Grid.Column="3" Text="{Binding Early}" Foreground="#45BCEF"/>
+                        <TextBlock Grid.Row="1" Grid.Column="4" Text="{Binding Late}" Foreground="#F471A6"/>
+                        <TextBlock Grid.Row="1" Grid.Column="5" Text="{Binding MaxCombo}"/>
+                    </Grid>
+                </Grid>
+            </Viewbox>
+        </Border>
+        <StackPanel Grid.Column="1" Grid.ColumnSpan="3" VerticalAlignment="Center" Spacing="6" IsVisible="{Binding !IsValid}">
+            <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" ToolTip.Tip="{Binding FilePath}"/>
+            <TextBlock Text="{Binding Error}" Classes="note" ToolTip.Tip="{Binding Error}"/>
+            <TextBlock Text="{Binding [Replay_Invalid], Source={x:Static i18n:I18nService.Instance}}" Foreground="{DynamicResource SoftDangerBrush}"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

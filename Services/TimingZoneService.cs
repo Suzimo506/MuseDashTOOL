@@ -10,14 +10,83 @@ using MdModManager.Models;
 
 namespace MdModManager.Services;
 
-internal static class TimingZoneService
+internal static partial class TimingZoneService
 {
     private static readonly string Root = ResolveRoot();
     private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromSeconds(25) };
     private static readonly SemaphoreSlim LoginLock = new(1);
-    private record ChartPage(List<TimingZoneChart> Charts, int TotalPages, bool TransfersEnabled, bool UploadEnabled, bool WithdrawEnabled);
+    private record ChartPage(List<TimingZoneChart> Charts, int TotalPages, bool TransfersEnabled, bool UploadEnabled,
+        bool CommunityEnabled, bool Filtered = false, bool FeaturesFiltered = false);
+    internal sealed record Ratings(double? B50, double? Moe);
+    internal sealed record ProfileVisibility(bool EditorTime, bool AccountUid);
+    internal sealed record AssetPage(List<TimingZoneChart> Charts, int Page, int TotalPages, int Total,
+        int Published, long Downloads, long Likes, long? Registered, bool CanUploadStandard, Ratings? Ratings,
+        int Following = 0, int Followers = 0, long? EditorSeconds = null, string? Profile = null,
+        string? Name = null, string? Portrait = null, long[]? PackUids = null, long AccountUid = 0, string? Banner = null,
+        string? Signature = null, ProfileVisibility? Visibility = null);
+
+    internal static async Task<AssetPage> AssetsAsync(int page, string query, string sort, CancellationToken ct)
+    {
+        var data = await TimingUploadPage.MailAsync("permissions", new { assets = "list", page, query, sort }, ct);
+        var result = data.Deserialize<AssetPage>(JsonSerializerOptions.Web);
+        if (result is not { Charts: not null, Page: > 0, TotalPages: > 0 })
+            throw new InvalidOperationException(I18nService.Instance["Assets_NotReady"]);
+        PrepareProfileCharts(result);
+        return result;
+    }
+
+    internal static async Task<AssetPage> AuthorAsync(string anchor, int page, CancellationToken ct, bool profile = false)
+    {
+        var data = await Http.GetFromJsonAsync<AssetPage>(
+            $"{Api}charts?delivery=cdn-v1&page={page}&{(profile ? "profile" : "author")}={Uri.EscapeDataString(anchor)}", ct);
+        if (data is not { Charts: not null, Page: > 0, TotalPages: > 0 } || profile && data.Profile != anchor)
+            throw new InvalidDataException(I18nService.Instance["Assets_NotReady"]);
+        PrepareProfileCharts(data);
+        return data;
+    }
+
+    private static void PrepareProfileCharts(AssetPage page)
+    {
+        foreach (var chart in page.Charts)
+        {
+            PrepareChart(chart, true, true);
+            chart.UseLocalAvatars = true;
+        }
+    }
+
+    internal static async Task<(string Description, Dictionary<int, string[]>? Tags)> EditChartInfoAsync(
+        string id, string description, Dictionary<int, string[]>? chartTags, CancellationToken ct)
+    {
+        // A description-only edit must preserve legacy tags and work against older servers.
+        object payload = chartTags == null ? new { assets = "description", id, description }
+            : new { assets = "chartInfo", id, description, chartTags };
+        var data = await TimingUploadPage.MailAsync("permissions", payload, ct);
+        if (!data.TryGetProperty("description", out var saved) || saved.ValueKind != JsonValueKind.String)
+            throw new InvalidOperationException(I18nService.Instance["Assets_InfoFailed"]);
+        if (chartTags == null) return (saved.GetString()!, null);
+        if (!data.TryGetProperty("chartTags", out var tags) || tags.ValueKind != JsonValueKind.Object)
+            throw new InvalidOperationException(I18nService.Instance["Assets_InfoFailed"]);
+        ExploreCache.Clear();
+        return (saved.GetString()!, tags.Deserialize<Dictionary<int, string[]>>());
+    }
+
+    internal static async Task WithdrawOwnedAsync(string id, CancellationToken ct)
+    {
+        var data = await TimingUploadPage.MailAsync("permissions", new { assets = "withdraw", id }, ct);
+        if (!data.TryGetProperty("hidden", out var hidden) || !hidden.GetBoolean())
+            throw new InvalidOperationException(I18nService.Instance["Zone_FailedWithdraw"]);
+    }
     private record Session(string Token, long Expires, string Ticket, string Code);
+
+    internal static async Task<TimingZoneChart> MessageChartAsync(string id, CancellationToken ct)
+    {
+        var result = await Http.GetFromJsonAsync<ChartPage>(Api+"charts?delivery=cdn-v1&item="+Uri.EscapeDataString(id), ct);
+        var chart = result?.Charts.SingleOrDefault(c => c.Id == id);
+        if (chart == null) throw new InvalidOperationException(I18nService.Instance["Social_Gone"]);
+        PrepareChart(chart, result!.TransfersEnabled, result.CommunityEnabled);
+        return chart;
+    }
 
     private static string ResolveRoot()
     {
@@ -38,25 +107,102 @@ internal static class TimingZoneService
     public static string Website => Root.Length > 0 ? Root : throw new InvalidOperationException(I18nService.Instance["Zone_Closed"]);
     private static string Api => Website + "api/";
 
-    public static async Task<(IList<TimingZoneChart> charts, int totalPages, bool transfersEnabled, bool uploadEnabled)> FetchAsync(int page, string query, CancellationToken ct)
+    internal static async Task CheckPasswordSupportAsync(CancellationToken ct)
     {
-        var result = await Http.GetFromJsonAsync<ChartPage>(
-            $"{Api}charts?page={page}&q={Uri.EscapeDataString(query)}", ct)
-            ?? throw new InvalidDataException(I18nService.Instance["Zone_BadData"]);
+        var data = await Http.GetFromJsonAsync<JsonElement>(Api + "charts?auth=capabilities", ct);
+        if (!data.TryGetProperty("passwordLogin", out var enabled) || enabled.ValueKind != JsonValueKind.True)
+            throw new InvalidOperationException(I18nService.Instance["Auth_NotReady"]);
+    }
+
+    private static readonly PublicCache<string[]> PopularTags = new(TimeSpan.FromMinutes(5));
+    private static readonly PublicCache<string[]> AllTags = new(TimeSpan.FromMinutes(5));
+
+    internal static Task<string[]> TagSuggestionsAsync(CancellationToken ct, bool all = false) =>
+        (all ? AllTags : PopularTags).GetAsync(async () =>
+        {
+            var data = await Http.GetFromJsonAsync<JsonElement>(Api + "charts?tags=1" + (all ? "&all=1" : ""));
+            return data.GetProperty("tags").Deserialize<string[]>() ?? throw new InvalidDataException();
+        }, ct);
+
+    internal static async Task CheckMetadataSupportAsync(bool description, bool tags, CancellationToken ct)
+    {
+        if (!description && !tags) return;
+        var data = await Http.GetFromJsonAsync<JsonElement>(Api + "charts?auth=capabilities", ct);
+        if (tags && (!data.TryGetProperty("chartTags", out var supported) || supported.ValueKind != JsonValueKind.True))
+            throw new InvalidOperationException(I18nService.Instance["Tag_Unavailable"]);
+        if (description && (!data.TryGetProperty("chartDescription", out var enabled) || enabled.ValueKind != JsonValueKind.True))
+            throw new InvalidOperationException(I18nService.Instance["UploadPane_DescriptionUnavailable"]);
+    }
+
+    internal sealed record ChartListing(IList<TimingZoneChart> Charts, int TotalPages, bool TransfersEnabled, bool UploadEnabled);
+
+    public static async Task<ChartListing> FetchLobbyAsync(int page, string query, CancellationToken ct)
+    {
+        var data = await Http.GetFromJsonAsync<JsonElement>(
+            $"{Api}charts?lobby=1&page={page}&q={Uri.EscapeDataString(query)}", ct);
+        return ParseLobby(data, query);
+    }
+
+    private static ChartListing ParseLobby(JsonElement data, string query)
+    {
+        // Older servers ignore unknown query strings. Never substitute the singles feed.
+        if (!data.TryGetProperty("lobby", out var flag) || flag.ValueKind != JsonValueKind.True)
+            return new([], 1, false, false);
+        var result = data.Deserialize<ChartPage>(JsonSerializerOptions.Web);
+        if (result is not { Charts: not null, TotalPages: > 0 })
+            throw new InvalidDataException(I18nService.Instance["Zone_BadData"]);
         foreach (var chart in result.Charts)
         {
-            if (chart.Id.Length != 64 || !chart.Id.All(char.IsAsciiHexDigit))
-                throw new InvalidDataException(I18nService.Instance["Zone_BadId"]);
-            chart.CustomCoverUrl = Api + "cover/" + chart.Id + "?v=2";
-            chart.CustomDownloadUrl = Api + "download/" + chart.Id;
-            chart.IsOwnUpload = result.WithdrawEnabled && File.Exists(SessionPath("owner:" + chart.Id));
+            PrepareChart(chart, result.TransfersEnabled, false);
+            chart.IsLobby = true;
+            // Old lobby responses contain separate counters, not verified zone data.
+            if (!chart.ZoneMatch)
+            {
+                chart.DownloadCount = chart.LikesCount = 0;
+                chart.ChartTags = null;
+            }
+            chart.SearchText = query;
+            // 联机爱玩是来源，不是可访问的上传账号。
+            chart.Uploader = string.Empty;
+        }
+        return new(result.Charts, result.TotalPages, result.TransfersEnabled, false);
+    }
+
+    public static async Task<ChartListing> FetchAsync(int page, string query, CancellationToken ct, ZoneFilter? filter = null)
+    {
+        var result = await Http.GetFromJsonAsync<ChartPage>(
+            $"{Api}charts?delivery=cdn-v1&page={page}&q={Uri.EscapeDataString(query)}{filter?.Query}", ct)
+            ?? throw new InvalidDataException(I18nService.Instance["Zone_BadData"]);
+        if (filter?.Active == true && (!result.Filtered || (filter.Features != default && !result.FeaturesFiltered)))
+            throw new InvalidOperationException(I18nService.Instance["Zone_FilterUnavailable"]);
+        return ParseZone(result, query);
+    }
+
+    private static ChartListing ParseZone(ChartPage result, string query)
+    {
+        foreach (var chart in result.Charts)
+        {
+            PrepareChart(chart, result.TransfersEnabled, result.CommunityEnabled);
             chart.SearchText = query;
         }
-        return (result.Charts, result.TotalPages, result.TransfersEnabled, result.UploadEnabled);
+        return new(result.Charts, result.TotalPages, result.TransfersEnabled, result.UploadEnabled);
+    }
+
+    private static void PrepareChart(TimingZoneChart chart, bool transfers, bool community)
+    {
+        if (chart.Id.Length != 64 || !chart.Id.All(char.IsAsciiHexDigit))
+            throw new InvalidDataException(I18nService.Instance["Zone_BadId"]);
+        chart.CustomCoverUrl = CoverUrl(chart.Id);
+        chart.CustomDownloadUrl = Api + "download/" + chart.Id;
+        chart.CommunityEnabled = community;
+        chart.TransfersEnabled = transfers;
     }
 
     public static byte[] SaveReceipt(byte[] data)
     {
+        ExploreCache.Clear();
+        PopularTags.Clear();
+        AllTags.Clear();
         using var doc = JsonDocument.Parse(data);
         var chart = doc.RootElement;
         var id = chart.GetProperty("id").GetString();
@@ -66,22 +212,10 @@ internal static class TimingZoneService
         var path = SessionPath("owner:" + id);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path, ProtectedData.Protect(Encoding.UTF8.GetBytes(receipt), null, DataProtectionScope.CurrentUser));
-        return JsonSerializer.SerializeToUtf8Bytes(new { id, title = chart.GetProperty("title").GetString() });
+        var chartUid = chart.TryGetProperty("chartUid", out var number) && number.TryGetInt64(out var uid) ? uid : 0;
+        return JsonSerializer.SerializeToUtf8Bytes(new { id, chartUid, title = chart.GetProperty("title").GetString() });
     }
 
-    public static async Task WithdrawAsync(TimingZoneChart chart)
-    {
-        if (!chart.IsOwnUpload || chart.Id.Length != 64 || !chart.Id.All(char.IsAsciiHexDigit))
-            throw new InvalidOperationException(I18nService.Instance["Zone_NoProof"]);
-        var path = SessionPath("owner:" + chart.Id);
-        var token = ProtectedData.Unprotect(await File.ReadAllBytesAsync(path), null, DataProtectionScope.CurrentUser);
-        using var request = new HttpRequestMessage(HttpMethod.Delete, Api + "charts/" + chart.Id);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Encoding.UTF8.GetString(token));
-        using var response = await Http.SendAsync(request);
-        if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException(response.StatusCode == HttpStatusCode.Forbidden
-                ? I18nService.Instance["Zone_BadProof"] : I18nService.Instance["Zone_FailedWithdraw"]);
-    }
 
     private static string SessionPath(string uid)
     {
@@ -187,9 +321,48 @@ internal static class TimingZoneService
 
     public static async Task VerifyAsync() => await AuthenticateAsync(CancellationToken.None);
 
+    internal sealed record CommunityComment(string Author, string Text, long Created, bool Reply, string? Avatar, uint Id = 0, string? Profile = null)
+    {
+        public bool Linked => Profile is { Length: 32 } && Profile.All(char.IsAsciiHexDigit);
+        public bool CanReply => Id > 0;
+        public void SetPortrait(string chart, int slot) =>
+            Portrait = Linked ? new AvatarRef(Profile!, 0, Avatar) : new AvatarRef(chart, slot, Avatar);
+        public string Time => DateTimeOffset.FromUnixTimeSeconds(Created).ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+        [System.Text.Json.Serialization.JsonIgnore] public AvatarRef? Portrait { get; set; }
+    }
+    internal sealed record CommunityScore(string PlayerName, long Score, int Accuracy, string? Avatar);
+    internal sealed record CommunityPage(string ChartHash, long Updated, CommunityScore[] Scores, CommunityComment[] Comments, bool ScoresPending = false);
+
+    internal static async Task<CommunityPage> FetchCommunityAsync(string id, MdmcSheet sheet, CancellationToken ct)
+    {
+        var page = await Http.GetFromJsonAsync<CommunityPage>(
+            $"{Api}charts?community={Uri.EscapeDataString(id)}&slot={sheet.Slot}", ct);
+        if (page is not { Scores: not null, Comments: not null } ||
+            !string.Equals(page.ChartHash, sheet.ChartHash, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException(I18nService.Instance["Zone_BadData"]);
+        foreach (var comment in page.Comments)
+            comment.SetPortrait(id, sheet.Slot);
+        return page;
+    }
+
+    private static DateTimeOffset _avatarBackoff;
+
+    private static async Task<byte[]?> FetchAvatarAsync(AvatarRef avatar, string name, CancellationToken ct)
+    {
+        if (DateTimeOffset.UtcNow < _avatarBackoff) return null;
+        var uri = $"{Api}cover/{Uri.EscapeDataString(avatar.ChartId)}?slot={avatar.Slot}&avatar={name}";
+        using var response = await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            _avatarBackoff = DateTimeOffset.UtcNow + (response.Headers.RetryAfter?.Delta ?? TimeSpan.FromMinutes(1));
+        if (!response.IsSuccessStatusCode || response.Content.Headers.ContentType?.MediaType != "image/png" ||
+            response.Content.Headers.ContentLength is > 49152) return null;
+        await response.Content.LoadIntoBufferAsync(49152, ct);
+        return await response.Content.ReadAsByteArrayAsync(ct);
+    }
+
     public static async Task<HttpResponseMessage> MailAsync(string route, byte[] json, string grant, CancellationToken ct)
     {
-        if (route is not ("mail/send" or "mail/verify" or "mail/logout" or "mail/username" or "mail/permissions"))
+        if (route is not ("mail/send" or "mail/verify" or "mail/logout" or "mail/username" or "mail/permissions" or "mail/avatar"))
             throw new InvalidOperationException(I18nService.Instance["Zone_BadRequest"]);
         var (token, path) = await AuthenticateAsync(ct);
         using var request = new HttpRequestMessage(HttpMethod.Post, Api + route) { Content = new ByteArrayContent(json) };
@@ -222,6 +395,7 @@ internal static class TimingZoneService
         {
             var (token, path) = await AuthenticateAsync(timeout.Token);
             using var request = new HttpRequestMessage(HttpMethod.Get, Api + route);
+            request.Headers.Add("X-Zone-Media", "cdn-v1");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             TimingDevice.Sign(request, route);
             using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
@@ -240,6 +414,8 @@ internal static class TimingZoneService
                 }
                 throw new InvalidOperationException(string.Format(I18nService.Instance["Zone_PreviewHttp"], (int)response.StatusCode));
             }
+            if (response.Content.Headers.ContentType?.MediaType == "application/json")
+                return await FetchCdnMediaAsync(response.Content, true, timeout.Token);
             return await ReadPreviewAsync(response.Content, timeout.Token);
         }
     }
@@ -268,7 +444,8 @@ internal static class TimingZoneService
         var (token, path) = await AuthenticateAsync(ct);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        TimingDevice.Sign(request, "download/" + id);
+        request.Headers.Add("X-Zone-Delivery", "cdn-v1");
+        TimingDevice.Sign(request, "download/" + id, grant: TimingUploadPage.DownloadGrant);
         var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         if (response.StatusCode is HttpStatusCode.OK or HttpStatusCode.PartialContent &&
             response.Content.Headers.ContentType?.MediaType == "application/octet-stream")
@@ -285,11 +462,10 @@ internal static class TimingZoneService
             grant = await response.Content.ReadFromJsonAsync<DirectDownload>(cancellationToken: ct);
         }
         long start = request.Headers.Range?.Ranges.Single().From ?? 0;
-        if (grant == null || grant.Size <= start || grant.Size > 50 * 1024 * 1024 ||
+        if (grant == null || grant.Size <= start || grant.Size > 300 * 1024 * 1024 ||
             !Uri.TryCreate(grant.Url, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
             !uri.IsDefaultPort || uri.UserInfo.Length != 0 || uri.Fragment.Length != 0 ||
-            uri.Host != "musetool-timing-1448412421.cos.ap-chengdu.myqcloud.com" ||
-            uri.AbsolutePath != $"/charts/{id}.mdm")
+            !AllowedObject(uri, id, grant.Size))
             throw new InvalidDataException(I18nService.Instance["Zone_CosUrl"]);
 
         // 单独创建 COS 请求，不转发游戏会话、设备签名或 If-Range。
@@ -306,6 +482,18 @@ internal static class TimingZoneService
         file.Dispose();
         throw new IOException(file.StatusCode == HttpStatusCode.Forbidden
             ? I18nService.Instance["Zone_CosAuth"] : string.Format(I18nService.Instance["Zone_CosRange"], (int)file.StatusCode));
+    }
+
+    private static bool AllowedObject(Uri uri, string id, long size)
+    {
+        if (id.Length != 64 || !id.All(char.IsAsciiHexDigit)) return false;
+        if (uri.Host == "charts.jiazuidi.com")
+            return size <= 300 * 1024 * 1024 && uri.AbsolutePath == $"/charts/singles/{id}.mdm";
+        if (uri.Host == "musetool-timing-1448412421.cos.ap-chengdu.myqcloud.com")
+            return size <= 50 * 1024 * 1024 && uri.AbsolutePath == $"/charts/singles/{id}.mdm";
+        return size <= 100 * 1024 * 1024 && uri.Host == "bettermd-charts-1448412421.cos.ap-chengdu.myqcloud.com" &&
+               System.Text.RegularExpressions.Regex.IsMatch(uri.AbsolutePath,
+                   $@"\A/charts/packages/{id}/[a-f0-9]{{32}}\.mdm\z");
     }
 
     public static async Task ConfirmDownloadAsync(string id, string ticket)

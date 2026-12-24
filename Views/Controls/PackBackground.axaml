@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MdModManager.ViewModels" xmlns:local="using:MdModManager.Views.Controls"
+             x:Class="MdModManager.Views.Controls.PackBackground" x:DataType="vm:ZonePackCard">
+    <Panel IsHitTestVisible="False" ClipToBounds="True" Background="#201C29">
+        <local:ZoneImage Url="{Binding CoverUrl}" Stretch="UniformToFill" Opacity="0.82"/>
+        <Border>
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0%,35%" EndPoint="100%,65%">
+                    <GradientStop Offset="0" Color="#6020182A"/>
+                    <GradientStop Offset="0.41" Color="#D8171423"/>
+                    <GradientStop Offset="1" Color="#BE201625"/>
+                </LinearGradientBrush>
+            </Border.Background>
+        </Border>
+    </Panel>
+</UserControl>

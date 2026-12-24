@@ -1,0 +1,57 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style Selector="Button.manage">
+        <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="Padding" Value="15,0"/>
+        <Setter Property="MinHeight" Value="38"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                  Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                                  Padding="{TemplateBinding Padding}" Foreground="{TemplateBinding Foreground}"
+                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="Center">
+                    <ContentPresenter.Transitions>
+                        <Transitions><BrushTransition Property="Background" Duration="0:0:0.12"/></Transitions>
+                    </ContentPresenter.Transitions>
+                </ContentPresenter>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.manage:not(.primary):not(.destructive):pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+    </Style>
+    <Style Selector="Button.manage.primary">
+        <Setter Property="Background" Value="{DynamicResource ThemeAccentBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+    </Style>
+    <Style Selector="Button.manage.primary:pointerover">
+        <Setter Property="Background" Value="{DynamicResource ThemeAccentBrushPointerOver}"/>
+    </Style>
+    <Style Selector="Button.manage.destructive">
+        <Setter Property="Foreground" Value="{DynamicResource SoftDangerBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
+    </Style>
+    <Style Selector="Button.manage.destructive:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource SoftDangerBrush}"/>
+    </Style>
+    <Style Selector="Button.manage:focus-visible">
+        <Setter Property="BorderBrush" Value="{DynamicResource ThemeTextMainBrush}"/>
+    </Style>
+    <Style Selector="Button.manage:pressed">
+        <Setter Property="Opacity" Value="0.78"/>
+    </Style>
+    <Style Selector="Button.manage:disabled">
+        <Setter Property="Opacity" Value="0.52"/>
+        <Setter Property="Cursor" Value="Arrow"/>
+    </Style>
+</Styles>

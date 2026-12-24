@@ -232,7 +232,7 @@ public partial class ChartManagerView : UserControl
     // 点击悬浮面板背景时关闭面板
     private void OnCloseMovePanelBackgroundPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (e.Source is Grid && DataContext is ChartManagerViewModel vm)
+        if (ReferenceEquals(e.Source, sender) && DataContext is ChartManagerViewModel vm)
         {
             vm.CloseMovePanelCommand.Execute(null);
             e.Handled = true;

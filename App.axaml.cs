@@ -19,6 +19,7 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        DialogScrim.Register();
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -54,6 +55,7 @@ public partial class App : Application
             mainWindow.DataContext = Ioc.Default.GetRequiredService<MainWindowViewModel>();
             RuntimeLog.Write("App", "主界面数据已解析，准备显示主窗口。");
 
+            EditorUsage? usage = null;
             desktop.MainWindow = mainWindow;
 
             // 所有网络、注册表和磁盘扫描都等窗口打开后执行，避免其中任一项卡住首帧。
@@ -61,12 +63,15 @@ public partial class App : Application
             {
                 Avalonia.Threading.Dispatcher.UIThread.Post(Program.RendererReady, Avalonia.Threading.DispatcherPriority.Background);
                 RuntimeLog.Write("App", "主窗口已打开，开始后台初始化。");
+                TimingUploadPage.StartSharing();
+                usage = new EditorUsage(editor: false);
                 _ = InitializeMainWindowAsync(mainWindow);
                 _ = RunDeferredStartupAsync(desktop);
             };
 
             desktop.Exit += (s, e) =>
             {
+                usage?.Dispose();
                 TimingUploadPage.Close();
                 Ioc.Default.GetService<IUpdateService>()?.ApplyPendingUpdate();
             };

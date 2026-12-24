@@ -158,20 +158,11 @@ public class MarqueeText : UserControl
         _textBlock1.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         _textWidth = _textBlock1.DesiredSize.Width;
 
-        // 滚动关闭时根据宽度自适应居中或截断
         if (!IsScrollingEnabled)
         {
             StopScrolling();
             _textBlock1.TextTrimming = TextTrimming.CharacterEllipsis;
-            if (_textWidth > Bounds.Width && Bounds.Width > 0)
-            {
-                Canvas.SetLeft(_textBlock1, 0);
-            }
-            else
-            {
-                double left = Bounds.Width > 0 ? (Bounds.Width - _textWidth) / 2 : 0;
-                Canvas.SetLeft(_textBlock1, left);
-            }
+            Canvas.SetLeft(_textBlock1, RestingOffset);
             return;
         }
 
@@ -185,10 +176,13 @@ public class MarqueeText : UserControl
         else
         {
             StopScrolling();
-            double left = Bounds.Width > 0 ? (Bounds.Width - _textWidth) / 2 : 0;
-            Canvas.SetLeft(_textBlock1, left);
+            Canvas.SetLeft(_textBlock1, RestingOffset);
         }
     }
+
+    public bool AlignLeft { get; set; }
+
+    private double RestingOffset => AlignLeft ? 0 : Math.Max(0, (Bounds.Width - _textWidth) / 2);
 
     private void StartScrolling()
     {

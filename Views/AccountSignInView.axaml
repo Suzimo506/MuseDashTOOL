@@ -1,0 +1,229 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MdModManager.ViewModels"
+             xmlns:i18n="using:MdModManager.Services"
+             x:Class="MdModManager.Views.AccountSignInView" x:DataType="vm:UploadPaneViewModel">
+    <UserControl.Styles>
+        <StyleInclude Source="/Views/Controls/UploadFormStyles.axaml"/>
+        <Style Selector="Border.Photo">
+            <Setter Property="Background" Value="#FFF9F5"/>
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="Padding" Value="6,6,6,22"/>
+            <Setter Property="BoxShadow" Value="0 6 14 0 #66200839"/>
+        </Style>
+        <Style Selector="TextBlock.AuthTitle">
+            <Setter Property="FontSize" Value="26"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+        <Style Selector="TextBlock.FieldLabel">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+        <Style Selector="TextBlock.AuthIcon">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextTertiaryBrush}"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Margin" Value="14,0,0,0"/>
+        </Style>
+        <Style Selector="TextBox.AuthInput">
+            <Setter Property="MinHeight" Value="44"/>
+            <Setter Property="FontSize" Value="15"/>
+        </Style>
+        <Style Selector="TextBox.AuthInput:focus TextBlock.AuthIcon">
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+        <Style Selector="Button.UploadAction.AuthPrimary">
+            <Setter Property="MinHeight" Value="46"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        </Style>
+        <Style Selector="Button.UploadAction.AuthPrimary /template/ ContentPresenter TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
+        </Style>
+        <Style Selector="Button.UploadAction.Primary.AuthPrimary /template/ ContentPresenter TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+        </Style>
+        <Style Selector="Grid.AuthForm">
+            <Setter Property="Grid.Column" Value="1"/>
+        </Style>
+        <ContainerQuery Name="Auth" Query="max-width: 760">
+            <Style Selector="Viewbox.Poster">
+                <Setter Property="IsVisible" Value="False"/>
+            </Style>
+            <Style Selector="Grid.AuthForm">
+                <Setter Property="Grid.Column" Value="0"/>
+                <Setter Property="Grid.ColumnSpan" Value="2"/>
+            </Style>
+        </ContainerQuery>
+    </UserControl.Styles>
+    <Grid IsVisible="{Binding !Ready}" ColumnDefinitions="*,*" MaxWidth="1010"
+          Container.Name="Auth" Container.Sizing="Width">
+        <!-- Keep the artwork independent of the form height and validation messages. -->
+        <Viewbox Classes="Poster" Margin="10,16" Stretch="Uniform" StretchDirection="DownOnly" IsHitTestVisible="False">
+            <Border Width="470" Height="540" CornerRadius="26" ClipToBounds="True">
+                <Grid>
+                    <Grid.Background>
+                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,70%">
+                            <GradientStop Offset="0" Color="#572651"/>
+                            <GradientStop Offset="0.55" Color="#302054"/>
+                            <GradientStop Offset="1" Color="#241064"/>
+                        </LinearGradientBrush>
+                    </Grid.Background>
+                    <Image Source="/Assets/Scenes/2.png" Width="740" Height="417" Stretch="Fill"
+                           HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="-70,0,0,-20">
+                        <Image.OpacityMask>
+                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                <GradientStop Offset="0" Color="Transparent"/>
+                                <GradientStop Offset="0.3" Color="Black"/>
+                            </LinearGradientBrush>
+                        </Image.OpacityMask>
+                    </Image>
+                    <StackPanel Margin="36,40,36,0" VerticalAlignment="Top" Spacing="14">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon Data="{StaticResource NavTiming}" Foreground="#FF9CC6" Width="32" Height="27"/>
+                            <TextBlock Text="MUSEDASHTOOL" FontFamily="Segoe UI" LetterSpacing="2" FontSize="13"
+                                       FontWeight="Bold" Foreground="#FFD2E7" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding [UploadAuth_Motto], Source={x:Static i18n:I18nService.Instance}}" FontSize="42" FontWeight="Bold" Foreground="White"/>
+                    </StackPanel>
+                    <Canvas>
+                        <TextBlock Text="✦" FontFamily="Segoe UI Symbol" FontSize="26" Foreground="#FFCD8B" Canvas.Left="388" Canvas.Top="52"/>
+                        <TextBlock Text="✦" FontFamily="Segoe UI Symbol" FontSize="14" Foreground="#FF96C9" Canvas.Left="416" Canvas.Top="42"/>
+                        <TextBlock Text="✦" FontFamily="Segoe UI Symbol" FontSize="13" Foreground="#FFE7EB" Canvas.Left="62" Canvas.Top="165"/>
+                        <Border Classes="Photo" Width="134" Height="150" Canvas.Left="33" Canvas.Top="314" RenderTransform="rotate(-12deg)">
+                            <Border Background="#FFCE85" ClipToBounds="True" CornerRadius="4">
+                                <Image Source="/Assets/Lobby/063.png"/>
+                            </Border>
+                        </Border>
+                        <Border Classes="Photo" Width="134" Height="150" Canvas.Left="300" Canvas.Top="310" RenderTransform="rotate(12deg)">
+                            <Border Background="#B5CEFF" ClipToBounds="True" CornerRadius="4">
+                                <Image Source="/Assets/Lobby/013.png" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                            </Border>
+                        </Border>
+                        <Border Classes="Photo" Width="162" Height="178" Canvas.Left="154" Canvas.Top="286" RenderTransform="rotate(-3deg)">
+                            <Border Background="#FFA4C6" ClipToBounds="True" CornerRadius="4">
+                                <Image Source="/Assets/Lobby/002.png" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                            </Border>
+                        </Border>
+                        <Border Canvas.Left="205" Canvas.Top="278" Width="60" Height="20" Background="#DCFFDC86" RenderTransform="rotate(6deg)"/>
+                    </Canvas>
+                </Grid>
+            </Border>
+        </Viewbox>
+        <Grid Classes="AuthForm" Margin="20,0">
+            <Border Background="{DynamicResource DialogBgBrush}" Opacity="0.86" CornerRadius="22"
+                    Margin="-10,0" MaxWidth="440" MaxHeight="540"
+                    IsVisible="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsNormalTheme}"/>
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <StackPanel MaxWidth="384" Margin="8,16" VerticalAlignment="Center" Spacing="16" IsEnabled="{Binding !Busy}">
+                    <StackPanel IsVisible="{Binding NeedsBinding}" Spacing="16">
+                        <TextBlock Classes="AuthTitle" Text="{Binding [Social_BindTitle], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="12" Padding="16">
+                            <StackPanel Spacing="7">
+                                <TextBlock Text="{Binding Identity}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource SvgIconBrush}"/>
+                                <TextBlock Classes="Sub" Text="{Binding [Social_Game], Source={x:Static i18n:I18nService.Instance}}"/>
+                                <TextBlock FontFamily="Consolas" Text="{Binding GameUid}" FontSize="15" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Classes="Sub" TextWrapping="Wrap" Text="{Binding [Social_BindHint], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <Button Classes="UploadAction Primary AuthPrimary" Command="{Binding BindGameCommand}" Content="{Binding [Social_Bind], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <Button Classes="UploadAction AuthPrimary" Command="{Binding LogoutCommand}" Content="{Binding [Social_Cancel], Source={x:Static i18n:I18nService.Instance}}"/>
+                    </StackPanel>
+                    <StackPanel IsVisible="{Binding !NeedsBinding}" Spacing="16">
+                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !IsSetup}">
+                        <Path Classes="ActionGlyph" Data="M3 15V20H21V15 M12 16V3 M6 9L12 3L18 9" Width="15" Height="15"
+                              Stroke="{DynamicResource SvgIconBrush}" StrokeThickness="1.8"/>
+                        <TextBlock Text="{Binding SignInHeading}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource SvgIconBrush}"/>
+                    </StackPanel>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="AuthTitle" Text="{Binding AuthTitle}"/>
+                        <Button Grid.Column="1" Classes="UploadAction" IsVisible="{Binding IsPassword}" Command="{Binding SwitchAuthCommand}" CommandParameter="register"
+                                Content="{Binding [Auth_Register], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <Button Grid.Column="1" Classes="UploadAction" IsVisible="{Binding !IsPassword}" Command="{Binding SwitchAuthCommand}" CommandParameter="password"
+                                Content="{Binding [Auth_Back], Source={x:Static i18n:I18nService.Instance}}"/>
+                    </Grid>
+                    <StackPanel IsVisible="{Binding !IsSetup}" Spacing="12">
+                        <StackPanel Spacing="8">
+                            <TextBlock Classes="FieldLabel" Text="{Binding [UploadAuth_Email], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <TextBox Classes="AuthInput" Text="{Binding Email}" Watermark="name@example.com" MaxLength="254"
+                                     AutomationProperties.Name="{Binding [UploadAuth_Email], Source={x:Static i18n:I18nService.Instance}}">
+                                <TextBox.InnerLeftContent><TextBlock Classes="AuthIcon" Text="&#xE715;"/></TextBox.InnerLeftContent>
+                            </TextBox>
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel IsVisible="{Binding IsVerification}" Spacing="14">
+                        <StackPanel Spacing="8">
+                            <TextBlock Classes="FieldLabel" Text="{Binding [UploadAuth_Code], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                <TextBox Classes="AuthInput" Text="{Binding Code}" Watermark="{Binding [UploadAuth_Digits], Source={x:Static i18n:I18nService.Instance}}" MaxLength="6"
+                                         AutomationProperties.Name="{Binding [UploadAuth_Code], Source={x:Static i18n:I18nService.Instance}}">
+                                    <TextBox.InnerLeftContent><TextBlock Classes="AuthIcon" Text="&#xE72E;"/></TextBox.InnerLeftContent>
+                                    <TextBox.KeyBindings>
+                                        <KeyBinding Gesture="Enter" Command="{Binding LoginCommand}"/>
+                                    </TextBox.KeyBindings>
+                                </TextBox>
+                                <Button Grid.Column="1" Classes="UploadAction" Command="{Binding SendCommand}" MinWidth="112"
+                                        Content="{Binding SendLabel}" Padding="14,8" VerticalAlignment="Stretch" FontSize="14"/>
+                            </Grid>
+                        </StackPanel>
+                        <Button Classes="UploadAction Primary AuthPrimary" Content="{Binding [Auth_Step], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding LoginCommand}"/>
+                    </StackPanel>
+                    <StackPanel IsVisible="{Binding IsSetup}" Spacing="10">
+                        <Grid ColumnDefinitions="56,Auto,*" ColumnSpacing="12" IsVisible="{Binding Registering}">
+                            <Border Width="56" Height="56" CornerRadius="28" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
+                                <Panel>
+                                    <PathIcon Width="24" Height="24" Foreground="{DynamicResource SvgIconBrush}" IsVisible="{Binding Avatar, Converter={x:Static ObjectConverters.IsNull}}"
+                                              Data="M12 2A5 5 0 1 0 12 12A5 5 0 1 0 12 2ZM3 22V20C3 12 21 12 21 20V22Z"/>
+                                    <Image Source="{Binding Avatar}" Stretch="UniformToFill"/>
+                                </Panel>
+                            </Border>
+                            <Button Grid.Column="1" Classes="UploadAction" Content="{Binding [Auth_Avatar], Source={x:Static i18n:I18nService.Instance}}" Click="PickAvatar" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" Classes="Sub" Text="{Binding [Auth_AvatarHint], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center"/>
+                        </Grid>
+                        <StackPanel Spacing="6" IsVisible="{Binding NewName}">
+                            <TextBlock Classes="FieldLabel" Text="{Binding [UploadAuth_NameLabel], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <TextBox Classes="AuthInput" Text="{Binding Username}" Watermark="{Binding [UploadAuth_NameHint], Source={x:Static i18n:I18nService.Instance}}" MaxLength="16"
+                                     AutomationProperties.Name="{Binding [UploadAuth_NameLabel], Source={x:Static i18n:I18nService.Instance}}">
+                                <TextBox.InnerLeftContent><TextBlock Classes="AuthIcon" Text="&#xE77B;"/></TextBox.InnerLeftContent>
+                            </TextBox>
+                            <TextBlock Classes="Sub" Text="{Binding [UploadAuth_NameRules], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <CheckBox IsChecked="{Binding ConfirmName}" Content="{Binding [UploadAuth_Confirm], Source={x:Static i18n:I18nService.Instance}}"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Username}" IsVisible="{Binding !NewName}" FontWeight="Bold"/>
+                    </StackPanel>
+                    <StackPanel IsVisible="{Binding !IsVerification}" Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="FieldLabel" VerticalAlignment="Center" Text="{Binding [Auth_Password], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <Button Grid.Column="1" Classes="UploadAction" Background="Transparent" MinHeight="30" Padding="6,2" IsVisible="{Binding IsPassword}"
+                                    Content="{Binding [Auth_Recover], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding SwitchAuthCommand}" CommandParameter="recover"/>
+                        </Grid>
+                        <TextBox Classes="AuthInput" Text="{Binding Password}" PasswordChar="●" MaxLength="128" Watermark="{Binding [Auth_PasswordHint], Source={x:Static i18n:I18nService.Instance}}"
+                                 AutomationProperties.Name="{Binding [Auth_Password], Source={x:Static i18n:I18nService.Instance}}">
+                            <TextBox.InnerLeftContent><TextBlock Classes="AuthIcon" Text="&#xE72E;"/></TextBox.InnerLeftContent>
+                            <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding LoginCommand}"/></TextBox.KeyBindings>
+                        </TextBox>
+                        <TextBox IsVisible="{Binding IsSetup}" Classes="AuthInput" Text="{Binding RepeatPassword}" PasswordChar="●" MaxLength="128"
+                                 Watermark="{Binding [Auth_Repeat], Source={x:Static i18n:I18nService.Instance}}" AutomationProperties.Name="{Binding [Auth_Repeat], Source={x:Static i18n:I18nService.Instance}}">
+                            <TextBox.InnerLeftContent><TextBlock Classes="AuthIcon" Text="&#xE72E;"/></TextBox.InnerLeftContent>
+                            <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding LoginCommand}"/></TextBox.KeyBindings>
+                        </TextBox>
+                        <WrapPanel>
+                            <CheckBox IsChecked="{Binding RememberPassword}" Margin="0,0,16,0" Content="{Binding [Auth_Remember], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <CheckBox IsChecked="{Binding Remember}" Content="{Binding [Auth_Keep], Source={x:Static i18n:I18nService.Instance}}"/>
+                        </WrapPanel>
+                        <Button Classes="UploadAction Primary AuthPrimary" IsVisible="{Binding IsPassword}" Content="{Binding [Auth_Login], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding LoginCommand}"/>
+                        <Button Classes="UploadAction Primary AuthPrimary" IsVisible="{Binding IsSetup}" Content="{Binding [Auth_Done], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding LoginCommand}"/>
+                    </StackPanel>
+                    </StackPanel>
+                    <TextBlock Text="{Binding AccountStatus}" IsVisible="{Binding AccountStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" LineHeight="20" Margin="0,-8,0,-8" TextWrapping="Wrap"
+                               FontSize="13" Foreground="{DynamicResource SvgIconBrush}" AutomationProperties.LiveSetting="Polite"/>
+                    <Grid IsVisible="{Binding IsVerification}" ColumnDefinitions="Auto,*" ColumnSpacing="9">
+                        <TextBlock Classes="AuthIcon" Text="&#xEA18;" Margin="0,3,0,0" VerticalAlignment="Top"/>
+                        <TextBlock Grid.Column="1" Classes="Sub" Foreground="{DynamicResource ThemeTextTertiaryBrush}" Text="{Binding [UploadAuth_Privacy], Source={x:Static i18n:I18nService.Instance}}"/>
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

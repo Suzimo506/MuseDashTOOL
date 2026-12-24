@@ -15,7 +15,7 @@
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
         </Style>
         <Style Selector="Button:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
         </Style>
         <Style Selector="Button.primary">
             <Setter Property="FontWeight" Value="SemiBold"/>

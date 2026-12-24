@@ -1,0 +1,150 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MdModManager.ViewModels" xmlns:controls="using:MdModManager.Views.Controls" xmlns:views="using:MdModManager.Views"
+             xmlns:i18n="using:MdModManager.Services" x:Class="MdModManager.Views.SocialPanel" x:DataType="vm:SocialViewModel"
+             IsVisible="{Binding Open}">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Escape" Command="{Binding CloseCommand}"/>
+    </UserControl.KeyBindings>
+    <UserControl.Styles>
+        <StyleInclude Source="/Views/Controls/ManagementActions.axaml"/>
+        <Style Selector="Button.manage.row">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="10,13"/>
+        </Style>
+        <Style Selector="Button.manage.row:pointerover TextBlock.personName">
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+        <Style Selector="Button.manage.chip">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+        <Style Selector="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="Button.manage.chip /template/ ContentPresenter TextBlock, Button.manage:not(.row):pointerover /template/ ContentPresenter TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.muted">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+        </Style>
+        <Style Selector="Border.face">
+            <Setter Property="Width" Value="42"/>
+            <Setter Property="Height" Value="42"/>
+            <Setter Property="CornerRadius" Value="21"/>
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+        </Style>
+        <Style Selector="Border.face TextBlock">
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="FontSize" Value="19"/>
+        </Style>
+    </UserControl.Styles>
+    <Panel>
+        <Border x:Name="ListHost">
+            <Grid RowDefinitions="Auto,1,*,Auto,Auto" RowSpacing="12">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" MinHeight="38">
+                    <Button x:Name="Dismiss" Theme="{StaticResource ZoneBackButton}" Command="{Binding CloseCommand}" Content="{Binding [Detail_Back], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <TextBlock Grid.Column="1" IsVisible="{Binding IsInbox}" Text="{Binding [Nav_Messages], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold"/>
+                    <Button Grid.Column="2" Classes="manage chip" Command="{Binding MarkReadCommand}" IsVisible="{Binding CanMarkRead}"
+                            IsEnabled="{Binding !Busy}" Content="{Binding [Social_Read], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" IsVisible="{Binding !IsInbox}" IsEnabled="{Binding !Busy}">
+                        <Button Classes="manage" Classes.chip="{Binding IsFollowing}" Command="{Binding SwitchCommand}" CommandParameter="following" Content="{Binding [Social_Following], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <Button Classes="manage" Classes.chip="{Binding IsFans}" Command="{Binding SwitchCommand}" CommandParameter="followers" Content="{Binding [Social_Followers], Source={x:Static i18n:I18nService.Instance}}"/>
+                    </StackPanel>
+                </Grid>
+                <Border Grid.Row="1" Background="{DynamicResource ShellDividerBrush}"/>
+                <ScrollViewer Grid.Row="2" x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" IsEnabled="{Binding !Busy}">
+                    <StackPanel Margin="0,0,8,0">
+                        <ItemsControl ItemsSource="{Binding People}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="2" ColumnSpacing="16" RowSpacing="12"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:SocialPerson">
+                                    <Border Background="{DynamicResource CardBgBrush}" CornerRadius="12" Padding="4,4,16,4">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <Border Background="Transparent" ToolTip.Tip="{Binding Name}">
+                                                <Button Classes="manage row" Padding="12,10,4,10" IsHitTestVisible="{Binding CanOpen}"
+                                                        Focusable="{Binding CanOpen}" Click="OpenAuthor" AutomationProperties.Name="{Binding Name}">
+                                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                                        <Border Classes="face" ClipToBounds="True">
+                                                            <Panel>
+                                                                <TextBlock Text="{Binding Initial}"/>
+                                                                <controls:CommunityAvatar Portrait="{Binding Face}" Stretch="UniformToFill"/>
+                                                            </Panel>
+                                                        </Border>
+                                                        <TextBlock Grid.Column="1" Classes="personName" Text="{Binding Name}" FontSize="16" MaxLines="1"/>
+                                                        <Path Grid.Column="2" IsVisible="{Binding CanOpen}" Classes="ActionGlyph" Width="12" Height="12"
+                                                              Stroke="{DynamicResource ThemeTextSubBrush}" Data="M8 4L16 12L8 20"/>
+                                                    </Grid>
+                                                </Button>
+                                            </Border>
+                                            <Button Grid.Column="1" Classes="manage" Classes.chip="{Binding !Active}" MinWidth="108" Content="{Binding Action}"
+                                                    Command="{Binding $parent[UserControl].((vm:SocialViewModel)DataContext).ToggleCommand}" CommandParameter="{Binding}"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ItemsControl ItemsSource="{Binding Messages}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:SocialNotice">
+                                    <Border BorderBrush="{DynamicResource ShellDividerBrush}" BorderThickness="0,0,0,1">
+                                        <Button Classes="manage row" Focusable="{Binding CanOpen}" IsHitTestVisible="{Binding CanOpen}"
+                                                Command="{Binding $parent[UserControl].((vm:SocialViewModel)DataContext).OpenNoticeCommand}" CommandParameter="{Binding}">
+                                            <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="14" RowSpacing="4">
+                                                <Panel Grid.RowSpan="2">
+                                                    <Border Classes="face"><TextBlock Text="{Binding Initial}"/></Border>
+                                                    <Ellipse Width="9" Height="9" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                             Fill="#FF243E" IsVisible="{Binding Unread}"/>
+                                                </Panel>
+                                                <TextBlock Grid.Column="1" Classes="personName" Text="{Binding Name}" FontSize="15"/>
+                                                <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Date}"/>
+                                                <TextBlock Grid.Column="1" Grid.Row="1" Grid.ColumnSpan="2" Classes="muted" Text="{Binding Summary}" ToolTip.Tip="{Binding Summary}"/>
+                                                <TextBlock Grid.Column="1" Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding Text}" TextWrapping="Wrap" LineHeight="21"
+                                                           FontWeight="Normal" IsVisible="{Binding HasText}" Margin="0,3,0,0"/>
+                                            </Grid>
+                                        </Button>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+                <StackPanel Grid.Row="{Binding StatusRow}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14" MaxWidth="480"
+                            IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <Path Classes="ActionGlyph" Stroke="{DynamicResource SvgIconBrush}" Width="42" Height="32" StrokeThickness="2"
+                          IsVisible="{Binding EmptyInbox}" Data="M4 5H20Q22 5 22 7V17Q22 19 20 19H4Q2 19 2 17V7Q2 5 4 5Z M3 6L12 13L21 6"/>
+                    <TextBlock Classes="muted" Text="{Binding Status}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" FontSize="15"/>
+                </StackPanel>
+                <ProgressBar Grid.Row="1" IsIndeterminate="{Binding Busy}" Height="2" Foreground="{DynamicResource SvgIconBrush}">
+                    <ProgressBar.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="IsInbox"/>
+                            <Binding Path="Busy"/>
+                        </MultiBinding>
+                    </ProgressBar.IsVisible>
+                </ProgressBar>
+                <controls:PageNavigator Grid.Row="4" IsVisible="{Binding HasPages}" IsEnabled="{Binding !Busy}"
+                    Page="{Binding Page}" TotalPages="{Binding TotalPages}"
+                    CanPrevious="{Binding HasPrev}" CanNext="{Binding HasNext}"
+                    FirstCommand="{Binding FirstCommand}" PreviousCommand="{Binding PreviousCommand}"
+                    NextCommand="{Binding NextCommand}" LastCommand="{Binding LastCommand}"/>
+            </Grid>
+        </Border>
+        <Border x:Name="Overlay" IsVisible="False">
+            <Panel>
+                <ContentControl x:Name="Author" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+                <views:ZoneDetailsView x:Name="Details" IsVisible="False"/>
+            </Panel>
+        </Border>
+    </Panel>
+</UserControl>

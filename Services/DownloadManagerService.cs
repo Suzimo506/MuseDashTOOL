@@ -95,6 +95,7 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
+                if (batch != null && completion != null) throw;
                 _notificationService.ShowFailure(I18nService.Instance["Duplicate_Failed"], ex.Message);
                 return false;
             }
@@ -291,8 +292,7 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
             UpdateDownloadInfo(item);
 
             int retryCount = 0;
-            var useOptimizedIpStrategy = UsesOptimizedIpStrategy(item.Chart.DownloadUrl);
-            var maxRetryCount = item.Chart is TimingZoneChart ? 0 : useOptimizedIpStrategy ? 10 : 3;
+            var maxRetryCount = item.Chart is TimingZoneChart ? 0 : 3;
 
             while (retryCount <= maxRetryCount)
             {
@@ -332,11 +332,11 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
                         if (retryCount <= maxRetryCount)
                         {
                             _notificationService.ShowInfo(I18nService.Instance["Download_Retrying"], 3000);
-                            await DelayBeforeRetryAsync(useOptimizedIpStrategy, ct);
+                            await DelayBeforeRetryAsync(ct);
                             continue;
                         }
 
-                        HandleFinalFailure(item, useOptimizedIpStrategy, string.Format(I18nService.Instance["Download_Integrity"], validationError));
+                        HandleFinalFailure(item, string.Format(I18nService.Instance["Download_Integrity"], validationError));
                         return;
                     }
 
@@ -357,6 +357,7 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
                         _ = TimingZoneService.ConfirmDownloadAsync(item.Chart.Id, ticket);
                     item.Status = DownloadStatus.Completed;
                     item.Progress = 100;
+                    if (item.Chart is TimingZoneChart && item.Batch == null) ExploreRanking.NotifyChanged();
                     _notificationService.ShowSuccess(string.Format(I18nService.Instance["Download_Done"], item.Chart.Title));
 
                     // 将下载的谱面添加到内存索引以实现即时查重
@@ -396,11 +397,11 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
 
                     if (retryCount <= maxRetryCount)
                     {
-                        await DelayBeforeRetryAsync(useOptimizedIpStrategy, CancellationToken.None);
+                        await DelayBeforeRetryAsync(CancellationToken.None);
                         continue;
                     }
 
-                    HandleFinalFailure(item, useOptimizedIpStrategy, I18nService.Instance["Download_Timeout"]);
+                    HandleFinalFailure(item, I18nService.Instance["Download_Timeout"]);
                     return;
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -410,11 +411,11 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
 
                     if (retryCount <= maxRetryCount)
                     {
-                        await DelayBeforeRetryAsync(useOptimizedIpStrategy, CancellationToken.None);
+                        await DelayBeforeRetryAsync(CancellationToken.None);
                         continue;
                     }
 
-                    HandleFinalFailure(item, useOptimizedIpStrategy, ex.Message);
+                    HandleFinalFailure(item, ex.Message);
                     return;
                 }
             }
@@ -481,8 +482,12 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
 
         string? ticket = null;
         HttpResponseMessage result;
-        if (item.Chart is TimingZoneChart)
+        if (item.Chart is TimingZoneChart zone)
+        {
+            if (!zone.IsLobby && item.Batch == null && !_completionRequests.ContainsKey(item))
+                request.Headers.Add("X-Zone-Intent", "single");
             (result, ticket) = await TimingZoneService.SendAsync(request, item.Chart.Id, ct);
+        }
         else
             result = await _downloadHttp.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         using var response = result;
@@ -761,28 +766,8 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
         item.ResumeLastModified = null;
     }
 
-    private static bool UsesOptimizedIpStrategy(string? downloadUrl)
-    {
-        if (!HttpHelper.UseOptimizedIps || string.IsNullOrWhiteSpace(downloadUrl))
-            return false;
-
-        if (!Uri.TryCreate(downloadUrl, UriKind.Absolute, out var uri))
-            return false;
-
-        return HttpHelper.IsOptimizedAccelerationHost(uri.Host);
-    }
-
-    private static async Task DelayBeforeRetryAsync(bool useOptimizedIpStrategy, CancellationToken ct)
-    {
-        if (useOptimizedIpStrategy)
-        {
-            HttpHelper.InvalidateFastestIp();
-            await Task.Delay(1000, ct);
-            return;
-        }
-
-        await Task.Delay(TimeSpan.FromSeconds(3), ct);
-    }
+    private static Task DelayBeforeRetryAsync(CancellationToken ct) =>
+        Task.Delay(TimeSpan.FromSeconds(3), ct);
 
     private bool _showingDownloadLimit;
     private void ShowDownloadLimit(string message)
@@ -803,13 +788,11 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
         });
     }
 
-    private void HandleFinalFailure(DownloadTaskItem item, bool useOptimizedIpStrategy, string reason)
+    private void HandleFinalFailure(DownloadTaskItem item, string reason)
     {
         var translatedReason = TranslateDownloadErrorMessage(reason);
         item.Status = DownloadStatus.Error;
-        item.ErrorMessage = useOptimizedIpStrategy || item.Chart is TimingZoneChart
-            ? translatedReason
-            : I18nService.Instance["Download_ChangeSource"];
+        item.ErrorMessage = translatedReason;
         UpdateDownloadInfo(item);
         if (item.Chart is TimingZoneChart && reason.StartsWith("已超出下载限制", StringComparison.Ordinal))
             ShowDownloadLimit(translatedReason);
@@ -883,7 +866,7 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
             return isEn ? "Download failed: SSL/TLS error" : "下载失败：安全连接建立失败";
         }
 
-        return message;
+        return message.Contains("://", StringComparison.Ordinal) ? I18nService.Instance["Download_Failed"] : message;
     }
 
     private static int TryExtractHttpStatusCode(string message)

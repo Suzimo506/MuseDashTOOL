@@ -9,7 +9,7 @@ public sealed class ReplayService
     private readonly Dictionary<string, (long Size, long Stamp, ReplayInfo Info)> _cache = new(StringComparer.OrdinalIgnoreCase);
     public static string GetDirectory(string gamePath) => Path.GetFullPath(Path.Combine(gamePath, "UserData", "BetterMD", "Replays", "Local"));
 
-    public IReadOnlyList<ReplayInfo> Load(string gamePath, CancellationToken cancellation)
+    public IReadOnlyList<ReplayInfo> Load(string gamePath, CancellationToken cancellation, Action<ReplayInfo>? onRead = null, int? recentLimit = null)
     {
         var directory = GetDirectory(gamePath);
         if (!Directory.Exists(directory)) return Array.Empty<ReplayInfo>();
@@ -17,6 +17,7 @@ public sealed class ReplayService
             .Where(f => f.Extension.Equals(".mdrp", StringComparison.OrdinalIgnoreCase))
             .Where(f => (f.Attributes & FileAttributes.ReparsePoint) == 0)
             .OrderByDescending(f => f.LastWriteTimeUtc).ToArray();
+        if (recentLimit is int limit) files = files.Take(limit).ToArray();
         var list = new List<ReplayInfo>(files.Length);
         foreach (var file in files)
         {
@@ -32,7 +33,9 @@ public sealed class ReplayService
                 lock (_gate) _cache[file.FullName] = (file.Length, stamp, info);
             }
             list.Add(info);
+            onRead?.Invoke(info);
         }
+        if (recentLimit.HasValue) return list;
         var paths = files.Select(f => f.FullName).ToHashSet(StringComparer.OrdinalIgnoreCase);
         lock (_gate)
             foreach (var stale in _cache.Keys.Where(p => !paths.Contains(p)).ToArray()) _cache.Remove(stale);

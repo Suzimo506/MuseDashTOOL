@@ -19,17 +19,12 @@ public partial class AccountViewModel : ObservableObject
 
     private static bool IsEn => I18nService.Instance.CurrentLanguage == "en-US";
 
-    public string WebCaption => IsEn ? "musedash.moe · RL" : "musedash.moe · 定级";
-    public string GameCaption => IsEn ? "In-game B50" : "游戏内 B50";
     public string GoldSHint => IsEn
         ? "Gold S count from BetterMD’s B50 header. If missing, update BetterMD, enter song selection and refresh here."
         : "来自 BetterMD 的 B50 页头。若显示「—」，请更新 BetterMD，进入游戏选曲界面后在此刷新。";
     public string WebHint => IsEn
         ? "Relative Level from musedash.moe, based on ranked scores."
         : "musedash.moe 根据上榜成绩计算的相对定级（RL）。";
-    public string GameHint => IsEn
-        ? "BetterMD’s last recorded B50 for this UID. It uses local bests, chart constants and your exclusions."
-        : "BetterMD 按游戏内最高成绩、谱面定数和排除项计算。显示此 UID 最近记录的总分，未记录单曲明细。";
     public string RecordsTitle => IsEn ? "Ranked plays" : "上榜记录";
     public string NoScores => IsEn ? "No ranked plays on musedash.moe yet" : "musedash.moe 暂无上榜记录";
     public string DifficultyLabel => IsEn ? "Difficulty" : "难度";
@@ -40,7 +35,7 @@ public partial class AccountViewModel : ObservableObject
 
     [ObservableProperty] private string _relativeLevel = "—";
     [ObservableProperty] private string _gameB50 = "—";
-    [ObservableProperty] private string _webDetail = "Relative Level";
+    [ObservableProperty] private string _webDetail = "musedash.moe";
     [ObservableProperty] private string _gameDetail = "BetterMD";
     [ObservableProperty] private string _recordsCount = "—";
     [ObservableProperty] private string _perfectsCount = "—";
@@ -113,7 +108,18 @@ public partial class AccountViewModel : ObservableObject
 
     public bool HasRecords => IsLoggedIn && RecentPlays.Count > 0;
 
-    public void Cleanup() => ClearSearchState();
+    public void Cleanup()
+    {
+        if (_social != null)
+        {
+            _social.Closed -= ReturnFromSocial;
+            _social.Close();
+            _social = null;
+        }
+        Creator?.Dispose();
+        Creator = null;
+        ClearSearchState();
+    }
 
     [RelayCommand]
     private void CycleSortMode()
@@ -225,7 +231,7 @@ public partial class AccountViewModel : ObservableObject
     private static string ShortDate(DateTime date) =>
         date.ToString(date.Year == DateTime.Now.Year ? "MM-dd HH:mm" : "yyyy-MM-dd");
 
-    public async Task InitializeAsync()
+    private async Task LoadMoeAsync()
     {
         IsLoading = true;
         IsLoggedIn = false;
@@ -234,9 +240,8 @@ public partial class AccountViewModel : ObservableObject
         ClearSearchState();
         _allRecentPlays.Clear();
         RecentPlays = [];
-        RelativeLevel = GameB50 = RecordsCount = PerfectsCount = AverageAccuracy = "—";
-        WebDetail = "Relative Level";
-        GameDetail = "BetterMD";
+        RelativeLevel = RecordsCount = AverageAccuracy = "—";
+        WebDetail = "musedash.moe";
 
         var info = await Task.Run(MuseDashAccountService.ReadAccountInfo);
         IsUsingManualUid = info?.IsManual == true;
@@ -256,26 +261,13 @@ public partial class AccountViewModel : ObservableObject
             MuseDashAccountService.InvalidateCache();
         MuseDashAccountService.StartPrefetch();
 
-        // 在线查询较慢时也能先查看本地定级。
-        var game = await MuseDashAccountService.ReadGameB50Async(uid);
-        PerfectsCount = game.GoldS?.ToString() ?? "—";
-        if (game.Total is double total && game.RecordedAt is { } recordedAt)
-        {
-            GameB50 = Math.Round(total, 3, MidpointRounding.AwayFromZero).ToString("F3");
-            GameDetail = $"BetterMD  ·  {ShortDate(recordedAt)}";
-        }
-        else if (game.ReadFailed)
-            GameDetail = IsEn ? "Cannot read BetterMD history" : "无法读取 BetterMD 记录";
-        else
-            GameDetail = IsEn ? "No BetterMD record for this UID" : "BetterMD 暂无此账号的记录";
-
         await MuseDashAccountService.WaitForPrefetchAsync();
         IsLoading = false;
         if (MuseDashAccountService.CachedAccountInfo?.Uid != uid ||
             MuseDashAccountService.CachedProfile is not { } profile)
         {
             WebDetail = IsEn ? "Data unavailable" : "暂无在线数据";
-            StatusMessage = IsEn ? "Could not sync with musedash.moe. Try refreshing." : "musedash.moe 同步失败，请刷新重试。";
+            StatusMessage = IsEn ? "Could not sync with musedash.moe. Press F5 to retry." : "musedash.moe 同步失败，按 F5 重试。";
             return;
         }
 
@@ -295,11 +287,10 @@ public partial class AccountViewModel : ObservableObject
         ApplySortAndReload();
     }
 
-    [RelayCommand]
     private async Task Refresh()
     {
         MuseDashAccountService.InvalidateCache();
-        await InitializeAsync();
+        await LoadMoeAsync();
     }
 
     [RelayCommand(CanExecute = nameof(CanSaveManualUid))]
@@ -310,7 +301,7 @@ public partial class AccountViewModel : ObservableObject
         try
         {
             await MuseDashAccountService.SaveManualMuseDashUidAsync(ManualUidText.Trim());
-            await InitializeAsync();
+            await Task.WhenAll(LoadMoeAsync(), InitializeAsync());
         }
         catch (Exception ex)
         {

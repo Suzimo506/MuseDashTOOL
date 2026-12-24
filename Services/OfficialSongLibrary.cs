@@ -23,6 +23,7 @@ internal sealed class OfficialSongLibrary
     private readonly AssetsManager _assets = new();
     private readonly Dictionary<string, Song> _songs = new();
     private readonly Dictionary<string, string> _bundles = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _heads = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Bitmap> _covers = new(StringComparer.OrdinalIgnoreCase);
     private readonly Queue<string> _order = new();
     private readonly SemaphoreSlim _reader = new(1, 1);
@@ -54,6 +55,9 @@ internal sealed class OfficialSongLibrary
             var files = Directory.EnumerateFiles(folder, "*.bundle").ToDictionary(p => Path.GetFileName(p), StringComparer.OrdinalIgnoreCase);
             foreach (var (file, path) in files)
             {
+                const string headPrefix = "headimg_assets_";
+                if (file.StartsWith(headPrefix + "head_", StringComparison.OrdinalIgnoreCase))
+                    _heads[file[headPrefix.Length..file.LastIndexOf('_')]] = path;
                 if (!file.StartsWith("config_others_assets_album", StringComparison.OrdinalIgnoreCase) ||
                     !char.IsAsciiDigit(file["config_others_assets_album".Length])) continue;
                 try { ReadAlbum(path); }
@@ -150,22 +154,36 @@ internal sealed class OfficialSongLibrary
     internal async Task<Bitmap?> CoverAsync(string? uid, CancellationToken ct)
     {
         if (Find(uid) is not { Cover.Length: > 0 } song || !_bundles.TryGetValue(song.Cover, out var path)) return null;
+        return await TextureAsync(path, song.Cover, ct).ConfigureAwait(false);
+    }
+
+    internal Task<Bitmap?> NativeAvatarAsync(int index, CancellationToken ct)
+    {
+        var name = $"head_{index}";
+        return _heads.TryGetValue(name, out var path)
+            ? TextureAsync(path, name, ct)
+            : Task.FromResult<Bitmap?>(null);
+    }
+
+    private async Task<Bitmap?> TextureAsync(string path, string name, CancellationToken ct)
+    {
         // AssetsManager 的流位置和缓存由单个读取任务持有。切换页面时丢弃尚未执行的请求。
         await _reader.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (_covers.TryGetValue(song.Cover, out var cached)) return cached;
-            var bitmap = await Task.Run(() => Decode(path, song.Cover), ct).ConfigureAwait(false);
+            var key = path + "|" + name;
+            if (_covers.TryGetValue(key, out var cached)) return cached;
+            var bitmap = await Task.Run(() => Decode(path, name), ct).ConfigureAwait(false);
             if (bitmap == null) return null;
             // 仍在界面上显示的 Bitmap 由控件持有，淘汰时只移除缓存引用。
             if (_order.Count >= 96) _covers.Remove(_order.Dequeue());
-            _covers[song.Cover] = bitmap;
-            _order.Enqueue(song.Cover);
+            _covers[key] = bitmap;
+            _order.Enqueue(key);
             return bitmap;
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            RuntimeLog.Write("OfficialCover", $"读取官谱 {uid} 失败：{e.GetType().Name}");
+            RuntimeLog.Write("OfficialCover", $"读取贴图 {name} 失败：{e.GetType().Name}");
             return null;
         }
         finally { _reader.Release(); }

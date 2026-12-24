@@ -17,6 +17,7 @@ namespace MdModManager.Services
         List<ChartInfo> FindDuplicatesByTitle(string title);
         List<ChartInfo> FindDuplicatesByFileName(string fileName);
         void Clear();
+        HashSet<string> InstalledCharts();
     }
 
     // 谱面索引服务实现类，采用标准化文本与文件名双重哈希检索
@@ -130,6 +131,13 @@ namespace MdModManager.Services
         }
 
         // 仅校验谱面名称的去重查询方法
+        public HashSet<string> InstalledCharts()
+        {
+            EnsureInitialized();
+            return _filePathMap.Values.Select(c => ExploreRanking.Key(c.Name, c.MusicAuthor, c.ChartAuthor))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+
         public List<ChartInfo> FindDuplicatesByTitle(string title)
         {
             EnsureInitialized();
@@ -187,6 +195,8 @@ namespace MdModManager.Services
     // 自制谱本地轻量化持久索引实体
     public class ChartIndexEntry
     {
+        // null 表示升级前的旧索引；无特殊内容的新谱面则持久化三个 false。
+        public ChartFeatures? Features { get; set; }
         public string FilePath { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public string? MusicAuthor { get; set; }

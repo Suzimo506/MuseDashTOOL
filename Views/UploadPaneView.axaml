@@ -1,0 +1,596 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MdModManager.ViewModels"
+             xmlns:models="using:MdModManager.Models"
+             xmlns:i18n="using:MdModManager.Services"
+             xmlns:views="using:MdModManager.Views"
+             xmlns:controls="using:MdModManager.Views.Controls"
+             x:Class="MdModManager.Views.UploadPaneView"
+             x:DataType="vm:UploadPaneViewModel" DragDrop.AllowDrop="True">
+    <UserControl.Styles>
+        <StyleInclude Source="/Views/Controls/UploadFormStyles.axaml"/>
+        <StyleInclude Source="/Views/Controls/ChartTagStyles.axaml"/>
+        <Style Selector="Button.UploadAction.Primary /template/ ContentPresenter TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+        </Style>
+        <Style Selector="Grid.sheet TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="TextBlock.feature">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.step">
+            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource CardTextSubBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.step.current">
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.hero">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="27"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="MaxLines" Value="1"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="TextBlock.spec">
+            <Setter Property="Foreground" Value="#F2EDF9"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+        <Style Selector="TextBlock.number">
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+            <Setter Property="FontSize" Value="30"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+        <Style Selector="Button.recent">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+            <Setter Property="Padding" Value="16,9"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+            <Setter Property="CornerRadius" Value="13"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                        <Panel>
+                            <Border Name="Highlight" Background="{DynamicResource NavHoverBrush}"
+                                    CornerRadius="{TemplateBinding CornerRadius}" IsHitTestVisible="False">
+                                <Border.Transitions>
+                                    <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.15"/></Transitions>
+                                </Border.Transitions>
+                            </Border>
+                            <ContentPresenter Content="{TemplateBinding Content}" Padding="{TemplateBinding Padding}"
+                                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="Center"/>
+                        </Panel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.recent /template/ Border#Highlight">
+            <Setter Property="Opacity" Value="0"/>
+        </Style>
+        <Style Selector="Button.recent:pointerover /template/ Border#Highlight">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+        <Style Selector="Button.recent:pressed">
+            <Setter Property="Opacity" Value="0.78"/>
+        </Style>
+        <Style Selector="Button.recent:disabled">
+            <Setter Property="Opacity" Value="0.52"/>
+        </Style>
+    </UserControl.Styles>
+    <Grid>
+        <views:AccountSignInView IsVisible="{Binding !Ready}"/>
+        <ContentControl Content="{Binding TrackEditor}" IsVisible="{Binding !!TrackEditor}"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+        <Grid RowDefinitions="Auto,Auto,*" Margin="2,6,2,0">
+            <Grid.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="Ready"/><Binding Path="!TrackEditor"/>
+                </MultiBinding>
+            </Grid.IsVisible>
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16" Margin="0,0,0,18">
+                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <PathIcon Classes="PageMark" IsVisible="{Binding StandaloneUpload}"/>
+                    <Button Classes="UploadAction" IsVisible="{Binding UpdatingMod}" Command="{Binding CancelModUpdateCommand}" IsEnabled="{Binding !Busy}"
+                            Content="{Binding [Detail_Back], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <Button Classes="UploadAction" IsVisible="{Binding AddingTrack}" Command="{Binding BackToPackCommand}" IsEnabled="{Binding !Busy}"
+                            Content="{Binding [Detail_Back], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <TextBlock Text="{Binding UploadHeading}" Foreground="{DynamicResource ThemeTextMainBrush}" FontSize="24" FontWeight="Bold"/>
+                </StackPanel>
+                <TextBlock Grid.Column="1" IsVisible="{Binding AddingTrack}" Text="{Binding TargetPack}" ToolTip.Tip="{Binding TargetPack}"
+                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" FontSize="17" FontWeight="SemiBold"
+                           Foreground="{DynamicResource SvgIconBrush}" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" IsEnabled="{Binding !Busy}" IsVisible="{Binding StandaloneUpload}">
+                    <StackPanel.Styles><Style Selector="Button.UploadAction"><Setter Property="Padding" Value="12,8"/></Style></StackPanel.Styles>
+                    <Button Classes="UploadAction" Classes.Primary="{Binding IsChart}" Content="{Binding [Upload_Charts], Source={x:Static i18n:I18nService.Instance}}"
+                            Command="{Binding SwitchCategoryCommand}" CommandParameter="Chart"/>
+                    <Button Classes="UploadAction" Classes.Primary="{Binding IsPack}" Content="{Binding [Pack_Tab], Source={x:Static i18n:I18nService.Instance}}"
+                            Command="{Binding SwitchCategoryCommand}" CommandParameter="Pack"/>
+                    <Button Classes="UploadAction" Classes.Primary="{Binding IsReplay}" Content="{Binding [Upload_Replay], Source={x:Static i18n:I18nService.Instance}}"
+                            Command="{Binding SwitchCategoryCommand}" CommandParameter="Replay"/>
+                    <Button Classes="UploadAction" Classes.Primary="{Binding IsMod}" Content="{Binding [Assets_Mods], Source={x:Static i18n:I18nService.Instance}}"
+                            Command="{Binding SwitchCategoryCommand}" CommandParameter="Mod"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="9" IsEnabled="{Binding !Busy}">
+                    <Border CornerRadius="16" Width="32" Height="32" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
+                        <Panel>
+                            <PathIcon Data="{DynamicResource NavAccount}" Width="17" Height="17" Foreground="{DynamicResource SvgIconBrush}"/>
+                            <controls:CommunityAvatar Portrait="{Binding PublicPortrait}" Stretch="UniformToFill"/>
+                        </Panel>
+                    </Border>
+                    <TextBlock VerticalAlignment="Center" Text="{Binding Identity}" MaxWidth="120" TextWrapping="NoWrap"
+                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Identity}"/>
+                    <Button Classes="UploadAction" IsVisible="{Binding StandaloneUpload}" Background="Transparent" Padding="9,6" Content="{Binding [Zone_Logout], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding LogoutCommand}"/>
+                </StackPanel>
+            </Grid>
+            <TextBlock Grid.Row="1" Text="{Binding AccountStatus}" Margin="0,0,0,10"
+                       IsVisible="{Binding AccountStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Foreground="{DynamicResource SvgIconBrush}"/>
+            <views:PackSubmissionView Grid.Row="2" IsVisible="{Binding IsPack}" IsEnabled="{Binding CanPick}"/>
+            <Grid Grid.Row="2" RowDefinitions="180,*,Auto" RowSpacing="20">
+                <Grid.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="!IsChart"/>
+                        <Binding Path="!HasReplay"/>
+                        <Binding Path="!IsPack"/>
+                    </MultiBinding>
+                </Grid.IsVisible>
+                <Border CornerRadius="18" ClipToBounds="True" Background="#261E40">
+                    <Panel>
+                        <Image Source="/Assets/Scenes/2.png" Stretch="UniformToFill" IsVisible="{Binding IsMod}"/>
+                        <Image Source="/Assets/Scenes/10.png" Stretch="UniformToFill" IsVisible="{Binding IsReplay}"/>
+                        <Border>
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+                                    <GradientStop Offset="0" Color="#FC191525"/>
+                                    <GradientStop Offset="0.48" Color="#DF191525"/>
+                                    <GradientStop Offset="0.88" Color="#10191525"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <Image Source="/Assets/Lobby/076.png" IsVisible="{Binding IsMod}" Width="156" Height="156" HorizontalAlignment="Right" Margin="0,0,94,0" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                        <Image Source="/Assets/Lobby/033.png" IsVisible="{Binding IsReplay}" Width="152" Height="152" HorizontalAlignment="Right" Margin="0,0,94,0" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                        <StackPanel Margin="32,0,0,0" Width="550" HorizontalAlignment="Left" VerticalAlignment="Center" Spacing="8">
+                            <TextBlock IsVisible="{Binding IsReplay}" Classes="hero" Text="{Binding [HubX_ShareTitle], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <TextBlock IsVisible="{Binding IsReplay}" Classes="spec" Text="{Binding [HubX_Spec], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [HubX_Limit], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <StackPanel IsVisible="{Binding IsMod}" Spacing="8">
+                                <TextBlock IsVisible="{Binding !ModSelected}" Classes="hero" Text="{Binding ModHeading}"/>
+                                <TextBlock IsVisible="{Binding !ModSelected}" Classes="spec" Text="{Binding ModFileHint}"/>
+                                <TextBlock IsVisible="{Binding ModSelected}" Classes="hero" Text="{Binding ModName}" ToolTip.Tip="{Binding ModName}"/>
+                                <TextBlock IsVisible="{Binding ModSelected}" Classes="spec" Text="{Binding ModSize}" FontFamily="Segoe UI"/>
+                            </StackPanel>
+                            <Button Classes="UploadAction Primary" Click="Choose" HorizontalAlignment="Left" IsEnabled="{Binding CanPick}" Margin="0,8,0,0">
+                                <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+                                    <PathIcon Data="{DynamicResource NavFolder}" Width="17" Height="17" Foreground="{DynamicResource SvgIconContrastBrush}"/>
+                                    <TextBlock Foreground="{DynamicResource SvgIconContrastBrush}" IsVisible="{Binding IsReplay}" Text="{Binding [Upload_PickReplay], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    <Panel IsVisible="{Binding IsMod}">
+                                        <TextBlock Foreground="{DynamicResource SvgIconContrastBrush}" IsVisible="{Binding !ModSelected}" Text="{Binding [Mod_Pick], Source={x:Static i18n:I18nService.Instance}}"/>
+                                        <TextBlock Foreground="{DynamicResource SvgIconContrastBrush}" IsVisible="{Binding ModSelected}" Text="{Binding [UploadPane_Again], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    </Panel>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Panel>
+                </Border>
+                <Grid Grid.Row="1" ColumnDefinitions="1.25*,*" ColumnSpacing="18" IsVisible="{Binding IsMod}">
+                    <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="10" IsEnabled="{Binding !Busy}" Margin="3,3,5,0">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="Heading" Text="{Binding ModVersionLabel}"/>
+                            <TextBlock Grid.Column="1" Classes="feature" IsVisible="{Binding UpdatingMod}" Text="{Binding UpdateTarget.DisplayVersion}" FontFamily="Segoe UI"/>
+                        </Grid>
+                        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <TextBox Text="{Binding ModVersion}" MaxLength="23" Watermark="{Binding VersionHint}" FontFamily="Segoe UI" FontSize="16" AutomationProperties.Name="{Binding ModVersionLabel}"/>
+                            <TextBlock Grid.Column="1" IsVisible="{Binding VersionInvalid}" VerticalAlignment="Center" FontSize="12" MaxWidth="210" Foreground="{DynamicResource SoftDangerBrush}" Text="{Binding VersionError}"/>
+                        </Grid>
+                        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,9,0,0">
+                            <TextBlock Classes="Heading" Text="{Binding [Mod_Details], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <TextBlock Grid.Column="1" Classes="Sub" FontFamily="Segoe UI" Text="{Binding DescriptionCount}"/>
+                        </Grid>
+                        <TextBox Grid.Row="3" Text="{Binding ModDescription}" MaxLength="{Binding IntroLimit}" TextWrapping="Wrap" AcceptsReturn="True" Padding="15,13"
+                                 VerticalContentAlignment="Top" Watermark="{Binding [Mod_IntroHint], Source={x:Static i18n:I18nService.Instance}}" AutomationProperties.Name="{Binding [Mod_Details], Source={x:Static i18n:I18nService.Instance}}"/>
+                    </Grid>
+                    <Border Grid.Column="1" Classes="UploadPanel" Padding="24,22">
+                        <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="15">
+                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                <PathIcon Data="{DynamicResource NavMod}" Width="16" Height="16" Foreground="{DynamicResource SvgIconBrush}"/>
+                                <TextBlock Classes="feature" Text="{Binding [Mod_Look], Source={x:Static i18n:I18nService.Instance}}"/>
+                            </StackPanel>
+                            <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                <TextBlock Text="{Binding ModDisplayName}" ToolTip.Tip="{Binding ModDisplayName}" FontSize="21" FontWeight="Bold" MaxLines="1" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Grid.Column="1" Text="{Binding ModVersion}" FontFamily="Segoe UI" FontSize="15" Foreground="{DynamicResource CardTextSubBrush}" VerticalAlignment="Center"/>
+                            </Grid>
+                            <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
+                                <Panel>
+                                    <TextBlock Classes="Sub" IsVisible="{Binding Intro, Converter={x:Static StringConverters.IsNullOrEmpty}}" Text="{Binding [Mod_IntroEmpty], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    <TextBlock Text="{Binding Intro}" TextWrapping="Wrap" VerticalAlignment="Top" LineHeight="24" FontSize="15"/>
+                                </Panel>
+                            </ScrollViewer>
+                            <Border Grid.Row="3" BorderBrush="{DynamicResource ShellDividerBrush}" BorderThickness="0,1,0,0" Padding="0,14,0,0">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                    <Border CornerRadius="15" Width="30" Height="30" Background="{DynamicResource AccentSoftBrush}" ClipToBounds="True">
+                                        <Panel>
+                                            <PathIcon Data="{DynamicResource NavAccount}" Width="16" Height="16" Foreground="{DynamicResource SvgIconBrush}"/>
+                                            <controls:CommunityAvatar Portrait="{Binding PublicPortrait}" Stretch="UniformToFill"/>
+                                        </Panel>
+                                    </Border>
+                                    <TextBlock Grid.Column="1" Text="{Binding Identity}" MaxLines="1" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="2" Classes="Sub" Text="{Binding [Zone_Uploader], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </Border>
+                </Grid>
+                <Grid Grid.Row="2" ColumnDefinitions="*,Auto" IsVisible="{Binding IsMod}" ColumnSpacing="16">
+                    <TextBlock Classes="Sub" VerticalAlignment="Center" Text="{Binding ReviewHint}"/>
+                    <Button Grid.Column="1" Classes="UploadAction Primary" Padding="27,11" IsEnabled="{Binding CanSubmitMod}" Command="{Binding SubmitModCommand}" Content="{Binding [Mod_Submit], Source={x:Static i18n:I18nService.Instance}}"/>
+                </Grid>
+                <Grid Grid.Row="1" Grid.RowSpan="2" IsVisible="{Binding IsReplay}" RowDefinitions="Auto,*,Auto" RowSpacing="12">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Margin="2,0">
+                        <TextBlock Classes="Heading" VerticalAlignment="Center" Text="{Binding [HubX_Recents], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <TextBlock Grid.Column="1" Classes="Sub" VerticalAlignment="Center" Text="{Binding [HubX_ChooseHint], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding HasRecent}"/>
+                        <Button Grid.Column="2" Classes="UploadAction" MinHeight="30" Padding="12,5" FontSize="13" Content="{Binding [Hub_Local], Source={x:Static i18n:I18nService.Instance}}"
+                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).NavigateToReplayManagerCommand}"/>
+                    </Grid>
+                    <TextBlock Grid.Row="1" IsVisible="{Binding !HasRecent}" VerticalAlignment="Center" HorizontalAlignment="Center" Classes="Sub" Text="{Binding [HubX_NoRecent], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasRecent}">
+                        <ItemsControl ItemsSource="{Binding Recent}" IsEnabled="{Binding CanPick}" Margin="0,0,8,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:ReplayInfo">
+                                    <Button Classes="recent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                            Command="{Binding $parent[UserControl].((vm:UploadPaneViewModel)DataContext).PickRecentCommand}" CommandParameter="{Binding}">
+                                        <Grid ColumnDefinitions="50,1.6*,*,Auto,106,18" ColumnSpacing="16" VerticalAlignment="Center">
+                                            <Border Width="50" Height="50" CornerRadius="25" ClipToBounds="True">
+                                                <Panel>
+                                                    <controls:AlbumSleeve Title="{Binding Title}" IsVisible="{Binding #RecentCover.Source, Converter={x:Static ObjectConverters.IsNull}}"/>
+                                                    <controls:OfficialCover x:Name="RecentCover" ChartUid="{Binding OfficialUid}" Stretch="UniformToFill"/>
+                                                </Panel>
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                                <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1"/>
+                                                <StackPanel Orientation="Horizontal" Spacing="9">
+                                                    <TextBlock Classes="feature" Text="{Binding DifficultyLabel}" FontFamily="Segoe UI"/>
+                                                    <TextBlock Classes="Sub" Text="{Binding Level, StringFormat='Lv. {0}'}" FontFamily="Segoe UI"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding Player}" TextTrimming="CharacterEllipsis" MaxLines="1"/>
+                                            <TextBlock Grid.Column="3" Classes="Sub" VerticalAlignment="Center" FontFamily="Segoe UI" Text="{Binding RecordedMinute}"/>
+                                            <TextBlock Grid.Column="4" VerticalAlignment="Center" TextAlignment="Right" FontFamily="Segoe UI" FontWeight="Bold"
+                                                       FontSize="19" Foreground="{DynamicResource SvgIconBrush}" Text="{Binding Accuracy}"/>
+                                            <PathIcon Grid.Column="5" Data="{DynamicResource NavChevron}" RenderTransform="rotate(-90deg)" Width="14" Height="9" Foreground="{DynamicResource CardTextSubBrush}"/>
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <TextBlock Grid.Row="2" Text="{Binding ReplayStatus}" Foreground="{DynamicResource SvgIconBrush}" IsVisible="{Binding ReplayStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                </Grid>
+            </Grid>
+            <Grid Grid.Row="2" IsVisible="{Binding HasReplay}" RowDefinitions="194,*,Auto,Auto" RowSpacing="18">
+                <Border CornerRadius="18" ClipToBounds="True" Background="#201B32">
+                    <Panel>
+                        <Image Source="/Assets/Scenes/7.png" Stretch="UniformToFill"/>
+                        <Image Source="{Binding #ReplayCover.Source}" Stretch="UniformToFill" Margin="-48" Opacity="0.64">
+                            <Image.Effect><BlurEffect Radius="40"/></Image.Effect>
+                        </Image>
+                        <Border>
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+                                    <GradientStop Offset="0" Color="#D11B1426"/>
+                                    <GradientStop Offset="0.68" Color="#AA191525"/>
+                                    <GradientStop Offset="1" Color="#40191525"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <Grid ColumnDefinitions="154,*" ColumnSpacing="28" Margin="28,0">
+                            <Border Width="154" Height="154" CornerRadius="77" ClipToBounds="True">
+                                <Panel>
+                                    <controls:AlbumSleeve Title="{Binding Replay.Title}" IsVisible="{Binding #ReplayCover.Source, Converter={x:Static ObjectConverters.IsNull}}"/>
+                                    <controls:OfficialCover x:Name="ReplayCover" ChartUid="{Binding Replay.OfficialUid}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                </Panel>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="8">
+                                <TextBlock Classes="hero" Text="{Binding Replay.Title}" ToolTip.Tip="{Binding Replay.Title}"/>
+                                <TextBlock Classes="spec" Text="{Binding Replay.Composer}" MaxLines="1" TextTrimming="CharacterEllipsis"/>
+                                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,5,0,0">
+                                    <Border CornerRadius="6" Background="#EFFF85B7" Padding="10,3">
+                                        <TextBlock Text="{Binding Replay.DifficultyLabel}" Foreground="#221223" FontFamily="Segoe UI" FontWeight="Bold" FontSize="14"/>
+                                    </Border>
+                                    <TextBlock Classes="spec" Text="{Binding Replay.Level, StringFormat='Lv. {0}'}" FontWeight="SemiBold" FontFamily="Segoe UI" VerticalAlignment="Center"/>
+                                    <TextBlock Classes="spec" Text="{Binding Replay.SheetCredit}" Opacity="0.86" VerticalAlignment="Center" MaxLines="1" TextTrimming="CharacterEllipsis" MaxWidth="560"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Panel>
+                </Border>
+                <Border Grid.Row="1" Classes="UploadPanel" Padding="30,18">
+                    <Grid RowDefinitions="*,1,*" RowSpacing="9">
+                        <Grid ColumnDefinitions="1.5*,*,*,Auto" ColumnSpacing="28" VerticalAlignment="Center">
+                            <Grid ColumnDefinitions="68,*" ColumnSpacing="14">
+                                <Panel Width="68" Height="64" ToolTip.Tip="{Binding Replay.Character}" AutomationProperties.Name="{Binding Replay.Character}">
+                                    <Border Width="58" Height="58" CornerRadius="29" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                        <Panel>
+                                            <PathIcon Data="{DynamicResource NavAccount}" Width="23" Height="23" Foreground="{DynamicResource SvgIconBrush}"/>
+                                            <Image Source="{Binding Replay.Avatar}" Stretch="UniformToFill"/>
+                                        </Panel>
+                                    </Border>
+                                    <Border Width="32" Height="32" CornerRadius="16" ClipToBounds="True" BorderThickness="2" BorderBrush="{DynamicResource CardBgBrush}"
+                                            VerticalAlignment="Bottom" HorizontalAlignment="Right" IsVisible="{Binding Replay.Elfin, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                        <Image Source="{Binding Replay.Elfin}" Stretch="UniformToFill"/>
+                                    </Border>
+                                </Panel>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="5">
+                                    <TextBlock Classes="Heading" Text="{Binding Replay.Player}" ToolTip.Tip="{Binding Replay.Player}" MaxLines="1" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Classes="Sub" Text="{Binding Replay.Recorded}" FontFamily="Segoe UI"/>
+                                </StackPanel>
+                            </Grid>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                <TextBlock Classes="Sub" Text="{Binding [HubX_Points], Source={x:Static i18n:I18nService.Instance}}"/>
+                                <TextBlock Classes="number" Text="{Binding Replay.Score}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="3">
+                                <TextBlock Classes="Sub" Text="{Binding [HubX_Acc], Source={x:Static i18n:I18nService.Instance}}"/>
+                                <TextBlock Classes="number" Foreground="{DynamicResource SvgIconBrush}" Text="{Binding Replay.Accuracy}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="3" IsVisible="{Binding Replay.HasResultBadge}" Text="{Binding Replay.ResultBadge}" Foreground="{Binding Replay.ResultBadgeBrush}"
+                                       FontFamily="Segoe UI" FontWeight="Bold" FontStyle="Italic" FontSize="41" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Border Grid.Row="1" Background="{DynamicResource ShellDividerBrush}"/>
+                        <Grid Grid.Row="2" ColumnDefinitions="*,*,*,*,*,*" VerticalAlignment="Center">
+                            <StackPanel Grid.Column="0" HorizontalAlignment="Center" Spacing="4">
+                                <TextBlock Classes="Sub" FontFamily="Segoe UI" Text="Perfect"/>
+                                <TextBlock Classes="number" FontSize="22" TextAlignment="Center" Text="{Binding Replay.Perfect}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" HorizontalAlignment="Center" Spacing="4">
+                                <TextBlock Classes="Sub" FontFamily="Segoe UI" Text="Great"/>
+                                <TextBlock Classes="number" FontSize="22" TextAlignment="Center" Text="{Binding Replay.Great}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" HorizontalAlignment="Center" Spacing="4">
+                                <TextBlock Classes="Sub" FontFamily="Segoe UI" Text="Miss"/>
+                                <TextBlock Classes="number" FontSize="22" TextAlignment="Center" Text="{Binding Replay.Miss}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="3" HorizontalAlignment="Center" Spacing="4">
+                                <TextBlock Classes="Sub" FontFamily="Segoe UI" Text="Early"/>
+                                <TextBlock Classes="number" FontSize="22" TextAlignment="Center" Text="{Binding Replay.Early}" Foreground="#45BCEF"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="4" HorizontalAlignment="Center" Spacing="4">
+                                <TextBlock Classes="Sub" FontFamily="Segoe UI" Text="Late"/>
+                                <TextBlock Classes="number" FontSize="22" TextAlignment="Center" Text="{Binding Replay.Late}" Foreground="#F471A6"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="5" HorizontalAlignment="Center" Spacing="4">
+                                <TextBlock Classes="Sub" FontFamily="Segoe UI" Text="Max Combo"/>
+                                <TextBlock Classes="number" FontSize="22" TextAlignment="Center" Text="{Binding Replay.MaxCombo}"/>
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </Border>
+                <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="4,0">
+                    <PathIcon Data="{DynamicResource NavReplay}" Width="18" Height="18" Foreground="{DynamicResource SvgIconBrush}"/>
+                    <TextBlock Classes="Sub" Text="{Binding Replay.FilePath}" Grid.Column="1" MaxLines="1" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Grid.Column="2" Classes="Sub" FontFamily="Segoe UI" Text="{Binding Replay.SizeText}"/>
+                </Grid>
+                <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <StackPanel Spacing="5" VerticalAlignment="Center">
+                        <TextBlock Classes="Sub" Text="{Binding [HubX_Privacy], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <TextBlock Text="{Binding ReplayStatus}" Foreground="{DynamicResource SvgIconBrush}"
+                                   IsVisible="{Binding ReplayStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" IsVisible="{Binding HasReplay}">
+                        <Button Classes="UploadAction" Content="{Binding [UploadPane_Again], Source={x:Static i18n:I18nService.Instance}}" Command="{Binding ReselectReplayCommand}" IsEnabled="{Binding CanPick}"/>
+                        <Button Classes="UploadAction Primary" IsVisible="{Binding !ReplaySaved}" Content="{Binding [HubX_Save], Source={x:Static i18n:I18nService.Instance}}"
+                                Command="{Binding SaveReplayCommand}" IsEnabled="{Binding CanSaveReplay}"/>
+                        <Button Classes="UploadAction Primary" IsVisible="{Binding ReplaySaved}" Content="{Binding [Nav_ReplayHub], Source={x:Static i18n:I18nService.Instance}}"
+                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).NavigateToReplayHubCommand}"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+            <ProgressBar Grid.Row="2" VerticalAlignment="Bottom" IsIndeterminate="True" Height="3" IsHitTestVisible="False">
+                <ProgressBar.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="!IsChart"/>
+                        <Binding Path="Busy"/>
+                    </MultiBinding>
+                </ProgressBar.IsVisible>
+            </ProgressBar>
+            <Grid Grid.Row="2" IsVisible="{Binding IsChart}" RowDefinitions="*,Auto">
+                <Border Classes="UploadPanel" IsVisible="{Binding !HasFile}">
+                    <StackPanel VerticalAlignment="Center" Spacing="10">
+                        <Image Source="/Assets/Lobby/005.png" Width="90" Height="90" HorizontalAlignment="Center" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                        <TextBlock Text="{Binding [UploadPane_Drop], Source={x:Static i18n:I18nService.Instance}}" HorizontalAlignment="Center" FontSize="19" FontWeight="SemiBold"/>
+                        <TextBlock Classes="Sub" Text="{Binding [UploadPane_Limit], Source={x:Static i18n:I18nService.Instance}}" HorizontalAlignment="Center"/>
+                        <Button Classes="UploadAction Primary" Content="{Binding [UploadPane_Pick], Source={x:Static i18n:I18nService.Instance}}" Click="Choose" IsEnabled="{Binding CanPick}"
+                                HorizontalAlignment="Center" Margin="0,8,0,0" Padding="28,11"/>
+                    </StackPanel>
+                </Border>
+                <Border Classes="UploadPanel" Padding="0" IsVisible="{Binding HasFile}" ClipToBounds="True">
+                    <Grid ColumnDefinitions="3*,7*">
+                        <Panel ClipToBounds="True">
+                            <Image Source="{Binding Cover}" Stretch="UniformToFill" Margin="-35" Opacity="0.24">
+                                <Image.Effect><BlurEffect Radius="48"/></Image.Effect>
+                            </Image>
+                            <Grid RowDefinitions="*,Auto,Auto,*" Margin="20,16">
+                                <Viewbox Grid.Row="1" Stretch="Uniform" MaxHeight="184" Margin="0,0,0,20">
+                                    <Border Width="184" Height="184" CornerRadius="92" ClipToBounds="True">
+                                        <Image Source="{Binding Cover}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                    </Border>
+                                </Viewbox>
+                                <StackPanel Grid.Row="2" VerticalAlignment="Bottom" Spacing="6">
+                                    <TextBlock Text="{Binding Song}" FontSize="21" FontWeight="Bold" TextAlignment="Center" MaxLines="2"
+                                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Song}"/>
+                                    <TextBlock Classes="Sub" TextAlignment="Center" MaxLines="1" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Artist}">
+                                        <Run Text="{Binding [Draft_Artist], Source={x:Static i18n:I18nService.Instance}}"/><Run Text=" · "/><Run Text="{Binding Artist}"/>
+                                    </TextBlock>
+                                    <TextBlock Classes="Sub" Text="{Binding FileName}" MaxLines="1" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FileName}" TextAlignment="Center" Margin="0,8,0,0"/>
+                                    <TextBlock Classes="Sub" Text="{Binding FileSize}" TextAlignment="Center"/>
+                                </StackPanel>
+                            </Grid>
+                        </Panel>
+                        <Grid Grid.Column="1" RowDefinitions="Auto,*" Margin="24,20,16,12">
+                            <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,0,0,18">
+                                <TextBlock Classes="step" Classes.current="{Binding !IsDetailsStep}" Text="{Binding [UploadPane_Review], Source={x:Static i18n:I18nService.Instance}}"/>
+                                <Path Data="M2 1L8 7L2 13" Stroke="{DynamicResource CardTextSubBrush}" Width="7" Height="12"
+                                      Stretch="Uniform" VerticalAlignment="Center" StrokeThickness="1.5"/>
+                                <TextBlock Classes="step" Classes.current="{Binding IsDetailsStep}" Text="{Binding [UploadPane_Details], Source={x:Static i18n:I18nService.Instance}}"/>
+                            </StackPanel>
+                        <ScrollViewer Grid.Row="1" x:Name="ReviewScroll" IsVisible="{Binding !IsDetailsStep}" HorizontalScrollBarVisibility="Disabled" Padding="0,0,10,0">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnDefinitions="*,1.4*,*,Auto" ColumnSpacing="12">
+                                    <StackPanel Spacing="5">
+                                        <TextBlock Classes="Sub" Text="BPM"/>
+                                        <TextBlock Classes="Heading" Text="{Binding Bpm}" MaxLines="1" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Bpm}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="5">
+                                        <TextBlock Classes="Sub" Text="{Binding [Draft_Scene], Source={x:Static i18n:I18nService.Instance}}"/>
+                                        <TextBlock Classes="Heading" Text="{Binding SceneName}" MaxLines="1" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SceneName}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Spacing="5">
+                                        <TextBlock Classes="Sub" Text="{Binding [UploadPane_Audio], Source={x:Static i18n:I18nService.Instance}}"/>
+                                        <TextBlock Classes="Heading" Text="{Binding Audio}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                        <TextBlock Classes="feature" Text="MV" IsVisible="{Binding HasVideo}"/>
+                                        <TextBlock Classes="feature" Text="{Binding [UploadPane_Demo], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding HasDemo}"/>
+                                    </StackPanel>
+                                </Grid>
+                                <Border Background="{DynamicResource ShellDividerBrush}" Height="1"/>
+                                <TextBlock Classes="Heading" FontSize="16" Text="{Binding [UploadPane_Maps], Source={x:Static i18n:I18nService.Instance}}"/>
+                                <StackPanel>
+                                    <Grid Classes="sheet" ColumnDefinitions="74,*,78,72,112" Margin="0,0,0,5">
+                                        <TextBlock Classes="Sub" Text="{Binding [Draft_Diff], Source={x:Static i18n:I18nService.Instance}}"/>
+                                        <TextBlock Grid.Column="1" Classes="Sub" Text="{Binding [Draft_Charter], Source={x:Static i18n:I18nService.Instance}}"/>
+                                        <TextBlock Grid.Column="2" Classes="Sub" Text="BPM"/>
+                                        <TextBlock Grid.Column="3" Classes="Sub" Text="{Binding [UploadPane_Notes], Source={x:Static i18n:I18nService.Instance}}"/>
+                                        <TextBlock Grid.Column="4" Classes="Sub" Text="{Binding [UploadPane_Features], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    </Grid>
+                                    <ItemsControl ItemsSource="{Binding Maps}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="i18n:UploadSheet">
+                                                <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource ShellDividerBrush}">
+                                                    <Grid Classes="sheet" ColumnDefinitions="74,*,78,72,112" Height="34">
+                                                        <TextBlock FontWeight="Bold" Text="{Binding Level, StringFormat='Lv. {0}'}" ToolTip.Tip="{Binding Level}"/>
+                                                        <TextBlock Grid.Column="1" Margin="0,0,10,0" Text="{Binding Charter}" ToolTip.Tip="{Binding Charter}"/>
+                                                        <TextBlock Grid.Column="2" Text="{Binding Bpm}"/>
+                                                        <TextBlock Grid.Column="3" Text="{Binding Notes}"/>
+                                                        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8">
+                                                            <TextBlock Classes="feature" IsVisible="{Binding Timing}" Text="Timing"/>
+                                                            <TextBlock Classes="feature" IsVisible="{Binding Talk}" Text="{Binding [UploadPane_Talk], Source={x:Static i18n:I18nService.Instance}}"/>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Classes="Heading" FontSize="16" Text="{Binding [UploadPane_Files], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    <TextBlock Grid.Column="1" Classes="Sub" Text="{Binding Files.Count}"/>
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding Files}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="i18n:UploadPart">
+                                            <Grid Classes="sheet" ColumnDefinitions="68,*,Auto,Auto" MinHeight="30" ColumnSpacing="8">
+                                                <TextBlock Classes="Sub" Classes.feature="{Binding IsAudio}" Text="{Binding Kind}"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Name}" ToolTip.Tip="{Binding Name}"/>
+                                                <TextBlock Grid.Column="2" Classes="Sub" Text="{Binding Size}" IsVisible="{Binding !Loaded}"/>
+                                                <Grid Grid.Column="2" ColumnDefinitions="100,Auto" ColumnSpacing="8" IsVisible="{Binding Loaded}">
+                                                    <Slider Minimum="0" Maximum="{Binding Duration}" Value="{Binding Seconds, Mode=TwoWay}"
+                                                            VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}"/>
+                                                    <TextBlock Grid.Column="1" Classes="Sub" Text="{Binding Stamp}"/>
+                                                </Grid>
+                                                <Button Grid.Column="3" IsVisible="{Binding IsAudio}" Classes="UploadAction"
+                                                        MinHeight="30" Width="30" Padding="7" Margin="0,3" CornerRadius="15"
+                                                        Command="{Binding $parent[views:UploadPaneView].((vm:UploadPaneViewModel)DataContext).ListenCommand}"
+                                                        CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}">
+                                                    <Panel>
+                                                        <PathIcon Width="12" Height="12" Data="M4 2L20 12L4 22Z" IsVisible="{Binding !Playing}" Foreground="{DynamicResource SvgIconBrush}"/>
+                                                        <PathIcon Width="12" Height="12" Data="M4 2H10V22H4ZM14 2H20V22H14Z" IsVisible="{Binding Playing}" Foreground="{DynamicResource SvgIconBrush}"/>
+                                                    </Panel>
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                        <ScrollViewer Grid.Row="1" IsVisible="{Binding IsDetailsStep}" HorizontalScrollBarVisibility="Disabled" Padding="0,0,10,0">
+                            <StackPanel Spacing="16" Margin="0,2,0,0">
+                                <StackPanel Spacing="8">
+                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12" MinHeight="28">
+                                        <TextBlock Classes="Heading" FontSize="16" VerticalAlignment="Center" Text="{Binding [UploadPane_Tags], Source={x:Static i18n:I18nService.Instance}}"/>
+                                        <TextBlock Grid.Column="1" Classes="Sub" VerticalAlignment="Center" Text="{Binding TagPicker.Count, StringFormat='{}{0}/4'}"/>
+                                        <Button Grid.Column="2" Classes="UploadAction" MinHeight="26" Padding="8,3" Background="Transparent"
+                                                IsVisible="{Binding TagPicker.CanExpand}" Command="{Binding TagPicker.ExpandCommand}">
+                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                <TextBlock FontSize="13" IsVisible="{Binding !TagPicker.Expanded}" Text="{Binding [Tag_All], Source={x:Static i18n:I18nService.Instance}}"/>
+                                                <TextBlock FontSize="13" IsVisible="{Binding TagPicker.Expanded}" Text="{Binding [Tag_Less], Source={x:Static i18n:I18nService.Instance}}"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Grid.Column="3" Classes="UploadAction" MinHeight="26" Padding="8,3" Background="Transparent"
+                                                Content="{Binding [Tag_Clear], Source={x:Static i18n:I18nService.Instance}}" FontSize="13"
+                                                IsEnabled="{Binding CanEditDescription}" IsVisible="{Binding !!TagPicker.Count}"
+                                                Command="{Binding TagPicker.ClearCommand}"/>
+                                    </Grid>
+                                    <TextBlock Classes="Sub" TextWrapping="Wrap" IsVisible="{Binding !TagPicker.Count}" Text="{Binding [Tag_AutoPublish], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" IsEnabled="{Binding CanEditDescription}">
+                                        <TextBox Text="{Binding TagPicker.Input, Mode=TwoWay}" MaxLength="16" Height="40" Padding="12,7"
+                                                 VerticalContentAlignment="Center" Background="{DynamicResource ControlBgBrush}"
+                                                 BorderBrush="{DynamicResource ShellDividerBrush}" Foreground="{DynamicResource CardTextMainBrush}"
+                                                 Watermark="{Binding [Tag_Input], Source={x:Static i18n:I18nService.Instance}}">
+                                            <TextBox.KeyBindings>
+                                                <KeyBinding Gesture="Enter" Command="{Binding TagPicker.AddCommand}"/>
+                                            </TextBox.KeyBindings>
+                                        </TextBox>
+                                        <Button Grid.Column="1" Classes="UploadAction" Height="40" Padding="18,6"
+                                                Command="{Binding TagPicker.AddCommand}" Content="{Binding [Tag_Add], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    </Grid>
+                                    <ItemsControl Classes="tagList" ItemsSource="{Binding TagPicker.Choices}" IsEnabled="{Binding CanEditDescription}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:TagChoice">
+                                                <Button Classes="chartTag" Classes.chosen="{Binding Selected}" Content="{Binding Tag.Label}"
+                                                        IsEnabled="{Binding Available}" Command="{Binding ToggleCommand}"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                                <StackPanel Spacing="10">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Classes="Heading" FontSize="16" Text="{Binding [Chart_Description], Source={x:Static i18n:I18nService.Instance}}"/>
+                                        <TextBlock Grid.Column="1" Classes="Sub" Text="{Binding Description.Length, StringFormat='{}{0}/30'}"/>
+                                    </Grid>
+                                    <TextBox x:Name="ChartDescription" Text="{Binding Description, Mode=TwoWay}" MaxLength="30"
+                                             Height="42" Padding="12,8" VerticalContentAlignment="Center"
+                                             IsReadOnly="{Binding !CanEditDescription}" Background="{DynamicResource ControlBgBrush}"
+                                             BorderBrush="{DynamicResource ShellDividerBrush}" Foreground="{DynamicResource CardTextMainBrush}"
+                                             AutomationProperties.Name="{Binding [Chart_Description], Source={x:Static i18n:I18nService.Instance}}"
+                                             Watermark="{Binding [UploadPane_DescriptionHint], Source={x:Static i18n:I18nService.Instance}}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                        </Grid>
+                    </Grid>
+                </Border>
+                <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <StackPanel VerticalAlignment="Center" Spacing="5">
+                        <TextBlock Text="{Binding PublishStatus}" Classes="Sub" Margin="0,14,0,0"
+                                   IsVisible="{Binding PublishStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        <ProgressBar IsVisible="{Binding Publishing}" IsIndeterminate="True" Height="4" Foreground="{DynamicResource SvgIconBrush}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="0,14,0,0" IsVisible="{Binding HasFile}">
+                        <Button Classes="UploadAction" Content="{Binding [UploadPane_Again], Source={x:Static i18n:I18nService.Instance}}" Click="Choose" IsEnabled="{Binding CanPick}"/>
+                        <Button Classes="UploadAction" Content="{Binding [UploadPane_Back], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding IsDetailsStep}"
+                                Command="{Binding ChangeStepCommand}" IsEnabled="{Binding CanEditDescription}"/>
+                        <Button Classes="UploadAction Primary" MinWidth="134" Content="{Binding [UploadPane_Next], Source={x:Static i18n:I18nService.Instance}}"
+                                Command="{Binding ChangeStepCommand}" IsEnabled="{Binding CanPick}" IsVisible="{Binding !IsDetailsStep}"/>
+                        <Button Classes="UploadAction Primary" MinWidth="134" Content="{Binding PublishLabel}"
+                                IsVisible="{Binding IsDetailsStep}" Command="{Binding PublishCommand}"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

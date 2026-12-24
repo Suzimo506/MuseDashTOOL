@@ -16,6 +16,13 @@ public sealed class DeepLinkService
     private const string ActivationScheme = "musedashtool";
     public const string SponsorUri = "musedashtool://sponsor";
 
+    internal static bool ProfileLink(string uri, out string profile)
+    {
+        const string prefix = "musedashtool://profile/";
+        profile = uri.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? uri[prefix.Length..] : "";
+        return profile.Length == 32 && profile.All(char.IsAsciiHexDigitLower);
+    }
+
     public Task SetupAsync()
     {
         try
@@ -24,7 +31,7 @@ public sealed class DeepLinkService
             if (string.IsNullOrEmpty(processPath))
                 return Task.CompletedTask;
 
-            // 只为当前用户注册，网页入口只接受赞助页
+            // 只为当前用户注册，网页入口只允许赞助页和公开主页
             if (string.Equals(System.IO.Path.GetFileName(processPath), "MuseDashTOOL.exe", StringComparison.OrdinalIgnoreCase))
             {
                 using var protocol = Registry.CurrentUser.CreateSubKey($@"Software\Classes\{ActivationScheme}");
@@ -64,6 +71,13 @@ public sealed class DeepLinkService
             if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop &&
                 desktop.MainWindow?.DataContext is MainWindowViewModel vm)
                 vm.OpenSponsorFromLink();
+            return;
+        }
+
+        if (ProfileLink(uri, out var profile))
+        {
+            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: Views.MainWindow window })
+                window.OpenProfile(profile);
             return;
         }
 

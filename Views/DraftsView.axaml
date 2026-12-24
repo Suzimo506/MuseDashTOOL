@@ -1,0 +1,310 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MdModManager.ViewModels" xmlns:svc="using:MdModManager.Services"
+             xmlns:i18n="using:MdModManager.Services"
+             xmlns:controls="using:MdModManager.Views.Controls" xmlns:views="using:MdModManager.Views"
+             x:Class="MdModManager.Views.DraftsView" x:DataType="vm:DraftsViewModel">
+    <UserControl.Resources>
+        <DataTemplate x:Key="DraftCover" x:DataType="vm:DraftCard">
+            <Panel>
+                <Border CornerRadius="60" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}" IsHitTestVisible="False">
+                    <Panel>
+                        <PathIcon IsVisible="{Binding Cover, Converter={x:Static ObjectConverters.IsNull}}" Width="32" Height="32"
+                                  Foreground="{DynamicResource SvgIconBrush}" Data="M9 3L21 1V16A4 4 0 1 1 19 12.54V6L9 8V19A4 4 0 1 1 7 15.54V3.4Z"/>
+                        <Image Source="{Binding Cover}" Stretch="Uniform"/>
+                    </Panel>
+                </Border>
+                <Button Classes="draftAudio" Classes.playing="{Binding IsPlaying}" IsVisible="{Binding HasAudio}"
+                        IsEnabled="{Binding !$parent[UserControl].((vm:DraftsViewModel)DataContext).Batch}"
+                        Command="{Binding $parent[UserControl].((vm:DraftsViewModel)DataContext).PreviewCommand}" CommandParameter="{Binding}"
+                        ToolTip.Tip="{Binding [Zone_Preview], Source={x:Static i18n:I18nService.Instance}}"
+                        AutomationProperties.Name="{Binding [Zone_Preview], Source={x:Static i18n:I18nService.Instance}}">
+                    <Panel>
+                        <PathIcon Width="17" Height="17" Margin="3,0,0,0" Foreground="{Binding $parent[Button].Foreground}"
+                                  Data="M4 2Q4 0 6 1L21 10Q24 12 21 14L6 23Q4 24 4 22Z" IsVisible="{Binding !IsPlaying}"/>
+                        <Border Width="14" Height="14" CornerRadius="3" Background="{Binding $parent[Button].Foreground}" IsVisible="{Binding IsPlaying}"/>
+                    </Panel>
+                </Button>
+            </Panel>
+        </DataTemplate>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <StyleInclude Source="/Views/Controls/ChartCardStyles.axaml"/>
+        <StyleInclude Source="/Views/Controls/DrawerStyles.axaml"/>
+        <Style Selector="TextBlock.minor">
+            <Setter Property="Foreground" Value="{DynamicResource CardTextSubBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="Button:not(.refresh)">
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource CardTextMainBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Padding" Value="11,6"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.draftAudio">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="Background" Value="#F3342F41"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="Transparent">
+                        <Border Width="38" Height="38" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                Background="{TemplateBinding Background}" CornerRadius="19" BorderThickness="2" BorderBrush="{DynamicResource CardBgBrush}">
+                            <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                                              HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+                        </Border>
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.draftAudio:pointerover, Button.draftAudio:focus-visible, Button.draftAudio.playing">
+            <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+        </Style>
+        <Style Selector="Button.draftAudio:pressed">
+            <Setter Property="Opacity" Value="0.75"/>
+        </Style>
+        <Style Selector="Button.draftAudio:disabled">
+            <Setter Property="Opacity" Value="0"/>
+        </Style>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+            <Setter Property="Padding" Value="22,8"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SvgIconHoverBrush}"/>
+        </Style>
+        <Style Selector="Button:not(.primary):not(.refresh):not(.draft):not(.draftAudio):pointerover /template/ ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+        <Style Selector="TextBox:read-only">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0,5"/>
+        </Style>
+        <Style Selector="Button.draft">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="Height" Value="140"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Margin" Value="5,4,5,8"/>
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Tile" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}"
+                            CornerRadius="14" BorderThickness="1" BorderBrush="{DynamicResource ShellOutlineBrush}">
+                        <Border.Transitions>
+                            <Transitions><BrushTransition Property="BorderBrush" Duration="0:0:0.15"/></Transitions>
+                        </Border.Transitions>
+                        <ContentPresenter Content="{TemplateBinding Content}" Background="Transparent" HorizontalContentAlignment="Stretch"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.draft.selected /template/ Border#Tile, Button.draft:pointerover /template/ Border#Tile, Button.draft:focus-visible /template/ Border#Tile">
+            <Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+    </UserControl.Styles>
+    <Panel IsEnabled="{Binding !Deleting}">
+        <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8" IsEnabled="{Binding !ShowingDetails}">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" ColumnSpacing="11" Margin="5,0,5,2">
+                <PathIcon Classes="PageMark"/>
+                <TextBlock Grid.Column="1" Text="{Binding [Nav_Drafts], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold"
+                           Foreground="{DynamicResource ThemeTextMainBrush}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="{Binding Projects.Count}" Foreground="{DynamicResource ThemeTextSubBrush}" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="10">
+                    <TextBox Width="210" MinHeight="42" Watermark="{Binding [Draft_Search], Source={x:Static i18n:I18nService.Instance}}" Text="{Binding Search}" VerticalAlignment="Center"/>
+                    <ComboBox Classes="chartSort" IsVisible="{Binding !Batch}" ItemsSource="{Binding SortOptions}" SelectedIndex="{Binding SortIndex, Mode=TwoWay}"
+                              AutomationProperties.Name="{Binding [Chart_Sort], Source={x:Static i18n:I18nService.Instance}}"/>
+                </StackPanel>
+                <Button IsVisible="{Binding !Batch}" Classes="refresh" Grid.Column="4" Theme="{StaticResource RefreshButton}" Command="{Binding RefreshCommand}" ToolTip.Tip="{Binding [Str_068], Source={x:Static i18n:I18nService.Instance}}"/>
+                <Button Grid.Column="5" Command="{Binding ToggleBatchCommand}" IsEnabled="{Binding !RefreshCommand.IsRunning}">
+                    <Panel>
+                        <TextBlock Text="{Binding [Draft_Batch], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding !Batch}"/>
+                        <TextBlock Text="{Binding [Str_090], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding Batch}"/>
+                    </Panel>
+                </Button>
+                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8" IsVisible="{Binding Batch}">
+                    <Button Command="{Binding SelectVisibleCommand}" Content="{Binding [Draft_All], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <Button Click="DeleteSelected" IsEnabled="{Binding HasSelection}" Foreground="{DynamicResource SoftDangerBrush}">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <Path Classes="ActionGlyph" Width="15" Height="15" Data="{StaticResource ActionDelete}"/>
+                            <TextBlock Text="{Binding SelectionCount}"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+            <TextBlock Grid.Row="1" Text="{Binding Message}" Margin="6,0" Foreground="{DynamicResource ThemeTextSubBrush}"
+                       IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <ScrollViewer Grid.Row="2">
+                <ItemsControl VerticalAlignment="Top" ItemsSource="{Binding Projects}">
+                    <ItemsControl.ItemsPanel><StaticResource ResourceKey="ChartPanel"/></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DraftCard">
+                            <Grid VerticalAlignment="Top">
+                                <Button Classes="draft" Classes.selected="{Binding IsSelected}" Command="{Binding $parent[UserControl].((vm:DraftsViewModel)DataContext).DetailsCommand}"
+                                        CommandParameter="{Binding}" AutomationProperties.Name="{Binding Project.Title}">
+                                    <Grid ColumnDefinitions="86,*" ColumnSpacing="12">
+                                        <Grid Grid.Column="1" RowDefinitions="24,20,20,22,24" VerticalAlignment="Center">
+                                            <TextBlock Margin="0,0,32,0" Text="{Binding Project.Title}" ToolTip.Tip="{Binding Project.Title}" TextTrimming="CharacterEllipsis"
+                                                       FontSize="16" FontWeight="Bold" Foreground="{DynamicResource CardTextMainBrush}"/>
+                                            <Grid Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="6" VerticalAlignment="Center">
+                                                <TextBlock Classes="minor" Text="{Binding [Draft_Artist], Source={x:Static i18n:I18nService.Instance}}"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Project.Artist}" Foreground="{DynamicResource CardTextMainBrush}" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Project.Artist}"/>
+                                            </Grid>
+                                            <Grid Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="6" VerticalAlignment="Center">
+                                                <TextBlock Classes="minor" Text="{Binding [Draft_Charter], Source={x:Static i18n:I18nService.Instance}}"/>
+                                                <TextBlock Grid.Column="1" ToolTip.Tip="{Binding CharterLabel}" Text="{Binding CharterLabel}" Foreground="{DynamicResource CardTextMainBrush}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                                            </Grid>
+                                            <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                <TextBlock Classes="minor" VerticalAlignment="Center" Text="{Binding Project.Bpm, StringFormat='BPM {0:0.###}'}"/>
+                                                <TextBlock Classes="minor" Grid.Column="1" Text="{Binding Project.Modified, StringFormat='{}{0:MM-dd HH:mm}'}"
+                                                           ToolTip.Tip="{Binding [Draft_Modified], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center"/>
+                                            </Grid>
+                                            <controls:DifficultyStrip Grid.Row="4" Theme="{StaticResource DifficultyRow}" Labels="{Binding DifficultyLabels}"/>
+                                        </Grid>
+                                    </Grid>
+                                </Button>
+                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource DraftCover}"
+                                                Width="86" Height="86" Margin="18,4,0,8" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                                IsHitTestVisible="{Binding !$parent[UserControl].((vm:DraftsViewModel)DataContext).Batch}"/>
+                                <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,20,20,0"
+                                        Width="20" Height="20" CornerRadius="6" BorderBrush="{DynamicResource SvgIconBrush}" BorderThickness="1.5"
+                                        IsHitTestVisible="False" IsVisible="{Binding $parent[UserControl].((vm:DraftsViewModel)DataContext).Batch}">
+                                    <PathIcon Width="13" Height="13" Foreground="{DynamicResource SvgIconBrush}" IsVisible="{Binding IsSelected}" Data="M1 8L3 6L7 10L15 2L17 4L7 14Z"/>
+                                </Border>
+                                <Button Click="DeleteDraft" Tag="{Binding}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                        IsVisible="{Binding !$parent[UserControl].((vm:DraftsViewModel)DataContext).Batch}"
+                                        Margin="0,15,15,0" Padding="7" Width="30" Height="30" MinHeight="30"
+                                        Background="Transparent" Foreground="{DynamicResource CardTextSubBrush}"
+                                        ToolTip.Tip="{Binding [Draft_Delete], Source={x:Static i18n:I18nService.Instance}}"
+                                        AutomationProperties.Name="{Binding [Draft_Delete], Source={x:Static i18n:I18nService.Instance}}">
+                                    <Path Classes="ActionGlyph danger" Data="{StaticResource ActionDelete}" Width="15" Height="15"/>
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+        <Border IsVisible="{Binding ShowingDetails}" Background="{StaticResource DialogScrimBrush}" CornerRadius="14" ClipToBounds="True"
+                PointerPressed="OnDetailsBackdropPressed">
+            <Border Classes="drawer" Classes.motion="{x:Static views:SponsorMotion.MotionEnabled}" IsVisible="{Binding ShowingDetails}"
+                    Background="{DynamicResource DialogBgBrush}" HorizontalAlignment="Right" Width="576" Padding="20"
+                    CornerRadius="14" BorderBrush="{DynamicResource ShellOutlineBrush}" BorderThickness="1">
+                <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="14" IsEnabled="{Binding !Saving}">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding Selected.Project.Title}" ToolTip.Tip="{Binding Selected.Project.Title}"
+                                   Foreground="{DynamicResource CardTextMainBrush}" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        <Button Grid.Column="1" Command="{Binding CloseCommand}" IsVisible="{Binding !Editing}" ToolTip.Tip="{Binding [Draft_Close], Source={x:Static i18n:I18nService.Instance}}">
+                            <Path Classes="ActionGlyph" Data="{StaticResource ActionClose}" Width="14" Height="14"/>
+                        </Button>
+                    </Grid>
+                    <ScrollViewer Grid.Row="1">
+                        <StackPanel Spacing="12" Margin="0,0,10,0">
+                            <Grid ColumnDefinitions="108,*,178" ColumnSpacing="16">
+                                <ContentControl Content="{Binding Selected}" ContentTemplate="{StaticResource DraftCover}" Width="108" Height="108"
+                                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="7">
+                                    <TextBlock Classes="minor" Text="{Binding [Draft_Scene], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    <ComboBox ItemsSource="{Binding ScenesList}" SelectedItem="{Binding Scene}" HorizontalAlignment="Stretch" IsVisible="{Binding Editing}"/>
+                                    <TextBlock Text="{Binding Scene.Name}" IsVisible="{Binding !Editing}" FontSize="18" FontWeight="Bold"/>
+                                    <TextBlock Classes="minor" Text="{Binding Scene.Id}"/>
+                                </StackPanel>
+                                <Border Grid.Column="2" ClipToBounds="True" CornerRadius="12" Height="100">
+                                    <Image Source="{Binding ScenePreview}" Stretch="UniformToFill"/>
+                                </Border>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,114" ColumnSpacing="12">
+                                <StackPanel Grid.Column="0" Spacing="4">
+                                    <TextBlock Classes="minor" Text="{Binding [Draft_Title], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    <TextBox Text="{Binding Title}" IsReadOnly="{Binding !Editing}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Classes="minor" Text="BPM"/>
+                                    <TextBox Text="{Binding Bpm}" IsReadOnly="{Binding !Editing}"/>
+                                </StackPanel>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                <StackPanel Grid.Column="0" Spacing="4">
+                                    <TextBlock Classes="minor" Text="{Binding [Draft_Artist], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    <TextBox Text="{Binding Artist}" IsReadOnly="{Binding !Editing}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Classes="minor" Text="{Binding [Draft_Charter], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    <TextBox Text="{Binding Charter}" IsReadOnly="{Binding !Editing}" />
+                                </StackPanel>
+                            </Grid>
+                            <Border Height="1" Background="{DynamicResource ShellDividerBrush}"/>
+                            <Grid ColumnDefinitions="1.2*,1.5*,*" ColumnSpacing="12">
+                                <TextBlock Classes="minor" Text="{Binding [Draft_Diff], Source={x:Static i18n:I18nService.Instance}}"/>
+                                <TextBlock Grid.Column="1" Classes="minor" Text="{Binding [Draft_Charter], Source={x:Static i18n:I18nService.Instance}}"/>
+                                <TextBlock Grid.Column="2" Classes="minor" Text="{Binding [Draft_Scene], Source={x:Static i18n:I18nService.Instance}}"/>
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding Selected.Project.Difficulties}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="svc:DraftDifficulty">
+                                        <Grid ColumnDefinitions="1.2*,1.5*,*" ColumnSpacing="12" Margin="0,0,0,6">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <TextBlock Text="{Binding Name}" MaxWidth="90" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding Level}" Foreground="{DynamicResource SvgIconBrush}" FontWeight="Bold"/>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1" Text="{Binding Charter}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Charter}"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding Scene}" TextTrimming="CharacterEllipsis"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Border Height="1" Background="{DynamicResource ShellDividerBrush}"/>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                <StackPanel Spacing="5">
+                                    <TextBlock Classes="minor" Text="{Binding [Draft_Created], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    <TextBlock Text="{Binding Selected.Project.Created, StringFormat='{}{0:yyyy-MM-dd HH:mm:ss}'}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="5">
+                                    <TextBlock Classes="minor" Text="{Binding [Draft_Modified], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    <TextBlock Text="{Binding Selected.Project.Modified, StringFormat='{}{0:yyyy-MM-dd HH:mm:ss}'}"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Classes="minor" Text="{Binding Selected.Folder}" ToolTip.Tip="{Binding Selected.Folder}"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                    <StackPanel Grid.Row="2" Spacing="8">
+                        <TextBlock Text="{Binding [Draft_SaveHint], Source={x:Static i18n:I18nService.Instance}}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}" IsVisible="{Binding Editing}"/>
+                        <TextBlock Text="{Binding Feedback}" TextWrapping="Wrap" Foreground="{DynamicResource ThemeAccentBrush}" IsVisible="{Binding Feedback, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="10">
+                            <Button Command="{Binding OpenFolderCommand}" CommandParameter="{Binding Selected}" IsVisible="{Binding !Editing}"
+                                    ToolTip.Tip="{Binding [Str_067], Source={x:Static i18n:I18nService.Instance}}">
+                                <Path Classes="ActionGlyph" Width="17" Height="17" Data="{StaticResource ActionFolder}"/>
+                            </Button>
+                            <Button Grid.Column="1" Click="OpenEditor" Tag="{Binding Selected}" IsVisible="{Binding !Editing}"
+                                    Height="36" Padding="9,4,14,4" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource ShellOutlineBrush}"
+                                    AutomationProperties.Name="{Binding [Draft_Editor], Source={x:Static i18n:I18nService.Instance}}"
+                                    ToolTip.Tip="{Binding [Draft_Editor], Source={x:Static i18n:I18nService.Instance}}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Image Source="/Assets/MDT-Chart-Editor-icon.png" Width="24" Height="24" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                    <TextBlock Text="{Binding [Draft_Open], Source={x:Static i18n:I18nService.Instance}}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="10">
+                                <Button Classes="primary" Command="{Binding EditCommand}" Content="{Binding [Draft_Edit], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding !Editing}"/>
+                                <Button Command="{Binding ResetEditorCommand}" Content="{Binding [Draft_Cancel], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding Editing}"/>
+                                <Button Classes="primary" Command="{Binding SaveCommand}" Content="{Binding [Draft_Save], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding Editing}"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Border>
+    </Panel>
+</UserControl>

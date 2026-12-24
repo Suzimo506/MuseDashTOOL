@@ -1,0 +1,121 @@
+using System.Net;
+using System.Net.Http;
+using System.IO;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using MdModManager.Models;
+
+namespace MdModManager.Services;
+
+internal static partial class TimingZoneService
+{
+    private static readonly HttpClient CommunityHttp = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+        { Timeout = TimeSpan.FromSeconds(135), MaxResponseContentBufferSize = 1048576 };
+    private static readonly JsonSerializerOptions Payload = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    internal static async Task<JsonElement> CommunityAsync(object data, CancellationToken ct, bool guest = false)
+    {
+        var grant = TimingUploadPage.DownloadGrant;
+        if (!guest && grant.Length == 0) throw new InvalidOperationException(I18nService.Instance["HubX_Login"]);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(data, Payload);
+        if (bytes.Length > 1024) throw new InvalidOperationException(I18nService.Instance["HubX_TooLong"]);
+        var (token, path) = await AuthenticateAsync(ct);
+        const string route = "mail/permissions";
+        using var request = new HttpRequestMessage(HttpMethod.Post, Api + route) { Content = new ByteArrayContent(bytes) };
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        TimingDevice.Sign(request, route, bytes, grant);
+        using var response = await CommunityHttp.SendAsync(request, ct);
+        if (response.StatusCode == HttpStatusCode.Unauthorized) File.Delete(path);
+        if (grant != TimingUploadPage.DownloadGrant) throw new InvalidOperationException(I18nService.Instance["HubX_Login"]);
+        var result = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException(result.TryGetProperty("error", out var message)
+                ? message.GetString() : I18nService.Instance["HubX_Error"]);
+        return result;
+    }
+
+    internal static Task<JsonElement> ModWorksAsync(string? author, CancellationToken ct)
+    {
+        if (author == null) return CommunityAsync(new { replay = "mods" }, ct);
+        var url = Api + "charts?replays=1&works=mods&" + (author.Length == 32 ? "profile=" : "author=");
+        return CommunityHttp.GetFromJsonAsync<JsonElement>(url + Uri.EscapeDataString(author), ct);
+    }
+
+    internal static Task<JsonElement> ReplayPageAsync(int page, string q, int sort, string? author, bool mine, CancellationToken ct)
+    {
+        if (author == null && (mine || TimingUploadPage.Username != null))
+            return CommunityAsync(new { replay = "list", page, q, sort, mine }, ct);
+        var url = Api + $"charts?replays=1&page={page}&sort={sort}&q={Uri.EscapeDataString(q)}";
+        if (author != null) url += (author.Length == 32 ? "&profile=" : "&author=") + Uri.EscapeDataString(author);
+        return CommunityHttp.GetFromJsonAsync<JsonElement>(url, ct);
+    }
+}
+
+internal static class CommunityFiles
+{
+    private const string ReplayHost = "mdt-replays-1448412421.cos.ap-chengdu.myqcloud.com";
+    private const string ModHost = "mdt-mods-1448412421.cos.ap-chengdu.myqcloud.com";
+    private static readonly HttpClient Cos = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+        { Timeout = TimeSpan.FromMinutes(3), MaxResponseContentBufferSize = 16384 };
+    private static Uri Endpoint(JsonElement data, string host, string path)
+    {
+        if (!Uri.TryCreate(data.GetProperty("url").GetString(), UriKind.Absolute, out var uri) ||
+            uri.Scheme != "https" || !uri.IsDefaultPort || uri.Host != host || uri.AbsolutePath != path ||
+            uri.Query.Length == 0 || uri.Fragment.Length != 0 || uri.UserInfo.Length != 0)
+            throw new InvalidDataException();
+        return uri;
+    }
+
+    internal static async Task<bool> SubmitAsync(byte[] bytes, string id, CancellationToken ct,
+        string? filename = null, string? version = null, string? description = null, string? previous = null)
+    {
+        var grant = TimingUploadPage.DownloadGrant;
+        var md5 = await Task.Run(() => MD5.HashData(bytes), ct);
+        var result = await TimingZoneService.CommunityAsync(new
+        {
+            replay = "start", kind = filename == null ? "replay" : "mod", size = bytes.Length, id,
+            md5 = Convert.ToBase64String(md5), filename, version, description, previous
+        }, ct);
+        if (result.TryGetProperty("duplicate", out var duplicate) && duplicate.GetBoolean()) return false;
+        var ticket = result.GetProperty("ticket").GetString();
+        if (ticket is not { Length: 32 } || !ticket.All(char.IsAsciiHexDigit)) throw new InvalidDataException();
+        var uri = Endpoint(result, ReplayHost, $"/replays/staging/{ticket}.mdrp");
+        using var body = new ByteArrayContent(bytes);
+        body.Headers.ContentMD5 = md5;
+        using var put = await Cos.PutAsync(uri, body, ct);
+        if (put.StatusCode != HttpStatusCode.OK) throw new IOException();
+        if (grant != TimingUploadPage.DownloadGrant) throw new InvalidOperationException(I18nService.Instance["HubX_Login"]);
+        var completed = await TimingZoneService.CommunityAsync(new { replay = "finish", ticket }, ct);
+        return completed.GetProperty("created").GetBoolean();
+    }
+
+    internal static async Task<byte[]> DownloadAsync(string id, bool review, CancellationToken ct)
+    {
+        if (id.Length != 64 || !id.All(char.IsAsciiHexDigit)) throw new InvalidDataException();
+        var data = review
+            ? await TimingZoneService.CommunityAsync(new { manage = "review", id }, ct)
+            : await TimingZoneService.CommunityAsync(new { replay = "download", id }, ct, guest: true);
+        int size = data.GetProperty("size").GetInt32();
+        if (data.GetProperty("id").GetString() != id || size <= 0 || size > (review ? 32 : 50) * 1048576)
+            throw new InvalidDataException();
+        var uri = review ? Endpoint(data, ModHost, $"/mods/{id}.dll")
+                         : Endpoint(data, ReplayHost, $"/replays/files/{id}.mdrp");
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromMinutes(3));
+        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+        request.Headers.Range = new RangeHeaderValue(0, size - 1);
+        using var response = await Cos.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+        var range = response.Content.Headers.ContentRange;
+        if (response.StatusCode != HttpStatusCode.PartialContent || range?.From != 0 || range.To != size - 1 ||
+            range.Length != size || response.Content.Headers.ContentLength != size) throw new IOException();
+        var bytes = new byte[size];
+        await using var input = await response.Content.ReadAsStreamAsync(timeout.Token);
+        await input.ReadExactlyAsync(bytes, timeout.Token);
+        if (Convert.ToHexStringLower(SHA256.HashData(bytes)) != id) throw new InvalidDataException();
+        return bytes;
+    }
+}

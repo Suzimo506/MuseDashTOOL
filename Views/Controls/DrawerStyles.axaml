@@ -1,0 +1,10 @@
+<Styles xmlns="https://github.com/avaloniaui">
+    <Style Selector="Border.drawer.motion[IsVisible=True]">
+        <Style.Animations>
+            <Animation Duration="0:0:0.24" Easing="CubicEaseOut">
+                <KeyFrame Cue="0%"><Setter Property="TranslateTransform.X" Value="576"/></KeyFrame>
+                <KeyFrame Cue="100%"><Setter Property="TranslateTransform.X" Value="0"/></KeyFrame>
+            </Animation>
+        </Style.Animations>
+    </Style>
+</Styles>

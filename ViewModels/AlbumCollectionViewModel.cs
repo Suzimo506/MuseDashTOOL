@@ -737,6 +737,7 @@ public partial class AlbumCollectionViewModel : ObservableObject
                 allChartResults.Add(new MdmcChart
                 {
                     Id = chart.Id,
+                    Features = chart.Features,
                     Title = chart.Title,
                     Artist = chart.Artist,
                     Charter = chart.Author,

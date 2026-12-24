@@ -1,106 +1,37 @@
-<Window xmlns:i18n="using:MdModManager.Services" xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:i18n="using:MdModManager.Services" xmlns:controls="using:MdModManager.Views.Controls"
         x:Class="MdModManager.Views.LaunchModUpdateDialog"
         Title="{Binding [Mod_UpdateTitle], Source={x:Static i18n:I18nService.Instance}}"
-        Width="560"
-        Height="340"
-        MinWidth="560"
-        MinHeight="320"
-        CanResize="False"
-        WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource DialogBgBrush}"
-        Foreground="{DynamicResource ThemeTextMainBrush}">
-
-    <Grid RowDefinitions="*,Auto" Margin="24">
-        <Border Grid.Row="0"
-                Background="{DynamicResource ControlBgBrush}"
-                BorderBrush="{DynamicResource ThemeAccentBrush}"
-                BorderThickness="3,0,0,0"
-                CornerRadius="8"
-                Padding="18,14">
-            <Grid RowDefinitions="Auto,Auto,*">
-                <TextBlock Text="{Binding [Mod_Available], Source={x:Static i18n:I18nService.Instance}}"
-                           FontSize="17"
-                           FontWeight="Bold"
-                           Foreground="{DynamicResource ThemeTextMainBrush}"/>
-                <TextBlock Grid.Row="1"
-                           Text="{Binding [Mod_Warning], Source={x:Static i18n:I18nService.Instance}}"
-                           Margin="0,8,0,12"
-                           FontSize="13"
-                           Foreground="{DynamicResource ThemeTextSubBrush}"/>
-                <ScrollViewer Grid.Row="2"
-                              HorizontalScrollBarVisibility="Disabled"
-                              VerticalScrollBarVisibility="Auto">
-                    <TextBlock x:Name="UpdateListText"
-                               TextWrapping="Wrap"
-                               FontSize="14"
-                               LineHeight="23"
-                               Foreground="{DynamicResource ThemeTextMainBrush}"/>
+        Width="560" SizeToContent="Height" CanResize="False" WindowStartupLocation="CenterOwner"
+        SystemDecorations="None" Background="Transparent" TransparencyLevelHint="Transparent"
+        Foreground="{DynamicResource ThemeTextMainBrush}" ShowInTaskbar="False">
+    <Window.Styles>
+        <StyleInclude Source="/Views/Controls/PromptStyles.axaml"/>
+    </Window.Styles>
+    <Border Classes="prompt">
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="16">
+            <controls:PromptHeader/>
+            <StackPanel Grid.Row="1" Spacing="4">
+                <TextBlock FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap"
+                           Text="{Binding [Mod_Available], Source={x:Static i18n:I18nService.Instance}}"/>
+                <TextBlock Classes="body" FontSize="13"
+                           Text="{Binding [Mod_Warning], Source={x:Static i18n:I18nService.Instance}}"/>
+            </StackPanel>
+            <Border Grid.Row="2" Classes="list">
+                <ScrollViewer MaxHeight="190" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <TextBlock x:Name="UpdateListText" TextWrapping="Wrap" FontSize="14" LineHeight="23"/>
                 </ScrollViewer>
-            </Grid>
-        </Border>
-
-        <Grid Grid.Row="1"
-              RowDefinitions="Auto,Auto" RowSpacing="6" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10"
-              Margin="0,18,0,0">
-            <CheckBox Grid.ColumnSpan="4"
-                      x:Name="DontShowAgainCheckBox"
-                      Content="{Binding [Mod_Dismiss], Source={x:Static i18n:I18nService.Instance}}"
-                      Foreground="{DynamicResource ThemeTextSubBrush}"
-                      CornerRadius="6"
-                      FontSize="13"
-                      VerticalAlignment="Center"/>
-
-            <Button Grid.Row="1" Grid.Column="1"
-                    Content="{Binding [Mod_Continue], Source={x:Static i18n:I18nService.Instance}}"
-                    MinWidth="120"
-                    Height="34"
-                    HorizontalContentAlignment="Center"
-                    VerticalContentAlignment="Center"
-                    Background="{DynamicResource ControlBgBrush}"
-                    Foreground="{DynamicResource ThemeTextMainBrush}"
-                    CornerRadius="10"
-                    Click="OnContinueClick">
-                <Button.Styles>
-                    <Style Selector="Button:pointerover /template/ ContentPresenter">
-                        <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}"/>
-                    </Style>
-                </Button.Styles>
-            </Button>
-
-            <Button Grid.Row="1" Grid.Column="2"
-                    Content="{Binding [Mod_Auto], Source={x:Static i18n:I18nService.Instance}}"
-                    Width="150"
-                    Height="34"
-                    HorizontalContentAlignment="Center"
-                    VerticalContentAlignment="Center"
-                    Background="{DynamicResource ThemeAccentBrush}"
-                    Foreground="{DynamicResource SvgIconContrastBrush}"
-                    CornerRadius="10"
-                    Click="OnUpdateClick">
-                <Button.Styles>
-                    <Style Selector="Button:pointerover /template/ ContentPresenter">
-                        <Setter Property="Background" Value="{DynamicResource ThemeAccentBrushPointerOver}"/>
-                    </Style>
-                </Button.Styles>
-            </Button>
-
-            <Button Grid.Row="1" Grid.Column="3"
-                    Content="{Binding [Str_086], Source={x:Static i18n:I18nService.Instance}}"
-                    Width="80"
-                    Height="34"
-                    HorizontalContentAlignment="Center"
-                    VerticalContentAlignment="Center"
-                    Background="{DynamicResource ControlBgBrush}"
-                    Foreground="{DynamicResource ThemeTextMainBrush}"
-                    CornerRadius="10"
-                    Click="OnCancelClick">
-                <Button.Styles>
-                    <Style Selector="Button:pointerover /template/ ContentPresenter">
-                        <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}"/>
-                    </Style>
-                </Button.Styles>
-            </Button>
+            </Border>
+            <CheckBox Grid.Row="3" x:Name="DontShowAgainCheckBox" Classes="remember"
+                      Content="{Binding [Mod_Dismiss], Source={x:Static i18n:I18nService.Instance}}"/>
+            <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+                <Button Classes="action" Click="OnCancelClick"
+                        Content="{Binding [Str_086], Source={x:Static i18n:I18nService.Instance}}"/>
+                <Button Classes="action" Click="OnContinueClick"
+                        Content="{Binding [Mod_Continue], Source={x:Static i18n:I18nService.Instance}}"/>
+                <Button Classes="action primary" Click="OnUpdateClick"
+                        Content="{Binding [Mod_Auto], Source={x:Static i18n:I18nService.Instance}}"/>
+            </StackPanel>
         </Grid>
-    </Grid>
+    </Border>
 </Window>

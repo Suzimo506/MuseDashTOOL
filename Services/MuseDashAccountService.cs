@@ -97,12 +97,6 @@ public static class MuseDashAccountService
 
     public static string GetManualMuseDashUid() => NormalizeManualUid(_configService?.Config.ManualMuseDashUid);
 
-    internal static Task<GameB50History> ReadGameB50Async(string uid)
-    {
-        var gamePath = _configService?.Config.GamePath;
-        return Task.Run(() => GameB50History.Read(gamePath, uid));
-    }
-
     public static bool IsValidManualUid(string? uid)
     {
         var normalized = NormalizeManualUid(uid);

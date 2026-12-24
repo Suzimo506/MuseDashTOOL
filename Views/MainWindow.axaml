@@ -4,6 +4,7 @@
         xmlns:svc="using:MdModManager.Services"
         xmlns:conv="using:MdModManager.Converters"
         xmlns:views="using:MdModManager.Views"
+        xmlns:models="using:MdModManager.Models"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="700"
@@ -17,7 +18,7 @@
         FontFamily="{Binding CurrentFontFamily}"
         FontSize="{Binding CurrentFontSize}"
         WindowStartupLocation="CenterScreen"
-        ExtendClientAreaToDecorationsHint="True"
+        SystemDecorations="None"
         UseLayoutRounding="True"
         CanResize="False">
 
@@ -46,12 +47,31 @@
             <Setter Property="Background" Value="{DynamicResource NavHoverBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
         </Style>
+        <Style Selector="Ellipse.managementDot">
+            <Setter Property="Width" Value="11"/>
+            <Setter Property="Height" Value="11"/>
+            <Setter Property="Fill" Value="#FF243E"/>
+            <Setter Property="Stroke" Value="White"/>
+            <Setter Property="StrokeThickness" Value="1.2"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+        </Style>
+        <Style Selector="Button.NavBtn Ellipse.managementDot">
+            <Setter Property="Grid.Column" Value="2"/>
+            <Setter Property="Margin" Value="4,0,8,0"/>
+        </Style>
+        <Style Selector="Button.NavBtn.collapsed Ellipse.managementDot">
+            <Setter Property="Grid.Column" Value="0"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="Margin" Value="0,-5,-5,0"/>
+        </Style>
         <Style Selector="Button.NavBtn">
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="Padding" Value="14,0"/>
-            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Padding" Value="14,0,6,0"/>
+            <Setter Property="Height" Value="46"/>
             <Setter Property="VerticalAlignment" Value="Stretch"/>
             <Setter Property="ToolTip.ServiceEnabled" Value="False"/>
             <Setter Property="ToolTip.Placement" Value="Right"/>
@@ -102,25 +122,6 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
-        <Style Selector="Button.NavBtn.sub">
-            <Setter Property="Height" Value="30"/>
-            <Setter Property="Foreground" Value="{DynamicResource NavButtonSubBrush}"/>
-            <Setter Property="CornerRadius" Value="9"/>
-        </Style>
-        <Style Selector="Button.NavBtn.sub:not(.collapsed)">
-            <Setter Property="Padding" Value="12,0,5,0"/>
-        </Style>
-        <Style Selector="Button.NavBtn.sub TextBlock">
-            <Setter Property="Margin" Value="10,0,0,0"/>
-        </Style>
-        <Style Selector="Button.NavBtn.sub PathIcon">
-            <Setter Property="Width" Value="15"/>
-            <Setter Property="Height" Value="15"/>
-        </Style>
-        <Style Selector="Button.NavBtn.utility">
-            <Setter Property="MinHeight" Value="36"/>
-            <Setter Property="Foreground" Value="{DynamicResource NavButtonSubBrush}"/>
-        </Style>
         <Style Selector="Button.NavBtn.collapsed">
             <Setter Property="ToolTip.ServiceEnabled" Value="True"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
@@ -135,13 +136,13 @@
         <Style Selector="Button.NavBtn:pressed /template/ ContentPresenter#NavPresenter">
             <Setter Property="RenderTransform" Value="translateX(0px) scale(0.96)"/>
         </Style>
-        <Style Selector="Button.NavBtn.active:not(.expanded) /template/ Border#NavTile">
+        <Style Selector="Button.NavBtn.active /template/ Border#NavTile">
             <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
         </Style>
-        <Style Selector="Button.NavBtn.active:not(.expanded) /template/ Border#SelectedBar">
+        <Style Selector="Button.NavBtn.active /template/ Border#SelectedBar">
             <Setter Property="Opacity" Value="1"/>
         </Style>
-        <Style Selector="Button.NavBtn.active, Button.NavBtn.expanded">
+        <Style Selector="Button.NavBtn.active">
             <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
             <Setter Property="FontWeight" Value="Bold"/>
         </Style>
@@ -164,15 +165,58 @@
         <Style Selector="Button.NavBtn:disabled">
             <Setter Property="Opacity" Value="0.68"/>
         </Style>
-        <Style Selector="StackPanel.SubMenu">
-            <Setter Property="Margin" Value="18,2,0,2"/>
+        <Style Selector="StackPanel.managementMenu Button.NavBtn:disabled">
+            <Setter Property="Opacity" Value="1"/>
         </Style>
-        <Style Selector="StackPanel.SubMenu.collapsed">
-            <Setter Property="Margin" Value="0,2"/>
+        <Style Selector="Button.Section">
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Padding" Value="18,0"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource NavButtonMainBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Tab" CornerRadius="11" Background="{TemplateBinding Background}">
+                        <Border.Transitions>
+                            <Transitions><BrushTransition Property="Background" Duration="0:0:0.16"/></Transitions>
+                        </Border.Transitions>
+                        <ContentPresenter Content="{TemplateBinding Content}" Padding="{TemplateBinding Padding}"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.Section:pointerover, Button.Section:focus-visible">
+            <Setter Property="Background" Value="{DynamicResource NavHoverBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+        <Style Selector="Button.Section.active">
+            <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+        </Style>
+        <Style Selector="Button.Section PathIcon">
+            <Setter Property="Width" Value="17"/>
+            <Setter Property="Height" Value="17"/>
+            <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}"/>
+        </Style>
+        <Style Selector="Button.CaptionButton">
+            <Setter Property="Width" Value="38"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
+        </Style>
+        <Style Selector="Button.CaptionButton.close:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#D53256"/>
+            <Setter Property="Foreground" Value="White"/>
         </Style>
     </Window.Styles>
 
-    <!-- 最外层 Panel，用于在窗口左下角叠加通知气泡及最底层背景图 -->
+    <!-- 与 WinUICompositionBackdropCornerRadius 一致，统一裁剪背景、顶栏、页面和浮层。 -->
+    <Border CornerRadius="16" ClipToBounds="True" Background="{Binding WindowBackground}">
     <Panel>
 
         <!-- 全局自定义背景图容器 -->
@@ -190,60 +234,173 @@
             <Border Background="Black" Opacity="{Binding CustomBackgroundDarkness}" />
         </Grid>
 
-        <Grid IsEnabled="{Binding !#NoticeHost.IsVisible}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="{Binding SidebarWidth}"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-
-            <Border Background="{Binding SidebarBackground}" BorderBrush="{DynamicResource ShellDividerBrush}"
-                    BorderThickness="0,0,1,0" PointerPressed="OnSidebarPointerPressed">
-                <Grid RowDefinitions="80,*,Auto" Margin="12,0">
-                    <Grid ColumnDefinitions="*,Auto" Margin="0,12,0,0" IsVisible="{Binding IsSidebarExpanded}">
-                        <Button Classes="ShellAction" Command="{Binding GenerateLogCommand}" PointerPressed="OnTitlePointerPressed"
-                                ToolTip.Tip="{Binding [Nav_Logs], Source={x:Static i18n:I18nService.Instance}}" Padding="9,7">
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                <Image Source="/Assets/MuseDashTOOL.ico" Width="36" Height="36" VerticalAlignment="Center"/>
-                                <StackPanel VerticalAlignment="Center" Spacing="2">
-                                    <TextBlock Text="{Binding [Str_147], Source={x:Static i18n:I18nService.Instance}}"
-                                               Foreground="{DynamicResource NavButtonMainBrush}" FontSize="20" FontWeight="Bold" LetterSpacing="2"/>
-                                    <TextBlock Text="MUSEDASHTOOL" FontFamily="Segoe UI" LetterSpacing="1" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource SvgIconBrush}"/>
-                                </StackPanel>
-                            </StackPanel>
-                        </Button>
-                        <Button Grid.Column="1" Classes="ShellAction" Command="{Binding ToggleSidebarCommand}" Width="32" Height="32"
-                                Background="{DynamicResource AccentSoftBrush}" Foreground="{DynamicResource SvgIconBrush}"
-                                AutomationProperties.Name="{Binding [Nav_Collapse], Source={x:Static i18n:I18nService.Instance}}"
-                                ToolTip.Tip="{Binding [Nav_Collapse], Source={x:Static i18n:I18nService.Instance}}">
-                            <PathIcon Data="{StaticResource NavFold}" Width="14" Height="14"/>
-                        </Button>
-                    </Grid>
-                    <Button Classes="ShellAction" Command="{Binding ToggleSidebarCommand}" Width="46" Height="68"
-                            HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !IsSidebarExpanded}"
-                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                            AutomationProperties.Name="{Binding [Nav_Expand], Source={x:Static i18n:I18nService.Instance}}"
-                            ToolTip.Placement="Right"
-                            ToolTip.Tip="{Binding [Nav_Expand], Source={x:Static i18n:I18nService.Instance}}">
-                        <StackPanel Spacing="6">
-                            <Image Source="/Assets/MuseDashTOOL.ico" Width="32" Height="32"/>
-                            <Border Width="32" Height="20" CornerRadius="7" Background="{DynamicResource AccentSoftBrush}">
-                                <PathIcon Data="{StaticResource NavFold}" Width="13" Height="13" RenderTransform="rotate(180deg)"
-                                          Foreground="{DynamicResource SvgIconBrush}"/>
-                            </Border>
+        <Grid RowDefinitions="64,*" ColumnDefinitions="Auto,*" IsEnabled="{Binding !#NoticeHost.IsVisible}">
+            <Border Grid.ColumnSpan="2" Background="{Binding SidebarBackground}"
+                    BorderBrush="{DynamicResource ShellDividerBrush}" BorderThickness="0,0,0,1">
+                <Grid ColumnDefinitions="196,0,Auto,*,Auto,122">
+                    <Border Grid.ColumnSpan="6" Background="Transparent" PointerPressed="OnDragAreaPressed"/>
+                    <Button Classes="ShellAction" Command="{Binding NavigateHomeCommand}" PointerPressed="OnTitlePointerPressed"
+                            ToolTip.Tip="{Binding [Nav_Home], Source={x:Static i18n:I18nService.Instance}}" Padding="9,5" Margin="12,0,0,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Image Source="/Assets/MuseDashTOOL.ico" Width="36" Height="36" VerticalAlignment="Center"/>
+                            <Viewbox MaxWidth="116" StretchDirection="DownOnly" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding [Str_147], Source={x:Static i18n:I18nService.Instance}}"
+                                           Foreground="{DynamicResource NavButtonMainBrush}" FontSize="20" FontWeight="Bold" LetterSpacing="1"/>
+                            </Viewbox>
                         </StackPanel>
                     </Button>
-                    <!-- 下载子项按内容占高，主菜单均分剩余空间。 -->
-                    <Grid Grid.Row="1" RowDefinitions="*,*,*,*,*,Auto,*,*,*,*" RowSpacing="2">
-                        <Button Grid.Row="0" Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateHomeCommand}"
-                                Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:WelcomeViewModel}}"
-                                AutomationProperties.Name="{Binding [Nav_Home], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Nav_Home], Source={x:Static i18n:I18nService.Instance}}">
-                            <Grid ColumnDefinitions="20,*,Auto">
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="18,0,0,0" Spacing="6">
+                        <Button Classes="Section" Classes.active="{Binding IsHomeSection}" Command="{Binding NavigateHomeCommand}"
+                                AutomationProperties.Name="{Binding [Nav_Home], Source={x:Static i18n:I18nService.Instance}}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
                                 <PathIcon Data="{StaticResource NavHome}"/>
-                                <TextBlock Grid.Column="1" Text="{Binding [Nav_Home], Source={x:Static i18n:I18nService.Instance}}"
-                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
+                                <TextBlock Text="{Binding [Nav_Home], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="Section" Classes.active="{Binding IsLocalSection}" Command="{Binding NavigateToChartManagerCommand}"
+                                AutomationProperties.Name="{Binding [Nav_Local], Source={x:Static i18n:I18nService.Instance}}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Data="M4 3H20Q22 3 22 5V15Q22 17 20 17H4Q2 17 2 15V5Q2 3 4 3Z M12 17V21 M7 21H17" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.65" StrokeLineCap="Round" StrokeJoin="Round" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding [Nav_Local], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="Section" Classes.active="{Binding IsCommunitySection}" Command="{Binding NavigateToGlobalChartSearchCommand}"
+                                AutomationProperties.Name="{Binding [Nav_Community], Source={x:Static i18n:I18nService.Instance}}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Data="M6 3H18Q22 3 22 7V14Q22 18 18 18H10L5 22V18Q2 18 2 14V7Q2 3 6 3Z M7 9H17 M7 13H13" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.65" StrokeLineCap="Round" StrokeJoin="Round" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding [Nav_Community], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="Section" Classes.active="{Binding IsSettingsSection}" Command="{Binding NavigateToSettingsCommand}"
+                                AutomationProperties.Name="{Binding [Str_155], Source={x:Static i18n:I18nService.Instance}}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource NavSettings}"/>
+                                <TextBlock Text="{Binding [Str_155], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="Section" Classes.active="{Binding IsManagement}" Command="{Binding NavigateToManagementCommand}" IsVisible="{Binding CanManage}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource NavManagement}"/>
+                                <TextBlock Text="{Binding [Manage_title], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center"/>
+                                <Ellipse Classes="managementDot" IsVisible="{Binding ManagementDots.Any}"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button Classes="ShellAction" Click="OpenProject" Padding="10,8" ToolTip.Tip="GitHub">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <PathIcon Width="14" Height="14" Foreground="#FFDA87" Data="M12,1 L15.4,8 L23,9 L17.5,14.4 L18.8,22 L12,18.4 L5.2,22 L6.5,14.4 L1,9 L8.6,8 Z"/>
+                                <TextBlock Text="Star" FontWeight="SemiBold"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="SponsorNavigation" Classes="ShellAction" Padding="10,8" Command="{Binding NavigateToSponsorCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <PathIcon Data="{StaticResource NavSponsor}" Width="16" Height="16"/>
+                                <TextBlock Text="{Binding [Nav_Sponsor], Source={x:Static i18n:I18nService.Instance}}" FontWeight="SemiBold"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="NavBtn launch" Command="{Binding LaunchGameCommand}" Margin="6,0,0,0"
+                                Height="38" MinHeight="38" Padding="17,0" CornerRadius="12"
+                                ToolTip.ServiceEnabled="True" ToolTip.Placement="Bottom"
+                                ToolTip.Tip="{Binding [Str_152], Source={x:Static i18n:I18nService.Instance}}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource NavPlay}" Width="13" Height="13"/>
+                                <TextBlock Text="{Binding [Nav_Launch], Source={x:Static i18n:I18nService.Instance}}" Margin="0"/>
+                                <Ellipse Width="8" Height="8" Fill="#CC2049" Margin="3,0,0,0"
+                                         ToolTip.Tip="{Binding [Str_153], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding HasStagedMods}"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Border Width="1" Height="22" Margin="0,0,8,0" Background="{DynamicResource ShellDividerBrush}"/>
+                        <Button Classes="ShellAction CaptionButton" Click="MinimizeWindow" ToolTip.Tip="{Binding [Nav_Minimize], Source={x:Static i18n:I18nService.Instance}}">
+                            <Border Height="2" Width="14" CornerRadius="1" Background="{DynamicResource ThemeTextMainBrush}"/>
+                        </Button>
+                        <Button Classes="ShellAction CaptionButton close" Click="CloseWindow" ToolTip.Tip="{Binding [Nav_Close], Source={x:Static i18n:I18nService.Instance}}">
+                            <Path Data="M1 1L13 13 M13 1L1 13" Width="14" Height="14" Stroke="{DynamicResource ThemeTextMainBrush}" StrokeThickness="1.8" StrokeLineCap="Round"/>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Grid.Row="1" IsVisible="{Binding !IsHomeSection}" Width="{Binding SidebarWidth}" Background="{Binding SidebarBackground}"
+                    BorderBrush="{DynamicResource ShellDividerBrush}" BorderThickness="0,0,1,0" ClipToBounds="True">
+                <Border.Transitions>
+                    <Transitions><DoubleTransition Property="Width" Duration="0:0:0.18" Easing="CubicEaseOut"/></Transitions>
+                </Border.Transitions>
+                <Grid RowDefinitions="*,Auto" Margin="12,18,12,14">
+                    <ScrollViewer IsVisible="{Binding IsManagement}" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Classes="managementMenu" Spacing="5" IsEnabled="{Binding !ManagementPage.Busy}">
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Classes.active="{Binding ManagementPage.Reports, FallbackValue=False}"
+                                IsVisible="{Binding ManagementPage.CanModerate, FallbackValue=False}" Command="{Binding ManagementPage.SelectCommand}" CommandParameter="reports" ToolTip.Tip="{Binding [Manage_reports], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <PathIcon Data="{StaticResource NavAbout}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Manage_reports], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding IsSidebarExpanded}"/>
+                                <Ellipse Classes="managementDot" IsVisible="{Binding ManagementDots.Reports}"/>
                             </Grid>
                         </Button>
-                        <Button Grid.Row="1" Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToModManagerCommand}"
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Classes.active="{Binding ManagementPage.Reviews, FallbackValue=False}"
+                                IsVisible="{Binding ManagementPage.Super, FallbackValue=False}" Command="{Binding ManagementPage.SelectCommand}" CommandParameter="reviews" ToolTip.Tip="{Binding [Manage_reviews], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <PathIcon Data="{StaticResource NavDownloads}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Manage_reviews], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding IsSidebarExpanded}"/>
+                                <Ellipse Classes="managementDot" IsVisible="{Binding ManagementDots.Reviews}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Classes.active="{Binding ManagementPage.Users, FallbackValue=False}"
+                                IsVisible="{Binding ManagementPage.CanModerate, FallbackValue=False}" Command="{Binding ManagementPage.SelectCommand}" CommandParameter="users" ToolTip.Tip="{Binding [Manage_users], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <PathIcon Data="{StaticResource NavAccount}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Manage_users], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding IsSidebarExpanded}"/>
+                                <Ellipse Classes="managementDot" IsVisible="{Binding ManagementDots.Users}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Classes.active="{Binding ManagementPage.Charts, FallbackValue=False}"
+                                IsVisible="{Binding ManagementPage.CanAudit, FallbackValue=False}" Command="{Binding ManagementPage.SelectCommand}" CommandParameter="charts" ToolTip.Tip="{Binding [Manage_charts], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <PathIcon Data="{StaticResource NavCharts}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Manage_charts], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Classes.active="{Binding ManagementPage.Packs, FallbackValue=False}"
+                                IsVisible="{Binding ManagementPage.CanAudit, FallbackValue=False}" Command="{Binding ManagementPage.SelectCommand}" CommandParameter="{Binding ManagementPage.PackGroup}" ToolTip.Tip="{Binding [Manage_packs], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <PathIcon Data="{StaticResource NavFolder}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Manage_packs], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding IsSidebarExpanded}"/>
+                                <Ellipse Classes="managementDot" IsVisible="{Binding ManagementDots.Packs}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Classes.active="{Binding ManagementPage.Mods, FallbackValue=False}"
+                                IsVisible="{Binding ManagementPage.Super, FallbackValue=False}" Command="{Binding ManagementPage.SelectCommand}" CommandParameter="mods" ToolTip.Tip="{Binding [Manage_mods], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <PathIcon Data="{StaticResource NavMod}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Manage_mods], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Classes.active="{Binding ManagementPage.Replays, FallbackValue=False}"
+                                IsVisible="{Binding ManagementPage.Super, FallbackValue=False}" Command="{Binding ManagementPage.SelectCommand}" CommandParameter="replays" ToolTip.Tip="{Binding [Manage_replays], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <PathIcon Data="{StaticResource NavReplay}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Manage_replays], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Classes.active="{Binding ManagementPage.News, FallbackValue=False}"
+                                IsVisible="{Binding ManagementPage.Super, FallbackValue=False}" Command="{Binding ManagementPage.SelectCommand}" CommandParameter="news" ToolTip.Tip="{Binding [Manage_news], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <PathIcon Data="{StaticResource NavHome}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Manage_news], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Classes.active="{Binding ManagementPage.History, FallbackValue=False}"
+                                IsVisible="{Binding ManagementPage.Super, FallbackValue=False}" Command="{Binding ManagementPage.SelectCommand}" CommandParameter="history" ToolTip.Tip="{Binding [Manage_history], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <PathIcon Data="{StaticResource NavQueue}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Manage_history], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+                    </ScrollViewer>
+                    <StackPanel Spacing="6" IsVisible="{Binding ShowLocalMenu}">
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToModManagerCommand}"
                                 Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:ModManagerViewModel}}"
                                 AutomationProperties.Name="{Binding [Str_148], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_148], Source={x:Static i18n:I18nService.Instance}}">
                             <Grid ColumnDefinitions="20,*,Auto">
@@ -252,7 +409,16 @@
                                            LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
                             </Grid>
                         </Button>
-                        <Button Grid.Row="2" Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToChartManagerCommand}"
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToDraftsCommand}"
+                                Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:DraftsViewModel}}"
+                                AutomationProperties.Name="{Binding [Nav_Drafts], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Nav_Drafts], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <Path Classes="ActionGlyph" Width="17" Height="17" Data="M14 5L19 10 M4 15L16 3L21 8L9 20L3 21Z M13 21H21"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Nav_Drafts], Source={x:Static i18n:I18nService.Instance}}"
+                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToChartManagerCommand}"
                                 Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:ChartManagerViewModel}}"
                                 AutomationProperties.Name="{Binding [Str_064], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_064], Source={x:Static i18n:I18nService.Instance}}">
                             <Grid ColumnDefinitions="20,*,Auto">
@@ -261,7 +427,7 @@
                                            LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
                             </Grid>
                         </Button>
-                        <Button Grid.Row="3" Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToReplayManagerCommand}"
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToReplayManagerCommand}"
                                 Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:ReplayManagerViewModel}}"
                                 AutomationProperties.Name="{Binding [Replay_Title], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Replay_Title], Source={x:Static i18n:I18nService.Instance}}">
                             <Grid ColumnDefinitions="20,*,Auto">
@@ -270,88 +436,7 @@
                                            LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
                             </Grid>
                         </Button>
-                        <Button Grid.Row="4" Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}"
-                                Classes.expanded="{Binding IsChartDownloadMenuExpanded}" Classes.active="{Binding IsDownloadSection}"
-                                Command="{Binding ToggleChartDownloadMenuCommand}"
-                                ToolTip.Tip="{Binding [Str_149], Source={x:Static i18n:I18nService.Instance}}">
-                            <Grid ColumnDefinitions="20,*,Auto">
-                                <PathIcon Data="{StaticResource NavDownloads}"/>
-                                <TextBlock Grid.Column="1" Text="{Binding [Str_149], Source={x:Static i18n:I18nService.Instance}}"
-                                           IsVisible="{Binding IsSidebarExpanded}" LetterSpacing="{Binding NavButtonLetterSpacing}"/>
-                                <PathIcon Grid.Column="2" Classes.open="{Binding IsChartDownloadMenuExpanded}"
-                                          Data="{StaticResource NavChevron}" Width="12" Height="12" IsVisible="{Binding IsSidebarExpanded}">
-                                    <PathIcon.Styles>
-                                        <Style Selector="PathIcon">
-                                            <Setter Property="RenderTransform" Value="rotate(0deg)"/>
-                                            <Setter Property="Transitions">
-                                                <Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.19" Easing="CubicEaseOut"/></Transitions>
-                                            </Setter>
-                                        </Style>
-                                        <Style Selector="PathIcon.open">
-                                            <Setter Property="RenderTransform" Value="rotate(180deg)"/>
-                                        </Style>
-                                    </PathIcon.Styles>
-                                </PathIcon>
-                            </Grid>
-                        </Button>
-                        <StackPanel Grid.Row="5" Classes="SubMenu" Classes.collapsed="{Binding !IsSidebarExpanded}"
-                                    IsVisible="{Binding IsChartDownloadMenuExpanded}" Spacing="1">
-                            <Button Classes="NavBtn sub" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToGlobalChartSearchCommand}"
-                                    Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:GlobalChartSearchViewModel}}"
-                                    AutomationProperties.Name="{Binding [Nav_Search], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Nav_Search], Source={x:Static i18n:I18nService.Instance}}">
-                                <Grid ColumnDefinitions="20,*,Auto">
-                                    <PathIcon Data="{StaticResource NavSearch}"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding [Nav_Search], Source={x:Static i18n:I18nService.Instance}}"
-                                               LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
-                                </Grid>
-                            </Button>
-                            <Button Classes="NavBtn sub" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToChartDownloadCommand}"
-                                    Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:ChartDownloadViewModel}}"
-                                    AutomationProperties.Name="{Binding [Str_048], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_048], Source={x:Static i18n:I18nService.Instance}}">
-                                <Grid ColumnDefinitions="20,*,Auto">
-                                    <PathIcon Data="{StaticResource NavMdmc}" Width="17" Height="17"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding [Str_048], Source={x:Static i18n:I18nService.Instance}}"
-                                               LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
-                                </Grid>
-                            </Button>
-                            <Button Classes="NavBtn sub" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToAlbumCollectionCommand}"
-                                    Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:AlbumCollectionViewModel}}"
-                                    AutomationProperties.Name="{Binding [Str_012], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_012], Source={x:Static i18n:I18nService.Instance}}">
-                                <Grid ColumnDefinitions="20,*,Auto">
-                                    <PathIcon Data="{StaticResource QQGlyph}" Width="16" Height="16"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding [Str_012], Source={x:Static i18n:I18nService.Instance}}"
-                                               LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
-                                </Grid>
-                            </Button>
-                            <Button Classes="NavBtn sub" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToTimingZoneCommand}"
-                                    Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:TimingZoneViewModel}}"
-                                    AutomationProperties.Name="{Binding [Nav_Zone], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Nav_Zone], Source={x:Static i18n:I18nService.Instance}}">
-                                <Grid ColumnDefinitions="20,*,Auto">
-                                    <PathIcon Data="{StaticResource NavTiming}" Width="19" Height="19"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding [Nav_Zone], Source={x:Static i18n:I18nService.Instance}}"
-                                               LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
-                                </Grid>
-                            </Button>
-                            <Button Classes="NavBtn sub" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToDownloadManagerCommand}"
-                                    Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:DownloadManagerViewModel}}"
-                                    AutomationProperties.Name="{Binding [Str_117], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_117], Source={x:Static i18n:I18nService.Instance}}">
-                                <Grid ColumnDefinitions="20,*,Auto">
-                                    <PathIcon Data="{StaticResource NavQueue}"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding [Str_117], Source={x:Static i18n:I18nService.Instance}}"
-                                               LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
-                                </Grid>
-                            </Button>
-                        </StackPanel>
-                        <Button Grid.Row="6" Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToOnlineLobbyCommand}"
-                                Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:OnlineLobbyViewModel}}"
-                                AutomationProperties.Name="{Binding [OnlineLobby_Title], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [OnlineLobby_Title], Source={x:Static i18n:I18nService.Instance}}">
-                            <Grid ColumnDefinitions="20,*,Auto">
-                                <PathIcon Data="{StaticResource NavLobby}"/>
-                                <TextBlock Grid.Column="1" Text="{Binding [OnlineLobby_Title], Source={x:Static i18n:I18nService.Instance}}"
-                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
-                            </Grid>
-                        </Button>
-                        <Button Grid.Row="7" Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToConfigManagerCommand}"
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToConfigManagerCommand}"
                                 Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:ConfigManagerViewModel}}"
                                 AutomationProperties.Name="{Binding [Str_105], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_105], Source={x:Static i18n:I18nService.Instance}}">
                             <Grid ColumnDefinitions="20,*,Auto">
@@ -360,16 +445,174 @@
                                            LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
                             </Grid>
                         </Button>
-                        <Button Grid.Row="8" Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToAccountCommand}"
-                                Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:AccountViewModel}}"
-                                AutomationProperties.Name="{Binding [Str_150], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_150], Source={x:Static i18n:I18nService.Instance}}">
+                    </StackPanel>
+                    <StackPanel Spacing="6" IsVisible="{Binding IsCommunitySection}">
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToOnlineLobbyCommand}"
+                                Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:OnlineLobbyViewModel}}"
+                                AutomationProperties.Name="{Binding [OnlineLobby_Title], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [OnlineLobby_Title], Source={x:Static i18n:I18nService.Instance}}">
                             <Grid ColumnDefinitions="20,*,Auto">
-                                <PathIcon Data="{StaticResource NavAccount}"/>
-                                <TextBlock Grid.Column="1" Text="{Binding [Str_150], Source={x:Static i18n:I18nService.Instance}}"
+                                <PathIcon Data="{StaticResource NavLobby}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [OnlineLobby_Title], Source={x:Static i18n:I18nService.Instance}}"
                                            LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
                             </Grid>
                         </Button>
-                        <Button Grid.Row="9" Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToTutorialCommand}"
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToModDownloadCommand}"
+                                Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:ModManagerViewModel}}"
+                                AutomationProperties.Name="{Binding [Nav_ModDownload], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Nav_ModDownload], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <PathIcon Data="{StaticResource NavMod}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Nav_ModDownload], Source={x:Static i18n:I18nService.Instance}}"
+                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToGlobalChartSearchCommand}"
+                                Classes.active="{Binding IsSearchSection}"
+                                AutomationProperties.Name="{Binding [Nav_Search], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Nav_Search], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <PathIcon Data="{StaticResource NavSearch}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Nav_Search], Source={x:Static i18n:I18nService.Instance}}"
+                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToTimingZoneCommand}"
+                                Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:TimingZoneViewModel}}"
+                                AutomationProperties.Name="{Binding [Nav_Zone], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Nav_Zone], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <PathIcon Data="{StaticResource NavTiming}" Width="19" Height="19"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Nav_Zone], Source={x:Static i18n:I18nService.Instance}}"
+                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToChartDownloadCommand}"
+                                Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:ChartDownloadViewModel}}"
+                                AutomationProperties.Name="{Binding [Str_048], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_048], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <PathIcon Data="{StaticResource NavMdmc}" Width="19" Height="19"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Str_048], Source={x:Static i18n:I18nService.Instance}}"
+                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToReplayHubCommand}"
+                                Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:ReplayHubViewModel}}"
+                                AutomationProperties.Name="{Binding [Nav_ReplayHub], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Nav_ReplayHub], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <PathIcon Data="{StaticResource NavReplay}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Nav_ReplayHub], Source={x:Static i18n:I18nService.Instance}}"
+                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToDownloadManagerCommand}"
+                                Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:DownloadManagerViewModel}}"
+                                AutomationProperties.Name="{Binding [Str_117], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_117], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <PathIcon Data="{StaticResource NavQueue}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Str_117], Source={x:Static i18n:I18nService.Instance}}"
+                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel Spacing="6" IsVisible="{Binding ShowAccountMenu}">
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding AccountPage.SelectSectionCommand}" CommandParameter="Profile"
+                                Classes.active="{Binding AccountPage.IsProfile, FallbackValue=False}"
+                                AutomationProperties.Name="{Binding [Account_Profile], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Account_Profile], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <Path Classes="ActionGlyph" Width="17" Height="17" Data="M16 7 A4 4 0 1 1 8 7 A4 4 0 1 1 16 7 M4 21 C4 12 20 12 20 21"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Account_Profile], Source={x:Static i18n:I18nService.Instance}}"
+                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding AccountPage.SelectSectionCommand}" CommandParameter="Assets"
+                                Classes.active="{Binding AccountPage.IsAssets, FallbackValue=False}"
+                                AutomationProperties.Name="{Binding [Account_Assets], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Account_Assets], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <Path Classes="ActionGlyph" Width="17" Height="17" Data="M21 8H5A2 2 0 0 1 5 4H18V8 M3 6V18Q3 20 5 20H21V8 M21 12H16V16H21"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Account_Assets], Source={x:Static i18n:I18nService.Instance}}"
+                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding AccountPage.SelectSectionCommand}" CommandParameter="Moe"
+                                Classes.active="{Binding AccountPage.IsMoe, FallbackValue=False}"
+                                AutomationProperties.Name="{Binding [Account_Moe], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Account_Moe], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <Path Classes="ActionGlyph" Width="17" Height="17" Data="M22 12 A10 10 0 1 1 2 12 A10 10 0 1 1 22 12 M2 12H22 M12 2C5 8 5 16 12 22C19 16 19 8 12 2Z"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Account_Moe], Source={x:Static i18n:I18nService.Instance}}"
+                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding AccountPage.SelectSectionCommand}" CommandParameter="B50"
+                                Classes.active="{Binding AccountPage.IsB50, FallbackValue=False}"
+                                AutomationProperties.Name="{Binding [Account_B50], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Account_B50], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <Path Classes="ActionGlyph" Width="17" Height="17" Data="M3 21H21 M5 17V12 M12 17V3 M19 17V8"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Account_B50], Source={x:Static i18n:I18nService.Instance}}"
+                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding AccountPage.SelectSectionCommand}" CommandParameter="Career"
+                                Classes.active="{Binding AccountPage.IsCareer, FallbackValue=False}"
+                                AutomationProperties.Name="{Binding [Account_Career], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Account_Career], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <Path Classes="ActionGlyph" Width="17" Height="17" Data="M6 3H18V8C18 17 6 17 6 8Z M6 5H2C2 11 6 11 6 11 M18 5H22C22 11 18 11 18 11 M12 15V21 M8 21H16"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Account_Career], Source={x:Static i18n:I18nService.Instance}}"
+                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel Spacing="6" IsVisible="{Binding IsSettingsSection}">
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding SelectSettingsCommand}" CommandParameter="Run"
+                                Classes.active="{Binding SettingsPage.IsRun, FallbackValue=False}"
+                                AutomationProperties.Name="{Binding [Str_191], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_191], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <PathIcon Data="{StaticResource NavPlay}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Str_191], Source={x:Static i18n:I18nService.Instance}}"
+                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding SelectSettingsCommand}" CommandParameter="Download"
+                                Classes.active="{Binding SettingsPage.IsDownload, FallbackValue=False}"
+                                AutomationProperties.Name="{Binding [Str_200], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_200], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <PathIcon Data="{StaticResource NavDownloads}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Str_200], Source={x:Static i18n:I18nService.Instance}}"
+                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding SelectSettingsCommand}" CommandParameter="Media"
+                                Classes.active="{Binding SettingsPage.IsMedia, FallbackValue=False}"
+                                AutomationProperties.Name="{Binding [Nav_Media], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Nav_Media], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <PathIcon Data="{StaticResource NavCharts}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Nav_Media], Source={x:Static i18n:I18nService.Instance}}"
+                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding SelectSettingsCommand}" CommandParameter="Color"
+                                Classes.active="{Binding SettingsPage.IsColorPanelVisible, FallbackValue=False}"
+                                AutomationProperties.Name="{Binding [Nav_Appearance], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Nav_Appearance], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <Path Data="M12 3C0 3 0 21 11 21Q15 21 13 17Q12 14 16 14H19C25 14 21 3 12 3Z M7 11H8 M10 7H11 M15 7H16 M18 10H19" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.65" StrokeLineCap="Round" StrokeJoin="Round" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Nav_Appearance], Source={x:Static i18n:I18nService.Instance}}"
+                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding SelectSettingsCommand}" CommandParameter="Language"
+                                Classes.active="{Binding SettingsPage.IsLanguage, FallbackValue=False}"
+                                AutomationProperties.Name="{Binding [Str_356], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_356], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <Path Data="M12 2A10 10 0 1 1 11.99 2 M2 12H22 M12 2C6 7 6 17 12 22C18 17 18 7 12 2" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.65" StrokeLineCap="Round" StrokeJoin="Round" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Str_356], Source={x:Static i18n:I18nService.Instance}}"
+                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Click="OnSelectGamePathClick"
+                                AutomationProperties.Name="{Binding [Str_156], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_156], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <PathIcon Data="{StaticResource NavFolder}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Str_156], Source={x:Static i18n:I18nService.Instance}}"
+                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToTutorialCommand}"
                                 Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:TutorialViewModel}}"
                                 AutomationProperties.Name="{Binding [Str_151], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_151], Source={x:Static i18n:I18nService.Instance}}">
                             <Grid ColumnDefinitions="20,*,Auto">
@@ -379,61 +622,80 @@
                                 <Ellipse Grid.Column="2" Width="7" Height="7" Fill="{DynamicResource SvgIconBrush}" IsVisible="{Binding ShowTutorialBadge}"/>
                             </Grid>
                         </Button>
-                    </Grid>
-                    <StackPanel Grid.Row="2" Spacing="3" Margin="0,6,0,16">
-                        <Border Height="1" Background="{DynamicResource ShellDividerBrush}" Margin="8,0,8,7"/>
-                        <Button x:Name="SponsorNavigation" Classes="NavBtn utility" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToSponsorCommand}"
-                                Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:SponsorViewModel}}"
-                                AutomationProperties.Name="{Binding [Str_154], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_154], Source={x:Static i18n:I18nService.Instance}}">
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Spacing="5">
+                        <Border Margin="8,0,8,5" Height="1" Background="{DynamicResource ShellDividerBrush}"/>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Click="OpenInbox" Classes.active="{Binding Social.InboxActive}"
+                                AutomationProperties.Name="{Binding [Nav_Messages], Source={x:Static i18n:I18nService.Instance}}"
+                                ToolTip.Tip="{Binding [Nav_Messages], Source={x:Static i18n:I18nService.Instance}}">
                             <Grid ColumnDefinitions="20,*,Auto">
-                                <PathIcon Data="{StaticResource NavSponsor}"/>
-                                <TextBlock Grid.Column="1" Text="{Binding [Str_154], Source={x:Static i18n:I18nService.Instance}}"
+                                <Path Classes="ActionGlyph" Width="18" Height="18" Data="M4 5H20Q22 5 22 7V17Q22 19 20 19H4Q2 19 2 17V7Q2 5 4 5Z M3 6L12 13L21 6"/>
+                                <Ellipse Width="10" Height="10" Fill="#FF243E" Stroke="White" StrokeThickness="1.2"
+                                         Margin="0,-4,-5,0" VerticalAlignment="Top" HorizontalAlignment="Right"
+                                         IsHitTestVisible="False" IsVisible="{Binding Social.HasUnread}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Nav_Messages], Source={x:Static i18n:I18nService.Instance}}"
+                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
+                                <Panel Grid.Column="2" IsVisible="{Binding IsSidebarExpanded}">
+                                    <Border Background="{DynamicResource SvgIconBrush}" CornerRadius="10" MinWidth="20" Height="20"
+                                            Padding="6,0" VerticalAlignment="Center" IsVisible="{Binding Social.HasUnread}">
+                                        <TextBlock Text="{Binding Social.Badge}" Margin="0" FontSize="12" HorizontalAlignment="Center"
+                                                   FontWeight="Bold" Foreground="{DynamicResource SvgIconContrastBrush}"/>
+                                    </Border>
+                                </Panel>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToAccountCommand}"
+                                Classes.active="{Binding AccountPage.AccountActive, FallbackValue=False}"
+                                AutomationProperties.Name="{Binding [Str_150], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_150], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <PathIcon Data="{StaticResource NavAccount}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Str_150], Source={x:Static i18n:I18nService.Instance}}"
                                            LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
                             </Grid>
                         </Button>
-                        <Button Classes="NavBtn utility" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToSettingsCommand}"
-                                Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:SettingsViewModel}}"
-                                AutomationProperties.Name="{Binding [Str_155], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_155], Source={x:Static i18n:I18nService.Instance}}">
-                            <Grid ColumnDefinitions="20,*,Auto">
-                                <PathIcon Data="{StaticResource NavSettings}"/>
-                                <TextBlock Grid.Column="1" Text="{Binding [Str_155], Source={x:Static i18n:I18nService.Instance}}"
-                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
-                            </Grid>
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+                            <TextBlock Text="v1.6.0" FontSize="11" Margin="14,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource NavButtonSubBrush}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            <Button Grid.ColumnSpan="2" Classes="ShellAction" Command="{Binding ToggleSidebarCommand}" IsVisible="{Binding IsSidebarExpanded}" HorizontalAlignment="Right" VerticalAlignment="Center" Width="36" Height="32"
+                                    Foreground="{DynamicResource NavButtonSubBrush}"
+                                    AutomationProperties.Name="{Binding [Nav_Collapse], Source={x:Static i18n:I18nService.Instance}}"
+                                    ToolTip.Tip="{Binding [Nav_Collapse], Source={x:Static i18n:I18nService.Instance}}">
+                                <Path Classes="ActionGlyph" Data="M3 4H21V20H3Z M9 4V20 M16 9L13 12L16 15" Width="16" Height="16"/>
+                            </Button>
+                            <Button Grid.ColumnSpan="2" Classes="ShellAction" Command="{Binding ToggleSidebarCommand}" IsVisible="{Binding !IsSidebarExpanded}" HorizontalAlignment="Center" VerticalAlignment="Center" Width="36" Height="32"
+                                    Foreground="{DynamicResource NavButtonSubBrush}"
+                                    AutomationProperties.Name="{Binding [Nav_Expand], Source={x:Static i18n:I18nService.Instance}}"
+                                    ToolTip.Tip="{Binding [Nav_Expand], Source={x:Static i18n:I18nService.Instance}}">
+                                <Path Classes="ActionGlyph" RenderTransform="rotate(180deg)" Data="M3 4H21V20H3Z M9 4V20 M16 9L13 12L16 15" Width="16" Height="16"/>
+                            </Button>
+                        </Grid>
+                        <Button Classes="NavBtn launch" Classes.collapsed="{Binding !IsSidebarExpanded}" Height="54"
+                                Command="{Binding UploadFromSidebarCommand}" ToolTip.Tip="{Binding [Nav_Upload], Source={x:Static i18n:I18nService.Instance}}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="ActionGlyph" Data="M3 15V20H21V15 M12 16V3 M6 9L12 3L18 9" Width="20" Height="20"
+                                      Stroke="{DynamicResource SvgIconContrastBrush}" StrokeThickness="2"/>
+                                <TextBlock Text="{Binding [Nav_Upload], Source={x:Static i18n:I18nService.Instance}}" Margin="0" FontSize="17" IsVisible="{Binding IsSidebarExpanded}"/>
+                                <Image Source="/Assets/Lobby/062.png" Width="48" Height="48" Margin="8,0,-10,0" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </StackPanel>
                         </Button>
-                        <Button Classes="NavBtn utility" Classes.collapsed="{Binding !IsSidebarExpanded}" Click="OnSelectGamePathClick"
-                                AutomationProperties.Name="{Binding [Str_156], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_156], Source={x:Static i18n:I18nService.Instance}}">
-                            <Grid ColumnDefinitions="20,*,Auto">
-                                <PathIcon Data="{StaticResource NavFolder}"/>
-                                <TextBlock Grid.Column="1" Text="{Binding [Str_156], Source={x:Static i18n:I18nService.Instance}}"
-                                           LetterSpacing="{Binding NavButtonLetterSpacing}" IsVisible="{Binding IsSidebarExpanded}"/>
-                            </Grid>
-                        </Button>
-                        <Button Classes="NavBtn launch" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding LaunchGameCommand}"
-                                ToolTip.Tip="{Binding [Str_152], Source={x:Static i18n:I18nService.Instance}}" Margin="0,9,0,0">
-                            <Grid ColumnDefinitions="Auto,Auto,Auto">
-                                <PathIcon Data="{StaticResource NavPlay}" Width="15" Height="15"/>
-                                <TextBlock Grid.Column="1" Text="{Binding [Str_152], Source={x:Static i18n:I18nService.Instance}}"
-                                           IsVisible="{Binding IsSidebarExpanded}"/>
-                                <Ellipse Grid.Column="2" Width="8" Height="8" Fill="#CC2049" Margin="3,0,0,0"
-                                         ToolTip.Tip="{Binding [Str_153], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding HasStagedMods}"/>
-                            </Grid>
-                        </Button>
-                        <TextBlock Text="v1.5.8" FontFamily="Segoe UI" FontWeight="Medium" FontSize="11"
-                                   Foreground="{DynamicResource NavButtonSubBrush}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
                     </StackPanel>
                 </Grid>
             </Border>
-
-            <Border Grid.Column="1" Background="{Binding ContentBackground}">
-                <LayoutTransformControl Margin="25,44,24,20" ClipToBounds="False">
+            <Border Grid.Row="1" Grid.Column="1" Background="{Binding ContentBackground}">
+                <LayoutTransformControl Margin="20,12,20,12" ClipToBounds="False">
                     <LayoutTransformControl.LayoutTransform>
                         <ScaleTransform ScaleX="{Binding FontScale}" ScaleY="{Binding FontScale}"/>
                     </LayoutTransformControl.LayoutTransform>
                     <!-- 缩放和换页位移分别作用于两层，避免覆盖字体缩放。 -->
                     <Grid>
-                        <ContentControl Name="PageHost" ClipToBounds="False" Margin="3,4,4,4" Content="{Binding CurrentPage}">
-                            <ContentControl.RenderTransform><TranslateTransform/></ContentControl.RenderTransform>
-                        </ContentControl>
+                        <Grid IsVisible="{Binding !#ProfileHost.IsVisible}">
+                            <ContentControl Name="PageHost" IsVisible="{Binding !Social.Open}" ClipToBounds="False" Margin="3,4,4,4" Content="{Binding CurrentPage}">
+                                <ContentControl.RenderTransform><TranslateTransform/></ContentControl.RenderTransform>
+                            </ContentControl>
+                            <views:SocialPanel DataContext="{Binding Social}" Margin="3,4,4,4"/>
+                        </Grid>
+                        <ContentControl x:Name="ProfileHost" IsVisible="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                        Margin="3,4,4,4"/>
                     </Grid>
                 </LayoutTransformControl>
             </Border>
@@ -481,7 +743,7 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-
-
+        <Border x:Name="ModalShade" IsVisible="False" Background="{StaticResource DialogScrimBrush}" IsHitTestVisible="False"/>
     </Panel>
+    </Border>
 </Window>

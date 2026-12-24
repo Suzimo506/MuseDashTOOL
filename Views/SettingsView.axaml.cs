@@ -32,12 +32,22 @@ public partial class SettingsView : UserControl
     private void OnLoaded(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         Avalonia.Input.DragDrop.SetAllowDrop(this, true);
+        if (DataContext is ViewModels.SettingsViewModel settings)
+            settings.PropertyChanged += OnCategoryChanged;
         AddHandler(Avalonia.Input.DragDrop.DropEvent, OnDrop);
     }
 
     private void OnUnloaded(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
+        if (DataContext is ViewModels.SettingsViewModel settings)
+            settings.PropertyChanged -= OnCategoryChanged;
         RemoveHandler(Avalonia.Input.DragDrop.DropEvent, OnDrop);
+    }
+
+    private void OnCategoryChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ViewModels.SettingsViewModel.Category))
+            this.FindControl<ScrollViewer>("CategoryScroll")?.ScrollToHome();
     }
 
     private async void OnDrop(object? sender, Avalonia.Input.DragEventArgs e)

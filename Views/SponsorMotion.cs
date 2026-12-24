@@ -15,7 +15,7 @@ internal static class SponsorMotion
     [DllImport("user32.dll")]
     private static extern bool SystemParametersInfo(uint action, uint param, out int value, uint flags);
 
-    internal static bool MotionEnabled => !OperatingSystem.IsWindows() ||
+    public static bool MotionEnabled => !OperatingSystem.IsWindows() ||
         !SystemParametersInfo(SpiGetClientAreaAnimation, 0, out var enabled, 0) || enabled != 0;
 
     public static void Highlight(Button button)
@@ -26,9 +26,7 @@ internal static class SponsorMotion
             if (accent != null)
                 button.Styles.Remove(accent);
 
-            string[] colors = button.ActualThemeVariant == ThemeVariant.Light
-                ? ["#B7195C", "#A63D16", "#00716D", "#6042AB"]
-                : ["#FF76AF", "#FFBE78", "#62E6D0", "#C5A1FF"];
+            string[] colors = ["#FF76AF", "#FFBE78", "#62E6D0", "#C5A1FF"];
             button.Foreground = SolidColorBrush.Parse(colors[0]);
             if (!MotionEnabled) return;
 

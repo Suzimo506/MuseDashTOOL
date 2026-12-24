@@ -9,7 +9,8 @@ namespace MdModManager.Models;
 public enum GlobalChartSource
 {
     Mdmc,
-    QQGroup
+    QQGroup,
+    Lobby
 }
 
 public enum GlobalChartSourceStatus
@@ -35,9 +36,6 @@ public sealed partial class GlobalChartSearchSourceState : ObservableObject
     [ObservableProperty]
     private int _resultCount;
 
-    [ObservableProperty]
-    private bool _isSelected;
-
     public bool HasNotice => Status is GlobalChartSourceStatus.Warning or GlobalChartSourceStatus.Error;
 
     public GlobalChartSearchSourceState(GlobalChartSource source, string displayName)
@@ -60,6 +58,7 @@ public sealed partial class GlobalChartSearchResult : ObservableObject
     public MdmcChart? MdmcChart { get; init; }
 
     public string Title => MdmcChart?.Title ?? string.Empty;
+    public ChartFeatures Features => MdmcChart?.Features ?? default;
     public string Artist => MdmcChart?.Artist ?? string.Empty;
     public string Charter => MdmcChart?.Charter ?? string.Empty;
     public string TitleRomanized => MdmcChart?.TitleRomanized ?? string.Empty;
@@ -69,6 +68,9 @@ public sealed partial class GlobalChartSearchResult : ObservableObject
     public bool HasLikesCount => LikesCount > 0;
     public bool ShowLikesBadge => Source != GlobalChartSource.QQGroup && HasLikesCount;
     public bool IsMdmcLikeResult => MdmcChart != null;
+    public bool CanDownload => MdmcChart is not TimingZoneChart { TransfersEnabled: false };
+    public bool CanPreview => MdmcChart is TimingZoneChart zone
+        ? zone.HasPreview && zone.TransfersEnabled : Source != GlobalChartSource.Mdmc;
     public bool IsPlaying => MdmcChart?.IsPlaying ?? false;
     public string RepositoryName => Source == GlobalChartSource.QQGroup ? SourceDetail : string.Empty;
     public bool HasRepositoryBadge => !string.IsNullOrWhiteSpace(RepositoryName);

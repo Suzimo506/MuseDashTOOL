@@ -43,8 +43,11 @@ public partial class LaunchGameConfirmDialog : Window
             contentControl.IsHitTestVisible = false;
         }
 
-        dialog.Show();
-        await tcs.Task;
+        using (DialogScrim.Dim(owner))
+        {
+            dialog.Show();
+            await tcs.Task;
+        }
 
         if (owner != null)
         {

@@ -454,7 +454,8 @@ public class AlbumCollectionService : IAlbumCollectionService
                DemoUrl = demo,
                DemoMp3Url = mp3,
                DownloadUrl = dlUrl,
-               Difficulties = item.Difficulties
+               Features = item.Features,
+               Difficulties = item.DifficultyList
            });
         }
         return charts;
@@ -523,7 +524,7 @@ public class AlbumCollectionService : IAlbumCollectionService
                Id = !string.IsNullOrWhiteSpace(item.Id) ? item.Id : (item.DownloadUrl ?? Guid.NewGuid().ToString()),
                Title = cleanTitle, Artist = item.Artist, Author = item.Charter,
                Bpm = item.Bpm, CoverUrl = cover, DemoUrl = demo, DemoMp3Url = mp3,
-               DownloadUrl = dlUrl, Difficulties = item.Difficulties
+               DownloadUrl = dlUrl, Features = item.Features, Difficulties = item.DifficultyList
            });
         }
         return charts;
@@ -807,6 +808,7 @@ public class AlbumCollectionService : IAlbumCollectionService
         {
             Id = !string.IsNullOrWhiteSpace(item.Id) ? item.Id : (item.DownloadUrl ?? Guid.NewGuid().ToString()),
             Title = cleanTitle.Trim(),
+            Features = item.Features,
             Artist = item.Artist,
             Charter = item.Charter,
             Bpm = item.Bpm,
@@ -821,7 +823,28 @@ public class AlbumCollectionService : IAlbumCollectionService
 
     // 内部类，用于解析群友索引
     private class CommunityIndexWrapper { [JsonPropertyName("release_tag")] public JsonElement ReleaseTag { get; set; } [JsonPropertyName("release_tags")] public JsonElement ReleaseTags { get; set; } [JsonPropertyName("charts")] public List<CommunityIndexItem> Charts { get; set; } = new(); }
-    private class CommunityIndexItem { [JsonPropertyName("id")] public string Id { get; set; } = ""; [JsonPropertyName("original_id")] public string OriginalId { get; set; } = ""; [JsonPropertyName("title")] public string Title { get; set; } = ""; [JsonPropertyName("artist")] public string Artist { get; set; } = ""; [JsonPropertyName("charter")] public string Charter { get; set; } = ""; [JsonPropertyName("bpm")] public string Bpm { get; set; } = ""; [JsonPropertyName("scene")] public string Scene { get; set; } = ""; [JsonPropertyName("difficulty")] public string Difficulty { get; set; } = ""; [JsonPropertyName("difficulties")] public List<string>? Difficulties { get; set; } [JsonPropertyName("cover_url")] public string CoverUrl { get; set; } = ""; [JsonPropertyName("demo_url")] public string DemoUrl { get; set; } = ""; [JsonPropertyName("demo_mp3_url")] public string DemoMp3Url { get; set; } = ""; [JsonPropertyName("download_url")] public string DownloadUrl { get; set; } = ""; [JsonPropertyName("release_tag")] public JsonElement ReleaseTag { get; set; } [JsonPropertyName("release_tags")] public JsonElement ReleaseTags { get; set; } }
+    private sealed class CommunityIndexItem : ChartFeatureSource
+    {
+        [JsonPropertyName("id")] public string Id { get; set; } = "";
+        [JsonPropertyName("original_id")] public string OriginalId { get; set; } = "";
+        [JsonPropertyName("title")] public string Title { get; set; } = "";
+        [JsonPropertyName("artist")] public string Artist { get; set; } = "";
+        [JsonPropertyName("charter")] public string Charter { get; set; } = "";
+        [JsonPropertyName("bpm")] public string Bpm { get; set; } = "";
+        [JsonPropertyName("scene")] public string Scene { get; set; } = "";
+        [JsonPropertyName("difficulty")] public string Difficulty { get; set; } = "";
+        [JsonPropertyName("difficulties")] public List<string>? Difficulties { get; set; }
+        [JsonPropertyName("cover_url")] public string CoverUrl { get; set; } = "";
+        [JsonPropertyName("demo_url")] public string DemoUrl { get; set; } = "";
+        [JsonPropertyName("demo_mp3_url")] public string DemoMp3Url { get; set; } = "";
+        [JsonPropertyName("download_url")] public string DownloadUrl { get; set; } = "";
+        [JsonPropertyName("release_tag")] public JsonElement ReleaseTag { get; set; }
+        [JsonPropertyName("release_tags")] public JsonElement ReleaseTags { get; set; }
+
+        [JsonIgnore]
+        public List<string>? DifficultyList => Difficulties is { Count: > 0 } ? Difficulties :
+            string.IsNullOrWhiteSpace(Difficulty) || Difficulty is "?" or "0" ? null : [Difficulty];
+    }
 
     private class NewCollectionIndex { [JsonPropertyName("collections")] public List<NewCollectionEntry> Collections { get; set; } = new(); }
     private class NewCollectionEntry { [JsonPropertyName("name")] public string Name { get; set; } = ""; [JsonPropertyName("description")] public string Description { get; set; } = ""; [JsonPropertyName("charts")] public List<CommunityIndexItem> Charts { get; set; } = new(); }
@@ -1103,6 +1126,7 @@ public class AlbumCollectionService : IAlbumCollectionService
             DownloadUrl = NormalizeResourceUrl(chart.DownloadUrl),
             DemoUrl = NormalizeResourceUrl(chart.DemoUrl),
             DemoMp3Url = NormalizeResourceUrl(chart.DemoMp3Url),
+            Features = chart.Features,
             Difficulties = chart.Difficulties != null ? new List<string>(chart.Difficulties) : null
         };
     }

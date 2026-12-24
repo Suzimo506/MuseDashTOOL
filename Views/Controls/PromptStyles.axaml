@@ -1,0 +1,87 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style Selector="Border.prompt">
+        <Setter Property="CornerRadius" Value="18"/>
+        <Setter Property="Padding" Value="24,18,24,22"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource DialogBgBrush}"/>
+    </Style>
+    <Style Selector="TextBlock.body">
+        <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="LineHeight" Value="24"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="Border.list">
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
+        <Setter Property="Padding" Value="14,10"/>
+    </Style>
+    <Style Selector="Button.action, Button.dismiss">
+        <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource ThemeTextMainBrush}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="MinWidth" Value="88"/>
+        <Setter Property="Height" Value="38"/>
+        <Setter Property="Padding" Value="16,0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FontSize" Value="14"/>
+    </Style>
+    <Style Selector="Button.dismiss">
+        <Setter Property="MinWidth" Value="34"/>
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
+    </Style>
+    <Style Selector="Button.action:pointerover /template/ ContentPresenter, Button.dismiss:pointerover /template/ ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+    </Style>
+    <Style Selector="Button.primary">
+        <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SvgIconHoverBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+    </Style>
+    <Style Selector="Button.danger">
+        <Setter Property="Background" Value="{DynamicResource SoftDangerBrush}"/>
+        <Setter Property="Foreground" Value="#27121B"/>
+    </Style>
+    <Style Selector="Button.danger:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="#FFABBA"/>
+        <Setter Property="Foreground" Value="#27121B"/>
+    </Style>
+    <Style Selector="CheckBox.remember">
+        <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" MinHeight="32" Background="Transparent">
+                    <Border Name="Box" Width="18" Height="18" CornerRadius="5" VerticalAlignment="Center"
+                            BorderBrush="{DynamicResource ThemeTextSubBrush}" BorderThickness="1">
+                        <PathIcon Name="Tick" Data="M0 7L2 5L6 9L14 1L16 3L6 13Z" Width="12" Height="10"
+                                  Foreground="{DynamicResource SvgIconContrastBrush}" IsVisible="False"/>
+                    </Border>
+                    <TextBlock Grid.Column="1" Text="{TemplateBinding Content}" TextWrapping="Wrap"
+                               Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center"/>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="CheckBox.remember:pointerover /template/ Border#Box, CheckBox.remember:checked /template/ Border#Box">
+        <Setter Property="BorderBrush" Value="{DynamicResource SvgIconBrush}"/>
+    </Style>
+    <Style Selector="CheckBox.remember:checked /template/ Border#Box">
+        <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
+    </Style>
+    <Style Selector="CheckBox.remember:checked /template/ PathIcon#Tick">
+        <Setter Property="IsVisible" Value="True"/>
+    </Style>
+</Styles>

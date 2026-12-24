@@ -136,7 +136,6 @@ public class NotificationService : INotificationService
             { "删除成功", "Delete successful" },
             { "删除失败", "Delete failed" },
             { "跳转失败", "Navigation failed" },
-            { "高级设置已保存", "Advanced settings saved" },
             { "自制谱安装包安装完成", "Custom chart installer finished" },
             { "已暂存，将在游戏关闭后自动安装", "Staged, will install after game closes" },
             { "将在游戏关闭后自动删除", "Will delete after game closes" },

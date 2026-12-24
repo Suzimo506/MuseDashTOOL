@@ -15,7 +15,7 @@ public interface IChartDownloadService
     Task<(IList<MdmcChart> charts, int totalPages)> FetchChartsAsync(
         int page, string sort, string order,
         string query, bool rankedOnly,
-        CancellationToken ct = default);
+        CancellationToken ct = default, int pageSize = 15);
 
     Task DownloadChartAsync(
         MdmcChart chart, string destinationFolder,
@@ -30,7 +30,7 @@ public class ChartDownloadService : IChartDownloadService
     public async Task<(IList<MdmcChart> charts, int totalPages)> FetchChartsAsync(
         int page, string sort, string order,
         string query, bool rankedOnly,
-        CancellationToken ct = default)
+        CancellationToken ct = default, int pageSize = 15)
     {
         try
         {
@@ -39,7 +39,7 @@ public class ChartDownloadService : IChartDownloadService
             var finalOrder = order.ToLowerInvariant();
 
             // 深度模拟网页版的参数顺序和空值处理 (q 放在最前面，即使为空也带着)
-            var url = $"https://api.mdmc.moe/v3/charts?q={Uri.EscapeDataString(query ?? "")}&sort={finalSort}&order={finalOrder}&page={page}&rankedOnly={(rankedOnly ? "true" : "false")}";
+            var url = $"https://api.mdmc.moe/v3/charts?q={Uri.EscapeDataString(query ?? "")}&sort={finalSort}&order={finalOrder}&page={page}&rankedOnly={(rankedOnly ? "true" : "false")}&limit={pageSize}";
 
             string json = "";
             int retryCount = 3;

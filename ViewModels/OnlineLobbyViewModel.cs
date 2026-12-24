@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using MDEN.Protocol;
 using MDEN.Protocol.Enums;
 using MDEN.Protocol.Messages.Mdt;
 using MDEN.Protocol.Rules;
@@ -79,6 +78,7 @@ public partial class OnlineLobbyViewModel : ViewModelBase, IDisposable
         _lobbyService.ViewerChatReceived += OnViewerChatReceived;
         _lobbyService.NodeStatusChanged += OnNodeStatusChanged;
         I18nService.Instance.PropertyChanged += OnLanguageChanged;
+        TimingUploadPage.AccountChanged += OnAccountChanged;
         StartChatHistoryCleanupTimer();
     }
 
@@ -161,13 +161,14 @@ public partial class OnlineLobbyViewModel : ViewModelBase, IDisposable
             SelectedNode = room.Node;
         }
 
-        SelectedRoom = room;
+        SelectedRoom = ReferenceEquals(SelectedRoom, room) ? null : room;
     }
 
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasMdtIdentity))]
     private async Task SendPhraseAsync(string phrase)
     {
+        if (!HasMdtIdentity) return;
         var room = SelectedRoom;
         var node = room?.Node;
         if (room == null || node == null || string.IsNullOrWhiteSpace(phrase)) return;
@@ -216,9 +217,10 @@ public partial class OnlineLobbyViewModel : ViewModelBase, IDisposable
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasMdtIdentity))]
     private async Task SendViewerChatAsync()
     {
+        if (!HasMdtIdentity) return;
         var room = SelectedRoom;
         var node = room?.Node;
         if (room == null || node == null) return;
@@ -842,15 +844,18 @@ public partial class OnlineLobbyViewModel : ViewModelBase, IDisposable
         }
     }
 
+    private void OnAccountChanged() => Dispatcher.UIThread.Post(RefreshMdtIdentity);
+
     private void RefreshMdtIdentity()
     {
-        _museDashUid = ResolveMuseDashUid();
-        DisplayName = string.IsNullOrWhiteSpace(_museDashUid)
-            ? L("OnlineLobby_NotLoggedIn")
-            : MdtIdentity.GenerateNameFromUid(_museDashUid);
+        var username = TimingUploadPage.Username;
+        _museDashUid = string.IsNullOrWhiteSpace(username) ? string.Empty : ResolveMuseDashUid();
+        DisplayName = username ?? TimingUploadPage.AccountName ?? L("OnlineLobby_NotLoggedIn");
         OnPropertyChanged(nameof(HasMdtIdentity));
         OnPropertyChanged(nameof(CanSendPhrase));
         OnPropertyChanged(nameof(CanSendViewerChat));
+        SendPhraseCommand.NotifyCanExecuteChanged();
+        SendViewerChatCommand.NotifyCanExecuteChanged();
     }
 
     private static string ResolveMuseDashUid()
@@ -946,6 +951,7 @@ public partial class OnlineLobbyViewModel : ViewModelBase, IDisposable
         _lobbyService.ViewerChatReceived -= OnViewerChatReceived;
         _lobbyService.NodeStatusChanged -= OnNodeStatusChanged;
         I18nService.Instance.PropertyChanged -= OnLanguageChanged;
+        TimingUploadPage.AccountChanged -= OnAccountChanged;
         _cts?.Cancel();
         _cts?.Dispose();
         if (_cooldownTimer != null)

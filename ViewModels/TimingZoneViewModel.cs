@@ -1,98 +1,189 @@
-using System.Diagnostics;
 using Avalonia.Controls.ApplicationLifetimes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MdModManager.Models;
 using MdModManager.Services;
 using MdModManager.Views;
+using System.Globalization;
 
 namespace MdModManager.ViewModels;
+
+public interface IZoneChartActions
+{
+    IAsyncRelayCommand<TimingZoneChart> PreviewCommand { get; }
+    IAsyncRelayCommand<TimingZoneChart> DownloadChartCommand { get; }
+}
 
 public sealed partial class TimingZoneViewModel(
     IConfigService config,
     INotificationService notifications,
     IDownloadManagerService downloads,
-    ChartDownloadViewModel player) : ObservableObject
+    ChartDownloadViewModel player) : ObservableObject, IZoneChartActions
 {
     private CancellationToken _pageToken;
     private CancellationTokenSource? _request;
     private string _query = "";
-    public bool EnableMarquee => config.Config.EnableChartNameMarquee;
-    public string AccountLabel => TimingUploadPage.AccountName ?? I18nService.Instance["Zone_SignedOut"];
-    public bool IsSignedIn => TimingUploadPage.AccountName != null;
-    private void OnAccountChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-    {
-        OnPropertyChanged(nameof(AccountLabel));
-        OnPropertyChanged(nameof(IsSignedIn));
-    });
+    private IList<TimingZoneChart>? _source;
+    private bool _uploadEnabled;
+    public bool IsLobby { get; private init; }
 
-    [RelayCommand]
-    private async Task LogoutAsync()
+    // The expanded list shares the preview request, not the main zone's search, paging or filters.
+    internal TimingZoneViewModel CreateLobby() => new(config, notifications, downloads, player) { IsLobby = true };
+
+    internal Task StartLobbyAsync(Task<TimingZoneService.ChartListing>? firstPage, CancellationToken ct)
     {
-        try
-        {
-            await TimingUploadPage.LogoutAsync();
-            notifications.ShowSuccess(I18nService.Instance["Zone_LoggedOut"]);
-        }
-        catch (InvalidOperationException e) when (IsSignedIn) { notifications.ShowFailure(I18nService.Instance["Zone_FailedLogout"], e.Message); }
-        catch (Exception) { notifications.ShowFailure(I18nService.Instance["Zone_LocalLogout"], I18nService.Instance["Zone_RemoteLogout"]); }
+        _pageToken = ct;
+        return LoadAsync(1, "", firstPage is { IsFaulted: false, IsCanceled: false } ? firstPage : null);
     }
 
-    [RelayCommand(CanExecute = nameof(TransfersEnabled), AllowConcurrentExecutions = true)]
+    internal void StopLobbyPreview()
+    {
+        if (IsLobby && _source?.Any(c => c.IsPlaying) == true) player.StopPlayback();
+    }
+    public bool EnableMarquee => config.Config.EnableChartNameMarquee;
+    private bool CanTransfer => IsPacks ? PackTransfersEnabled : TransfersEnabled;
+    [RelayCommand(CanExecute = nameof(CanTransfer), AllowConcurrentExecutions = true)]
     private Task PreviewAsync(TimingZoneChart chart) => player.TogglePreviewCommand.ExecuteAsync(chart);
 
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private string _message = "";
     [ObservableProperty] private string _hint = "";
     [ObservableProperty] private string _status = I18nService.Instance["Zone_Connecting"];
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(OpenTimingUploadCommand))]
-    private bool _uploadEnabled;
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(DownloadChartCommand), nameof(WithdrawCommand), nameof(PreviewCommand))]
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(DownloadChartCommand), nameof(PreviewCommand))]
     private bool _transfersEnabled;
     [ObservableProperty] private bool _isLoading;
+    [ObservableProperty] private bool _loadFailed;
+    [NotifyCanExecuteChangedFor(nameof(DownloadChartCommand), nameof(PreviewCommand))]
+    [NotifyPropertyChangedFor(nameof(ShowPackSearch), nameof(ShowPackBack))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowFilters), nameof(ShowPages))]
+    private bool _isPacks;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowFilters))]
+    private bool _filtersOpen;
+    [ObservableProperty] private bool _timingOnly;
+    [ObservableProperty] private bool _videoOnly;
+    [ObservableProperty] private bool _talkOnly;
+    [ObservableProperty] private bool _previewOnly;
+    [ObservableProperty] private string? _minLevel;
+    [ObservableProperty] private string? _maxLevel;
+    // The multiplayer feed uses a different index and retains its own page controls.
+    public bool ShowFilters => IsLobby && FiltersOpen;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasFilters), nameof(FilterLabel))]
+    private ZoneFilter _filter = ZoneFilter.Empty;
+
+    internal Task ApplyZoneFilterAsync(ZoneFilter filter)
+    {
+        Filter = filter;
+        return LoadAsync(1, SearchText?.Trim() ?? "");
+    }
+    public bool ShowPages => !IsPacks && TotalPages > 1;
+    public bool HasFilters => !IsLobby ? Filter.Active : TimingOnly || VideoOnly || TalkOnly || PreviewOnly ||
+                              !string.IsNullOrWhiteSpace(MinLevel) || !string.IsNullOrWhiteSpace(MaxLevel);
+    public string FilterLabel => I18nService.Instance[IsLobby && TotalPages > 1 ? "Zone_FilterPage" :
+        Filter.Active ? "Zone_Filtered" : "Zone_Filter"];
+    public string SortLabel => I18nService.Instance[TotalPages > 1 ? "Zone_SortPage" : "Chart_Sort"];
+    public string[] SortOptions { get; } = [I18nService.Instance["Chart_SortRecent"], I18nService.Instance["Chart_SortDownloads"],
+        I18nService.Instance["Chart_SortLikes"], I18nService.Instance["Chart_SortTitle"]];
+    [ObservableProperty] private int _sortIndex;
+    partial void OnSortIndexChanged(int value) => ApplyFilters();
     [ObservableProperty] private IList<TimingZoneChart> _charts = [];
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(PreviousCommand), nameof(NextCommand), nameof(FirstCommand), nameof(LastCommand))]
     private int _page = 1;
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(NextCommand), nameof(LastCommand))]
+    [NotifyPropertyChangedFor(nameof(ShowPages), nameof(FilterLabel), nameof(SortLabel))]
     private int _totalPages = 1;
+
+    [RelayCommand] private async Task ShowSinglesAsync()
+    {
+        if (!IsPacks) return;
+        IsPacks = false;
+        await LoadAsync(Page, _query);
+    }
+    [RelayCommand] private async Task ShowPacksAsync()
+    {
+        if (IsPacks) return;
+        IsPacks = true;
+        await RequestPacksAsync(null);
+    }
+    internal void ToggleLobbyFilters() => FiltersOpen = !FiltersOpen;
+    partial void OnIsPacksChanged(bool value)
+    {
+        player.StopPlayback();
+        if (!value) ClosePack();
+    }
+
+    partial void OnTimingOnlyChanged(bool value) => ApplyFilters();
+    partial void OnVideoOnlyChanged(bool value) => ApplyFilters();
+    partial void OnTalkOnlyChanged(bool value) => ApplyFilters();
+    partial void OnPreviewOnlyChanged(bool value) => ApplyFilters();
+    partial void OnMinLevelChanged(string? value) => ApplyFilters();
+    partial void OnMaxLevelChanged(string? value) => ApplyFilters();
+
+    [RelayCommand]
+    private void ResetFilters()
+    {
+        TimingOnly = VideoOnly = TalkOnly = PreviewOnly = false;
+        MinLevel = MaxLevel = null;
+    }
+
+    private static bool TryLevel(string value, out decimal level) =>
+        decimal.TryParse(value.Trim().Replace(',', '.'), NumberStyles.AllowDecimalPoint,
+            CultureInfo.InvariantCulture, out level);
+
+    private void ApplyFilters()
+    {
+        OnPropertyChanged(nameof(HasFilters));
+        if (_source is null) return;
+        var lower = 0m;
+        var upper = decimal.MaxValue;
+        var hasMin = !string.IsNullOrWhiteSpace(MinLevel);
+        var hasMax = !string.IsNullOrWhiteSpace(MaxLevel);
+        var valid = (!hasMin || TryLevel(MinLevel!, out lower)) &&
+                    (!hasMax || TryLevel(MaxLevel!, out upper)) && lower <= upper;
+
+        bool Matches(TimingZoneChart chart) =>
+            (!TimingOnly || chart.Features.HasTiming) &&
+            (!VideoOnly || chart.Features.HasVideo) &&
+            (!TalkOnly || chart.Features.HasTalk) &&
+            (!PreviewOnly || chart.HasPreview) &&
+            ((!hasMin && !hasMax) || chart.DifficultyLabels.Any(label =>
+                TryLevel(label.Trim().TrimEnd('+'), out var level) && level >= lower && level <= upper));
+
+        var visible = !IsLobby || !HasFilters ? _source : valid ? _source.Where(Matches).ToList() : [];
+        if (_source.Any(c => c.IsPlaying && !visible.Contains(c))) player.StopPlayback();
+        Charts = SortIndex switch
+        {
+            1 => visible.OrderByDescending(c => c.DownloadCount).ToList(),
+            2 => visible.OrderByDescending(c => c.LikesCount).ToList(),
+            3 => visible.OrderBy(c => c.Title, StringComparer.CurrentCultureIgnoreCase).ToList(),
+            _ => visible
+        };
+        var text = I18nService.Instance;
+        Message = !valid ? text["Zone_InvalidRange"] : Charts.Count > 0 ? ""
+            : HasFilters ? text["Zone_NoFiltered"] : _query.Length > 0 ? text["Zone_NoMatch"] : text["Zone_Empty"];
+        Hint = Charts.Count == 0 && !HasFilters && _query.Length == 0
+            ? text[_uploadEnabled ? "Zone_First" : "Zone_Coming"] : "";
+    }
 
     public Task InitializeAsync(CancellationToken ct)
     {
         TimingUploadPage.Uploaded -= OnUploaded;
         TimingUploadPage.Uploaded += OnUploaded;
-        TimingUploadPage.AccountChanged -= OnAccountChanged;
-        TimingUploadPage.AccountChanged += OnAccountChanged;
-        OnPropertyChanged(nameof(AccountLabel));
-        OnPropertyChanged(nameof(IsSignedIn));
         _pageToken = ct;
         SearchText = _query;
-        return LoadAsync(Page, _query);
+        return IsPacks ? RequestPacksAsync(null) : LoadAsync(Page, _query);
     }
 
     private void OnUploaded() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
     {
+        IsPacks = false;
+        Filter = ZoneFilter.Empty;
+        ResetFilters();
         SearchText = _query = "";
         Page = 1;
         if (!_pageToken.IsCancellationRequested)
             _ = LoadAsync(1, "");
     });
 
-    [RelayCommand(CanExecute = nameof(TransfersEnabled))]
-    private async Task WithdrawAsync(TimingZoneChart chart)
-    {
-        if (!chart.IsOwnUpload || (Avalonia.Application.Current?.ApplicationLifetime as
-                IClassicDesktopStyleApplicationLifetime)?.MainWindow is not MainWindow window)
-            return;
-        if (!await window.ShowConfirmMessageBoxAsync(string.Format(I18nService.Instance["Zone_AskRemove"], chart.Title)))
-            return;
-        try
-        {
-            await TimingZoneService.WithdrawAsync(chart);
-            notifications.ShowSuccess(I18nService.Instance["Zone_Removed"]);
-            if (!_pageToken.IsCancellationRequested) await RefreshAsync();
-        }
-        catch (Exception e) { notifications.ShowFailure(I18nService.Instance["Zone_DeleteFailed"], e.Message); }
-    }
 
     [RelayCommand]
     private Task SearchAsync() => LoadAsync(1, SearchText?.Trim() ?? "");
@@ -107,61 +198,75 @@ public sealed partial class TimingZoneViewModel(
     [RelayCommand]
     private Task RefreshAsync() => LoadAsync(Page, _query);
 
+    private Task ChangePageAsync(int page) => IsLoading ? Task.CompletedTask : LoadAsync(page, _query);
     private bool CanGoBack => Page > 1;
     private bool CanGoForward => Page < TotalPages;
 
     [RelayCommand(CanExecute = nameof(CanGoBack))]
-    private Task FirstAsync() => LoadAsync(1, _query);
+    private Task FirstAsync() => ChangePageAsync(1);
 
     [RelayCommand(CanExecute = nameof(CanGoForward))]
-    private Task LastAsync() => LoadAsync(TotalPages, _query);
+    private Task LastAsync() => ChangePageAsync(TotalPages);
 
     [RelayCommand(CanExecute = nameof(CanGoBack))]
-    private Task PreviousAsync() => LoadAsync(Page - 1, _query);
+    private Task PreviousAsync() => ChangePageAsync(Page - 1);
 
     [RelayCommand(CanExecute = nameof(CanGoForward))]
-    private Task NextAsync() => LoadAsync(Page + 1, _query);
+    private Task NextAsync() => ChangePageAsync(Page + 1);
 
-    private async Task LoadAsync(int page, string query)
+    private async Task LoadAsync(int page, string query, Task<TimingZoneService.ChartListing>? firstPage = null)
     {
         player.StopPlayback();
         _request?.Cancel();
         using var request = CancellationTokenSource.CreateLinkedTokenSource(_pageToken);
         _request = request;
+        LoadFailed = false;
+        // Keep the visible page and its scroll offset until the replacement is ready.
+        bool paging = page != Page && query == _query && _source != null;
         IsLoading = true;
-        Message = I18nService.Instance["Zone_Loading"];
-        Hint = "";
-        Charts = [];
+        if (!paging)
+        {
+            _source = null;
+            _query = query;
+            Message = I18nService.Instance["Zone_Loading"];
+            Hint = "";
+            Charts = [];
+        }
         try
         {
-            var result = await TimingZoneService.FetchAsync(page, query, request.Token);
-            if (page > result.totalPages)
+            Task<TimingZoneService.ChartListing> Fetch(int number) => IsLobby
+                ? TimingZoneService.FetchLobbyAsync(number, query, request.Token)
+                : TimingZoneService.FetchAsync(number, query, request.Token, Filter);
+            var result = firstPage == null ? await Fetch(page)
+                                           : await firstPage.WaitAsync(request.Token);
+            if (page > result.TotalPages)
             {
-                page = result.totalPages;
-                result = await TimingZoneService.FetchAsync(page, query, request.Token);
+                page = result.TotalPages;
+                result = await Fetch(page);
             }
             request.Token.ThrowIfCancellationRequested();
-            _query = query;
             Page = page;
-            TotalPages = result.totalPages;
-            TransfersEnabled = result.transfersEnabled;
-            UploadEnabled = TransfersEnabled && result.uploadEnabled;
-            Status = UploadEnabled ? I18nService.Instance["Zone_Status"]
+            TotalPages = result.TotalPages;
+            TransfersEnabled = result.TransfersEnabled;
+            _uploadEnabled = TransfersEnabled && result.UploadEnabled;
+            Status = _uploadEnabled ? I18nService.Instance["Zone_Status"]
                 : TransfersEnabled ? I18nService.Instance["Zone_OnlyDownload"]
                 : I18nService.Instance["Zone_ViewOnly"];
-            Charts = result.charts;
-            Message = Charts.Count > 0 ? "" : query.Length > 0
-                ? I18nService.Instance["Zone_NoMatch"]
-                : I18nService.Instance["Zone_Empty"];
-            if (Charts.Count == 0 && query.Length == 0)
-                Hint = UploadEnabled ? I18nService.Instance["Zone_First"] : I18nService.Instance["Zone_Coming"];
+            _source = result.Charts;
+            ApplyFilters();
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception e)
         {
             if (!request.IsCancellationRequested)
             {
-                UploadEnabled = TransfersEnabled = false;
+                if (paging)
+                {
+                    notifications.ShowFailure(I18nService.Instance["Zone_FailedLoad"], I18nService.Instance["Charts_Retry"]);
+                    return;
+                }
+                TransfersEnabled = false;
+                LoadFailed = true;
                 Status = I18nService.Instance["Zone_Offline"];
                 Message = e is InvalidOperationException ? e.Message : I18nService.Instance["Zone_FailedLoad"];
             }
@@ -176,18 +281,7 @@ public sealed partial class TimingZoneViewModel(
         }
     }
 
-    [RelayCommand(CanExecute = nameof(UploadEnabled))]
-    private void OpenTimingUpload()
-    {
-        try
-        {
-            var page = TimingUploadPage.Open();
-            Process.Start(new ProcessStartInfo(page) { UseShellExecute = true });
-        }
-        catch (Exception e) { notifications.ShowFailure(I18nService.Instance["Zone_OpenFailed"], e.Message); }
-    }
-
-    [RelayCommand(CanExecute = nameof(TransfersEnabled))]
+    [RelayCommand(CanExecute = nameof(CanTransfer))]
     private async Task DownloadChartAsync(TimingZoneChart chart)
     {
         var ct = _pageToken;
