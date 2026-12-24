@@ -272,9 +272,12 @@
                                                 <Button Classes="ModAction ModTitle" Command="{Binding ToggleExpandCommand}"
                                                         AutomationProperties.Name="{Binding Name}" ToolTip.Tip="{Binding Name}">
                                                     <Grid RowDefinitions="30,36">
-                                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" VerticalAlignment="Center">
-                                                            <PathIcon Classes="ExpandIndicator" Classes.Open="{Binding IsExpanded}"
-                                                                      Width="7" Height="12" Data="M8 5L15 12L8 19L6.6 17.6L12.2 12L6.6 6.4Z"/>
+                                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="3" VerticalAlignment="Center">
+                                                            <Panel Width="14" Height="14" VerticalAlignment="Center">
+                                                                <PathIcon Classes="ExpandIndicator" Classes.Open="{Binding IsExpanded}"
+                                                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                          Width="7" Height="12" Data="M8 5L15 12L8 19L6.6 17.6L12.2 12L6.6 6.4Z"/>
+                                                            </Panel>
                                                             <Panel Grid.Column="1">
                                                                 <TextBlock Classes="ModName" IsVisible="{Binding ShowNormalName}"
                                                                            helpers:TextBlockHelper.HighlightText="{Binding Name}"
