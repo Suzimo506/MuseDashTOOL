@@ -1,0 +1,53 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:i18n="using:MdModManager.Services" xmlns:controls="using:MdModManager.Views.Controls"
+        xmlns:models="using:MdModManager.Models" x:Class="MdModManager.Views.ModHistoryDialog"
+        Width="560" Height="510" CanResize="False" WindowStartupLocation="CenterOwner"
+        SystemDecorations="None" Background="Transparent" TransparencyLevelHint="Transparent"
+        Foreground="{DynamicResource ThemeTextMainBrush}" ShowInTaskbar="False">
+    <Window.Styles>
+        <StyleInclude Source="/Views/Controls/PromptStyles.axaml"/>
+    </Window.Styles>
+    <Border Classes="prompt">
+        <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="14">
+            <controls:PromptHeader/>
+            <Border Grid.Row="1" BorderBrush="{DynamicResource ShellDividerBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,14">
+                <StackPanel Spacing="6">
+                    <TextBlock Name="ModTitle" TextTrimming="CharacterEllipsis" FontWeight="Bold" FontSize="18"/>
+                    <TextBlock Name="Intro" Classes="body" MaxLines="3" TextTrimming="CharacterEllipsis" FontSize="13" LineHeight="20"/>
+                </StackPanel>
+            </Border>
+            <Panel Grid.Row="2">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl Name="Entries" Margin="0,0,10,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:ModRelease">
+                                <Grid ColumnDefinitions="18,*" ColumnSpacing="10">
+                                    <Border Width="2" Background="{DynamicResource ShellDividerBrush}" HorizontalAlignment="Center"/>
+                                    <Ellipse Width="10" Height="10" VerticalAlignment="Top" Margin="0,9,0,0" Fill="{DynamicResource CardTextSubBrush}"/>
+                                    <Ellipse Width="14" Height="14" VerticalAlignment="Top" Margin="0,7,0,0" Fill="{DynamicResource SvgIconBrush}" IsVisible="{Binding Current}"/>
+                                    <StackPanel Grid.Column="1" Spacing="8" Margin="0,0,0,23">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" MinHeight="28">
+                                            <TextBlock Text="{Binding DisplayVersion}" FontSize="17" FontWeight="Bold" FontFamily="Segoe UI" VerticalAlignment="Center"/>
+                                            <Border Grid.Column="1" CornerRadius="7" Padding="9,4" Background="{DynamicResource AccentSoftBrush}" HorizontalAlignment="Left" IsVisible="{Binding Current}">
+                                                <TextBlock Text="{Binding [Mod_CurrentRelease], Source={x:Static i18n:I18nService.Instance}}" FontSize="12" Foreground="{DynamicResource SvgIconBrush}"/>
+                                            </Border>
+                                            <TextBlock Grid.Column="2" Text="{Binding Date}" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource CardTextSubBrush}"/>
+                                        </Grid>
+                                        <SelectableTextBlock Text="{Binding Changes}" IsVisible="{Binding HasNotes}" FontSize="14" TextWrapping="Wrap" LineHeight="23"/>
+                                        <TextBlock Text="{Binding [Mod_NoChanges], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding !HasNotes}"
+                                                   FontSize="14" Foreground="{DynamicResource ThemeTextTertiaryBrush}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <controls:ActivitySpinner Name="Spinner" Height="25" Width="25" IsVisible="False"/>
+            </Panel>
+            <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <TextBlock Name="ErrorText" Classes="body" FontSize="13" VerticalAlignment="Center" IsVisible="False" Text="{Binding [Mod_HistoryFailed], Source={x:Static i18n:I18nService.Instance}}"/>
+                <Button Grid.Column="1" Name="More" Classes="action" IsVisible="False" Click="LoadMore"/>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

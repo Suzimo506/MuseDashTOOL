@@ -29,8 +29,7 @@
                                                 IsVisible="{Binding ShowZoneStats}" VerticalAlignment="Center"/>
                                 <Button Grid.Column="1" VerticalAlignment="Center" Classes="ChartAction download" IsEnabled="{Binding !DownloadFeedback.Busy}" Classes.busy="{Binding DownloadFeedback.Busy}"
                                     Classes.spinning="{Binding DownloadFeedback.Spinning}" AutomationProperties.Name="{Binding DownloadFeedback.Label}"
-                                    Command="{Binding $parent[controls:ZoneChartList].((vm:IZoneChartActions)DataContext).DownloadChartCommand}" CommandParameter="{Binding}"
-                                    ToolTip.Tip="{Binding [Zone_Limit], Source={x:Static i18n:I18nService.Instance}}">
+                                    Command="{Binding $parent[controls:ZoneChartList].((vm:IZoneChartActions)DataContext).DownloadChartCommand}" CommandParameter="{Binding}">
                                     <ContentControl Content="{Binding DownloadFeedback}" ContentTemplate="{StaticResource DownloadAction}"/>
                                 </Button>
                             </Grid>

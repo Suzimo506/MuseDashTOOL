@@ -5,11 +5,40 @@ using MdModManager.Models;
 using MdModManager.Services;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Text.Json;
 
 namespace MdModManager.ViewModels;
 
+public sealed record PackApplication(string Title, long PackUid, string Status, long Submitted, long? Decided, int Tracks, string? Reason)
+{
+    private static string Text(string key) => I18nService.Instance["Pack_" + key];
+    private static string Date(long value) => DateTimeOffset.FromUnixTimeSeconds(value).ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+    public bool Pending => Status == "pending";
+    public bool Returned => Status == "rejected";
+    public string State => Text(Pending ? PackUid > 0 ? "Updating" : "Reviewing" : Returned ? "Returned" : "Approved");
+    public string Details => string.Format(Text(PackUid > 0 ? "EditSummary" : "NewSummary"), Tracks, PackUid);
+    public string SubmittedAt => string.Format(Text("SubmittedAt"),Date(Submitted));
+    public string? DecidedAt => Decided is long at ? string.Format(Text("DecidedAt"),Date(at)) : null;
+    public string? Feedback => Returned ? (string.IsNullOrWhiteSpace(Reason) ? Text("NoReason") : Reason) : null;
+}
+
 public sealed partial class CreatorViewModel
 {
+    public sealed record PackReviewPage(long[] PackUids, PackApplication[] Reviews, int Page, int Pages, int Pending);
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPack))]
+    private bool _showPackHistory;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PackHistoryLabel), nameof(HasPackHistory),
+        nameof(PackApplications), nameof(HasReviewPages), nameof(ReviewPageLabel), nameof(ReviewPrev), nameof(ReviewNext), nameof(HasPublishedPacks))]
+    private PackReviewPage? _reviewPage;
+    public bool HasPackHistory => ReviewPage?.Reviews.Length > 0;
+    public bool HasPublishedPacks => ReviewPage?.PackUids.Length > 0;
+    public PackApplication[] PackApplications => ReviewPage?.Reviews ?? [];
+    public string PackHistoryLabel => ReviewPage is { Pending: > 0 } page
+        ? string.Format(PackText("WaitingCount"),page.Pending) : PackText("History");
+    public bool HasReviewPages => ReviewPage?.Pages > 1;
+    public bool ReviewPrev => ReviewPage?.Page > 1;
+    public bool ReviewNext => ReviewPage?.Page < ReviewPage?.Pages;
+    public string ReviewPageLabel => $"{ReviewPage?.Page} / {ReviewPage?.Pages}";
     private long[] _packIds = [];
     private byte[]? _art;
     private IList<TimingZoneChart> _original = [];
@@ -24,7 +53,7 @@ public sealed partial class CreatorViewModel
     [ObservableProperty] private IReadOnlyList<ZonePackCard> _maintained = [];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPack), nameof(HasSeries))]
     private ZonePackCard? _activePack;
-    public bool HasPack => ActivePack != null;
+    public bool HasPack => ActivePack != null && !ShowPackHistory;
     public bool HasSeries => ActivePack?.Series is { Length: > 0 };
     [ObservableProperty] private string _trackQuery = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(DisplaySongs))] private IReadOnlyList<TimingZoneChart> _foundTracks = [];
@@ -47,6 +76,8 @@ public sealed partial class CreatorViewModel
 
     private void ClearPacks()
     {
+        ReviewPage = null;
+        ShowPackHistory = false;
         _tracksRequest?.Cancel();
         _tracksRequest = null;
         LoadingTracks = TracksFailed = false;
@@ -57,16 +88,41 @@ public sealed partial class CreatorViewModel
         ResetPack();
     }
 
-    private async Task ReadPacksAsync(long? selected = null)
+    private async Task ReadPacksAsync(long? selected = null, int page = 1, bool refresh = false)
     {
         var session = TimingUploadPage.SessionVersion;
-        var entries = _packIds.Length == 0 ? [] : await TimingZoneService.FetchPacksAsync(_life.Token, refresh: !Public);
+        if (Managing && !Public)
+        {
+            var data = await TimingZoneService.AccountListAsync(ZoneList.Packs,new { assets = "packReviews", page },"reviews",_life.Token,refresh);
+            if (_disposed || !PacksSelected || !Managing || session != TimingUploadPage.SessionVersion) return;
+            ReviewPage = data.Deserialize<PackReviewPage>(JsonSerializerOptions.Web) ?? throw new InvalidDataException();
+            _packIds = ReviewPage.PackUids;
+            if (!HasPackHistory) ShowPackHistory = false;
+            else if (_packIds.Length == 0) ShowPackHistory = true;
+            if (ShowPackHistory) return;
+        }
+        var entries = _packIds.Length == 0 ? [] : await TimingZoneService.FetchPacksAsync(_life.Token,refresh);
+        if (!refresh && !Public && _packIds.Any(id => !entries.Any(p => p.PackUid == id)))
+            entries = await TimingZoneService.FetchPacksAsync(_life.Token,refresh:true);
         if (_disposed || !PacksSelected || (!Public && session != TimingUploadPage.SessionVersion)) return;
         Maintained = entries.Where(p => _packIds.Contains(p.PackUid)).Select(p => new ZonePackCard([p])).ToList();
         var first = Maintained.FirstOrDefault(p => p.Uid == selected) ?? Maintained.FirstOrDefault();
-        if (first != null) _ = SelectPackAsync(first);
+        if (first != null) _ = SelectPackAsync(first,refresh);
+        else if (HasPackHistory) ShowPackHistory = true;
         else { ClearPacks(); Status = PackText("Empty"); }
     }
+
+    [RelayCommand]
+    private Task PackSectionAsync(string section) => RunAsync(async () =>
+    {
+        if (!Managing || Public || !PacksSelected || TrackEditor != null) return;
+        if (Dirty) { Status = PackText("Dirty"); return; }
+        if (section == "live" && _packIds.Length == 0) { Status = PackText("Empty"); return; }
+        ShowPackHistory = section switch { "history" => true, "live" => false, _ => ShowPackHistory };
+        var page = section switch { "prev" => (ReviewPage?.Page ?? 1) - 1,
+            "next" => (ReviewPage?.Page ?? 1) + 1, _ => 1 };
+        await ReadPacksAsync(ActivePack?.Uid, Math.Max(1,page),section == "refresh");
+    });
 
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task PickPackAsync(ZonePackCard item)
@@ -74,10 +130,10 @@ public sealed partial class CreatorViewModel
         if (_disposed || Busy || ShowLogin || !PacksSelected || TrackEditor != null ||
             !Maintained.Contains(item) || (item == ActivePack && !TracksFailed)) return Task.CompletedTask;
         if (Dirty) { Status = PackText("Dirty"); return Task.CompletedTask; }
-        return SelectPackAsync(item);
+        return SelectPackAsync(item,TracksFailed);
     }
 
-    private async Task SelectPackAsync(ZonePackCard item)
+    private async Task SelectPackAsync(ZonePackCard item, bool refresh = false)
     {
         _tracksRequest?.Cancel();
         using var request = CancellationTokenSource.CreateLinkedTokenSource(_life.Token);
@@ -92,7 +148,7 @@ public sealed partial class CreatorViewModel
         ResetPack();
         try
         {
-            var list = await TimingZoneService.FetchPackTracksAsync(item.Uid, request.Token);
+            var list = await TimingZoneService.FetchPackTracksAsync(item.Uid, request.Token,item.Version,refresh);
             if (request.IsCancellationRequested || request != _tracksRequest || !PacksSelected) return;
             if (!Public && session != TimingUploadPage.SessionVersion) { ClearPacks(); return; }
             _original = list.Charts;
@@ -117,7 +173,7 @@ public sealed partial class CreatorViewModel
     internal TimingZoneChart? AddedTrack { get; set; }
 
     internal bool CanOpenTrackUpload => !_disposed && !Busy && Managing && !Public && Login.Ready &&
-        PacksSelected && !LoadingTracks && !TracksFailed && TrackEditor == null && ActivePack != null &&
+        PacksSelected && !LoadingTracks && !TracksFailed && TrackEditor == null && HasPack &&
         _editSession == TimingUploadPage.SessionVersion;
 
     [RelayCommand]
@@ -132,7 +188,11 @@ public sealed partial class CreatorViewModel
         {
             CloseTrackEditor();
             if (_disposed || pack != ActivePack || !PacksSelected || _editSession != TimingUploadPage.SessionVersion) return;
-            if (song != null) AppendTrack(song);
+            if (song != null)
+            {
+                if (PackSongs.Any(c => c.Uid == song.Uid)) { Status = PackText("Duplicate"); return; }
+                AppendTrack(song);
+            }
             if (message != null) Status = message;
         }, Portrait, file);
     }
@@ -269,6 +329,8 @@ public sealed partial class CreatorViewModel
         if (pending)
         {
             ResetPack();
+            ShowPackHistory = true;
+            await ReadPacksAsync(pack.Uid);
             Status = PackText("PendingEdit");
             return;
         }

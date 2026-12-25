@@ -34,12 +34,15 @@ public sealed record SocialNotice(string Kind, string Name, string Title, string
     public bool IsFollow => Kind is "Follow" or "follow";
     public bool IsRole => Kind is "roleGranted" or "roleRevoked";
     public bool IsSingleLine => IsFollow || IsRole;
-    public string Heading => Kind == "reportResult" ? SocialViewModel.L(CommentId > 0 ? "commentResult" : "chartResult") + $"  #{Report}"
+    public string Heading => Kind == "reviewApproved" ? SocialViewModel.L("approved_" + Resource)
+        : Kind == "reviewReturn" ? SocialViewModel.L("returned_" + Resource)
+        : Kind == "reportResult" ? SocialViewModel.L(CommentId > 0 ? "commentResult" : "chartResult") + $"  #{Report}"
         : IsFollow ? string.Format(SocialViewModel.L("NewFollower"), Name)
         : IsRole ? string.Format(SocialViewModel.L(Kind), I18nService.Instance["Manage_" + Role])
         : Name;
     public AvatarRef? Face => Profile is { Length: 32 } ? new AvatarRef(Profile, 0, Portrait) : null;
     public string Summary => IsSingleLine ? ""
+        : Kind is "reviewReturn" or "reviewApproved" ? Title
         : Kind == "reportResult" ? SocialViewModel.L("result_" + Outcome) + "  ·  " + Title +
             (CommentId > 0 ? $"  ·  #{CommentId}" : "")
         : SocialViewModel.L(Kind == "transfer" ? "transfer_" + Resource : Kind) + "  " + Title;
@@ -110,6 +113,8 @@ public sealed partial class SocialViewModel : ObservableObject
     private void SetUnread(int count)
     {
         if (Unread == count) return;
+        // A notification can signal a completed review or a transfer to this account.
+        if (count > Unread) ZoneListCache.Clear(ZoneList.Assets,ZoneList.Packs,ZoneList.Mods,ZoneList.Replays,ZoneList.Tracks);
         _badgeRevision++;
         Unread = count;
         if (InboxActive && !Busy) _ = ReloadAsync();
@@ -265,6 +270,7 @@ public sealed partial class SocialViewModel : ObservableObject
     {
         _firstPages.Clear();
         await TimingUploadPage.SocialAsync<Relationship>(new { social="relation", @ref=person.Ref, follow=!person.Active },ct);
+        ZoneListCache.Clear(ZoneList.Assets,ZoneList.Authors);
         ExploreRanking.NotifyChanged();
         ct.ThrowIfCancellationRequested();
         if (SessionChanged()) return;

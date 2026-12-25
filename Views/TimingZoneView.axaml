@@ -29,8 +29,10 @@
         </Style>
         <Style Selector="Button.packCard">
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
-            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Margin" Value="5,4,5,8"/>
+        </Style>
+        <Style Selector="Button.packCard, Button.packMaintainer">
+            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <ControlTemplate>
                     <ContentPresenter HorizontalContentAlignment="Stretch" Content="{TemplateBinding Content}"
@@ -40,6 +42,30 @@
         </Style>
         <Style Selector="Button.packCard:focus-visible Border.Card">
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
+        </Style>
+        <Style Selector="Button.packMaintainer:disabled">
+            <Setter Property="Cursor" Value="Arrow"/>
+        </Style>
+        <Style Selector="Button.packMaintainer Border.maintainerAvatar">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}"/>
+        </Style>
+        <Style Selector="Button.packMaintainer.motion Border.maintainerAvatar">
+            <Setter Property="RenderTransform" Value="scale(1)"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.14"/>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16" Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.packMaintainer:not(:disabled):pointerover Border.maintainerAvatar, Button.packMaintainer:focus-visible Border.maintainerAvatar">
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
+        </Style>
+        <Style Selector="Button.packMaintainer.motion:not(:disabled):pointerover Border.maintainerAvatar">
+            <Setter Property="RenderTransform" Value="scale(1.06)"/>
+        </Style>
+        <Style Selector="Button.packMaintainer.motion:pressed Border.maintainerAvatar">
+            <Setter Property="RenderTransform" Value="scale(0.97)"/>
         </Style>
     </UserControl.Styles>
     <Panel>
@@ -171,21 +197,30 @@
                 <Panel>
                 <Border CornerRadius="14" ClipToBounds="True"><controls:PackBackground DataContext="{Binding CurrentPack}"/></Border>
                 <Grid Margin="14,8" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="14">
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal" Spacing="12" Margin="8,0,9,0">
+                    <Button Grid.Column="1" Classes="packMaintainer" Classes.motion="{x:Static views:SponsorMotion.MotionEnabled}"
+                            Click="OpenMaintainer" VerticalAlignment="Center" Margin="0,0,3,0"
+                            IsEnabled="{Binding CurrentPack.Portrait, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            AutomationProperties.Name="{Binding CurrentPack.Maintainer}">
+                    <Border Background="Transparent" Padding="16,6,6,6">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
                       <StackPanel VerticalAlignment="Center" Spacing="5">
                         <TextBlock Text="{Binding [Pack_Maintainer], Source={x:Static i18n:I18nService.Instance}}" Foreground="#DFCBD6" FontSize="12" HorizontalAlignment="Right"/>
-                        <TextBlock Text="{Binding CurrentPack.Maintainer}" FontWeight="Bold" Foreground="#FFFFF9" FontSize="17" HorizontalAlignment="Right"/>
+                        <TextBlock Classes="maintainerName" Text="{Binding CurrentPack.Maintainer}" FontWeight="Bold" Foreground="#FFFFF9" FontSize="17" HorizontalAlignment="Right"/>
                         <TextBlock IsVisible="{Binding PackViewOnly}" Text="{Binding [Zone_ViewOnly], Source={x:Static i18n:I18nService.Instance}}" Classes="DetailLabel" Foreground="#EBE1EB" MaxWidth="170" TextWrapping="Wrap"/>
                       </StackPanel>
-                      <Border Width="54" Height="54" ClipToBounds="True" CornerRadius="27" BorderThickness="2"
-                              BorderBrush="{DynamicResource AccentBorderBrush}" Background="{DynamicResource AccentSoftBrush}" BoxShadow="0 3 9 #60000000">
+                      <Border Classes="maintainerAvatar" Width="54" Height="54" CornerRadius="27" BorderThickness="2"
+                              Background="{DynamicResource AccentSoftBrush}" BoxShadow="0 3 9 #60000000">
+                          <Border ClipToBounds="True" CornerRadius="25">
                           <Panel>
                               <TextBlock Text="{Binding CurrentPack.Initial}" Foreground="White" FontSize="23" FontWeight="Bold"
                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
                               <controls:CommunityAvatar Portrait="{Binding CurrentPack.Portrait}" Stretch="UniformToFill"/>
                           </Panel>
+                          </Border>
                       </Border>
                     </StackPanel>
+                    </Border>
+                    </Button>
                     <Grid ColumnDefinitions="132,*" ColumnSpacing="10" VerticalAlignment="Center" ZIndex="1">
                         <Panel Width="110" Height="102" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <controls:PackStack x:Name="PackArtwork" DataContext="{Binding CurrentPack}"/>

@@ -49,6 +49,7 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
             maxLength: 30, watermark: L("AddSignature"), confirmLabel: I18nService.Instance["Draft_Save"]);
         if (input == null || input == Signature || _disposed || !Login.Ready || session != TimingUploadPage.SessionVersion) return;
         var result = await TimingUploadPage.MailAsync("permissions", new { assets = "signature", signature = input }, _life.Token);
+        ZoneListCache.Clear(ZoneList.Assets,ZoneList.Authors);
         if (_disposed || session != TimingUploadPage.SessionVersion) return;
         if (!result.TryGetProperty("signature", out var saved) || saved.GetString() is not string text)
             throw new InvalidDataException(L("Failed"));
@@ -77,6 +78,7 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
             try
             {
                 var saved = await TimingZoneService.SaveBannerAsync(image, session, _life.Token);
+                ZoneListCache.Clear(ZoneList.Assets,ZoneList.Authors);
                 if (_disposed || !Login.Ready || session != TimingUploadPage.SessionVersion) return;
                 Banner = saved.Banner.Length == 0 ? null : saved with { IsOwner = true };
                 BannerNotice = L(image == null ? "BannerRemoved" : "BannerSaved");
@@ -116,6 +118,7 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
             return;
         }
         if (_disposed || !Login.Ready || session != TimingUploadPage.SessionVersion) return;
+        ZoneListCache.Clear();
         if (!result.TryGetProperty("profile", out var profile) || profile.GetString() is not { Length: 32 } reference ||
             !result.TryGetProperty("portrait", out var version) || version.GetString() is not { Length: > 0 } name)
             throw new InvalidOperationException(L("AvatarFailed"));
@@ -142,7 +145,11 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
             ? new { social = "relation", chart = _anchor?.Id, profile = _profile, follow = !FollowingAuthor }
             : new { social = "relation", chart = _anchor?.Id, profile = _profile };
         var state = await TimingUploadPage.SocialAsync<Relationship>(body, _life.Token);
-        if (toggle) ExploreRanking.NotifyChanged();
+        if (toggle)
+        {
+            ZoneListCache.Clear(ZoneList.Assets,ZoneList.Authors);
+            ExploreRanking.NotifyChanged();
+        }
         Self = state.Self;
         FollowingAuthor = state.Active;
         Following = state.Following;
@@ -207,6 +214,7 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
         try
         {
             var data = await TimingUploadPage.MailAsync("permissions", new { assets = "visibility", kind, show }, _life.Token);
+            ZoneListCache.Clear(ZoneList.Assets,ZoneList.Authors);
             if (_disposed || session != TimingUploadPage.SessionVersion || !Login.Ready) return;
             var settings = data.GetProperty("visibility").Deserialize<TimingZoneService.ProfileVisibility>(JsonSerializerOptions.Web);
             ApplyVisibility(settings ?? throw new InvalidDataException());
@@ -251,6 +259,7 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
         {
             assets = "rating", kind, show, game = game?.ToLowerInvariant(), score
         }, _life.Token);
+        ZoneListCache.Clear(ZoneList.Assets,ZoneList.Authors);
         if (!data.TryGetProperty("ratings", out var ratings)) throw new InvalidOperationException(L("NotReady"));
         ApplyRatings(ratings.Deserialize<TimingZoneService.Ratings>(JsonSerializerOptions.Web));
     });
@@ -343,7 +352,7 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
     partial void OnCategoryChanged(string value)
     {
         if (value != "Chart") StopPreview();
-        if (!PacksSelected && (ActivePack != null || Maintained.Count != 0)) ClearPacks();
+        if (!PacksSelected && (ActivePack != null || Maintained.Count != 0 || ReviewPage != null || ShowPackHistory)) ClearPacks();
         Status = "";
         SharedReplays?.Dispose();
         SharedReplays = ReplaysSelected ? new ReplayHubViewModel
@@ -360,10 +369,16 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
         if (Works.Any(c => c.IsPlaying))
             Ioc.Default.GetRequiredService<ChartDownloadViewModel>().StopPlayback();
     }
-    public Task ReloadAsync() => Interests is { } profile ? RefreshInterestsAsync(profile) :
-        PacksSelected ? (Dirty ? Task.CompletedTask : RunAsync(() => ReadPacksAsync(ActivePack?.Uid))) :
-        ModsSelected ? RunAsync(ReadModsAsync) : ReplaysSelected && SharedReplays != null ?
-        SharedReplays.RefreshCommand.ExecuteAsync(null) : LoadAsync(_page);
+    public Task ReloadAsync(bool refresh = true)
+    {
+        if (Interests is { } profile) return RefreshInterestsAsync(profile);
+        if (PacksSelected) return Dirty ? Task.CompletedTask :
+            RunAsync(() => ReadPacksAsync(ActivePack?.Uid,ReviewPage?.Page ?? 1,refresh));
+        if (ReplaysSelected && SharedReplays != null)
+            return refresh ? SharedReplays.RefreshCommand.ExecuteAsync(null) : SharedReplays.OpenAsync();
+        if (refresh) ZoneListCache.Clear(ModsSelected ? ZoneList.Mods : Public ? ZoneList.Authors : ZoneList.Assets);
+        return ModsSelected ? RunAsync(ReadModsAsync) : LoadAsync(_page);
+    }
     [RelayCommand] private Task FindAsync() { _query = Search.Trim(); return LoadAsync(1); }
     [RelayCommand] private Task SortAsync()
     {

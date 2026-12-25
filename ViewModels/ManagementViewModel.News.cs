@@ -17,10 +17,41 @@ public sealed partial class ManagementViewModel
     [ObservableProperty] private bool _editingNews;
     [ObservableProperty] private bool _newPost;
     private string _editingId = "";
-    [ObservableProperty] private string _draftTitle = "";
-    [ObservableProperty] private string _draftContent = "";
-    [ObservableProperty] private string _draftTitleEn = "";
-    [ObservableProperty] private string _draftContentEn = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PreviewTitle), nameof(TitleMeter))]
+    private string _draftTitle = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PreviewContent), nameof(BodyMeter))]
+    private string _draftContent = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PreviewTitle), nameof(TitleMeter))]
+    private string _draftTitleEn = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PreviewContent), nameof(BodyMeter))]
+    private string _draftContentEn = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PreviewTitle), nameof(PreviewContent), nameof(TitleMeter), nameof(BodyMeter))]
+    private bool _englishDraft;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPlacement), nameof(PreviewScene), nameof(BothChannels), nameof(ShowPopup))]
+    private bool _draftCarousel = true;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPlacement), nameof(PreviewScene), nameof(BothChannels), nameof(ShowPopup))]
+    private bool _draftNotice;
+
+    public bool HasPlacement => DraftCarousel || DraftNotice;
+    public int PreviewScene => DraftNotice ? 8 : 7;
+    public bool BothChannels => DraftCarousel && DraftNotice;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowPopup))]
+    private bool _popupPreview;
+    public bool ShowPopup => DraftNotice && (!DraftCarousel || PopupPreview);
+    partial void OnDraftNoticeChanged(bool value) => PopupPreview = false;
+    partial void OnDraftCarouselChanged(bool value) => PopupPreview = false;
+    [RelayCommand] private void PreviewChannel(string channel) => PopupPreview = channel == "popup";
+    public string TitleMeter => $"{(EnglishDraft ? DraftTitleEn : DraftTitle)?.Length ?? 0} / 60";
+    public string BodyMeter => $"{(EnglishDraft ? DraftContentEn : DraftContent)?.Length ?? 0} / 1200";
+    public string PreviewTitle => PreviewText(DraftTitle, DraftTitleEn, "newsPreviewTitle");
+    public string PreviewContent => PreviewText(DraftContent, DraftContentEn, "newsPreviewBody");
+    private string PreviewText(string text, string translation, string fallback)
+    {
+        var value = EnglishDraft && !string.IsNullOrWhiteSpace(translation) ? translation : text;
+        return string.IsNullOrWhiteSpace(value) ? L(fallback) : value.Trim();
+    }
+
+    [RelayCommand] private void NewsLanguage(string language) => EnglishDraft = language == "en";
     [ObservableProperty] private string? _publishedImage;
     [ObservableProperty] private Bitmap? _draftImage;
     [ObservableProperty] private bool _hasArt;
@@ -43,6 +74,9 @@ public sealed partial class ManagementViewModel
         Status = "";
         NewPost = post == null;
         _editingId = story.Id;
+        EnglishDraft = PopupPreview = false;
+        DraftCarousel = story.Carousel;
+        DraftNotice = story.Notice;
         DraftTitle = story.Title;
         DraftContent = story.Content;
         DraftTitleEn = story.TitleEn;
@@ -131,18 +165,21 @@ public sealed partial class ManagementViewModel
         if (!News || !Super || !EditingNews || Window is not { } window) return;
         var story = new NewsInfo
         {
+            Carousel = DraftCarousel, Notice = DraftNotice,
             Id = _editingId, Revision = _revision, Title = (DraftTitle ?? "").Trim(), Content = (DraftContent ?? "").Trim(),
             TitleEn = (DraftTitleEn ?? "").Trim(), ContentEn = (DraftContentEn ?? "").Trim()
         };
+        if (!HasPlacement) { Status = L("newsChooseChannel"); return; }
         if (story.Title.Length == 0 || story.Content.Length == 0)
         {
+            EnglishDraft = false;
             Status = L("newsRequired");
             return;
         }
         var confirm = L(NewPost ? "newsConfirm" : "newsSaveConfirm");
-        if (!await window.ShowConfirmMessageBoxAsync($"{confirm}\n{story.Title}")) return;
+        if (!await window.ShowConfirmMessageBoxAsync($"{confirm}\n{story.Title}\n{story.Placement}")) return;
         CheckSession();
-        await TimingZoneService.PublishNewsAsync(story, _image, _removeImage, ct);
+        await TimingZoneService.PublishNewsAsync(story, story.Carousel ? _image : null, _removeImage, ct);
         CheckSession();
         CloseNewsEditor();
         try { await LoadNewsAsync(ct); }

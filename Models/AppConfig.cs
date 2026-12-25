@@ -68,7 +68,7 @@ public class AppConfig
     /// <summary>启动游戏时隐藏控制台</summary>
     public bool HideConsoleOnLaunch { get; set; } = false;
 
-    // 旧配置没有确认版本，升级后也会显示须知
+    // 已确认的须知修订号，独立于客户端版本。
     public string AcknowledgedNoticeVersion { get; set; } = "";
 
     /// <summary>已屏蔽（不再显示）的公告 ID 列表</summary>
@@ -140,6 +140,9 @@ public class EnsembleLobbyNodeConfig
 
 public class NoticeInfo
 {
+    [JsonPropertyName("carousel")]
+    public bool Carousel { get; set; } = true;
+
     [JsonPropertyName("image_url")]
     public string? ImageUrl { get; set; }
 

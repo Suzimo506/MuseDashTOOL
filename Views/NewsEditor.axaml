@@ -1,0 +1,182 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MdModManager.ViewModels" xmlns:i18n="using:MdModManager.Services"
+             xmlns:controls="using:MdModManager.Views.Controls" xmlns:views="using:MdModManager.Views"
+             x:Class="MdModManager.Views.NewsEditor" x:DataType="vm:ManagementViewModel">
+    <UserControl.Styles>
+        <StyleInclude Source="/Views/Controls/SettingsSwitch.axaml"/>
+        <Style Selector="Border.newsBlock">
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ShellDividerBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Padding" Value="18,16"/>
+        </Style>
+        <Style Selector="Button.UploadAction.language">
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="Padding" Value="12,4"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource CardTextSubBrush}"/>
+            <Setter Property="CornerRadius" Value="7"/>
+        </Style>
+        <Style Selector="Button.UploadAction.language.selected">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.field">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="15"/>
+        </Style>
+        <Style Selector="TextBox.message">
+            <Setter Property="AcceptsReturn" Value="True"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="VerticalContentAlignment" Value="Top"/>
+            <Setter Property="MinHeight" Value="225"/>
+            <Setter Property="MaxHeight" Value="360"/>
+            <Setter Property="Padding" Value="13,11"/>
+            <Setter Property="LineHeight" Value="23"/>
+        </Style>
+    </UserControl.Styles>
+    <Grid RowDefinitions="Auto,Auto,*">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Margin="0,0,0,16">
+            <Button Classes="UploadAction" Command="{Binding CancelNewsCommand}" ToolTip.Tip="{Binding [Manage_newsBack], Source={x:Static i18n:I18nService.Instance}}" AutomationProperties.Name="{Binding [Manage_newsBack], Source={x:Static i18n:I18nService.Instance}}"
+                    Width="40" Height="40" Padding="0">
+                <PathIcon Width="17" Height="17" Foreground="{Binding $parent[Button].Foreground}" Data="M20 11H7.83L13.42 5.41 12 4 4 12 12 20 13.42 18.59 7.83 13H20Z"/>
+            </Button>
+            <TextBlock Grid.Column="1" Text="{Binding [Manage_newsNew], Source={x:Static i18n:I18nService.Instance}}" FontSize="23" FontWeight="Bold" VerticalAlignment="Center" IsVisible="{Binding NewPost}"/>
+            <TextBlock Grid.Column="1" Text="{Binding [Manage_newsEditing], Source={x:Static i18n:I18nService.Instance}}" FontSize="23" FontWeight="Bold" VerticalAlignment="Center" IsVisible="{Binding !NewPost}"/>
+            <Button Grid.Column="2" Classes="UploadAction Primary unavailable" Padding="20,9" IsEnabled="{Binding HasPlacement}" Command="{Binding PublishNewsCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <PathIcon Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" Data="M2 21L23 12 2 3 2 10 17 12 2 14Z"/>
+                    <TextBlock Text="{Binding [Manage_newsPublish], Source={x:Static i18n:I18nService.Instance}}" Foreground="{Binding $parent[Button].Foreground}" IsVisible="{Binding NewPost}"/>
+                    <TextBlock Text="{Binding [Manage_newsSave], Source={x:Static i18n:I18nService.Instance}}" Foreground="{Binding $parent[Button].Foreground}" IsVisible="{Binding !NewPost}"/>
+                </StackPanel>
+            </Button>
+        </Grid>
+        <TextBlock Grid.Row="1" Margin="2,0,0,12" Foreground="{DynamicResource SvgIconBrush}" Text="{Binding Status}"
+                   IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" controls:ListPosition.ResetOn="{Binding EditingNews}">
+            <Grid ColumnDefinitions="11*,9*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="16" VerticalAlignment="Top">
+                <Border Name="Article" Classes="newsBlock" Padding="20,16,20,20">
+                    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBlock Classes="Heading" Text="{Binding [Manage_newsWrite], Source={x:Static i18n:I18nService.Instance}}" VerticalAlignment="Center"/>
+                            <Border Grid.Column="1" Background="{DynamicResource ControlBgBrush}" CornerRadius="10" Padding="3">
+                                <StackPanel Orientation="Horizontal" Spacing="2">
+                                    <Button Classes="UploadAction language" Classes.selected="{Binding !EnglishDraft}" Command="{Binding NewsLanguageCommand}" CommandParameter="zh" Content="{Binding [Manage_newsChinese], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    <Button Classes="UploadAction language" Classes.selected="{Binding EnglishDraft}" Command="{Binding NewsLanguageCommand}" CommandParameter="en" Content="{Binding [Manage_newsEnglish], Source={x:Static i18n:I18nService.Instance}}"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                        <TextBlock Grid.Row="1" Classes="Sub" Margin="0,10,0,0" IsVisible="{Binding EnglishDraft}" Text="{Binding [Manage_newsEn], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,18,0,8">
+                            <TextBlock Classes="field" Text="{Binding [Manage_newsTitle], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <TextBlock Grid.Column="1" Classes="Sub" Text="{Binding TitleMeter}"/>
+                        </Grid>
+                        <Panel Grid.Row="3">
+                            <TextBox IsVisible="{Binding !EnglishDraft}" Watermark="{Binding [Manage_newsTitleHint], Source={x:Static i18n:I18nService.Instance}}" MaxLength="60" Text="{Binding DraftTitle}"/>
+                            <TextBox IsVisible="{Binding EnglishDraft}" Watermark="Title" MaxLength="60" Text="{Binding DraftTitleEn}"/>
+                        </Panel>
+                        <Grid Grid.Row="4" ColumnDefinitions="*,Auto" Margin="0,18,0,8">
+                            <TextBlock Classes="field" Text="{Binding [Manage_newsBody], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <TextBlock Grid.Column="1" Classes="Sub" Text="{Binding BodyMeter}"/>
+                        </Grid>
+                        <Panel Grid.Row="5">
+                            <TextBox Classes="message" IsVisible="{Binding !EnglishDraft}" Watermark="{Binding [Manage_newsBodyHint], Source={x:Static i18n:I18nService.Instance}}" MaxLength="1200" Text="{Binding DraftContent}"/>
+                            <TextBox Classes="message" IsVisible="{Binding EnglishDraft}" Watermark="Message" MaxLength="1200" Text="{Binding DraftContentEn}"/>
+                        </Panel>
+                    </Grid>
+                </Border>
+                <StackPanel Name="Options" Grid.Column="1" Spacing="14">
+                    <Border Classes="newsBlock">
+                        <StackPanel Spacing="11">
+                            <TextBlock Classes="Heading" Text="{Binding [Manage_newsChannels], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                <PathIcon Width="21" Height="21" Foreground="{DynamicResource SvgIconBrush}" Data="M3 5H21V19H3Z M5 7V17H19V7Z M0 7H2V17H0Z M22 7H24V17H22Z"/>
+                                <StackPanel Grid.Column="1" Spacing="2">
+                                    <TextBlock Classes="field" Text="{Binding [Manage_newsCarousel], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    <TextBlock Classes="Sub" Text="{Binding [Manage_newsCarouselHint], Source={x:Static i18n:I18nService.Instance}}"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="2" Classes="Switch" VerticalAlignment="Center" IsChecked="{Binding DraftCarousel}" AutomationProperties.Name="{Binding [Manage_newsCarousel], Source={x:Static i18n:I18nService.Instance}}"/>
+                            </Grid>
+                            <Border Height="1" Background="{DynamicResource ShellDividerBrush}"/>
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                <PathIcon Width="21" Height="21" Foreground="{DynamicResource SvgIconBrush}" Data="M12 2A2 2 0 0 0 10 4V4.35Q5 6 5 12V15L3 17V19H21V17L19 15V12Q19 6 14 4.35V4A2 2 0 0 0 12 2Z M12 6Q17 6 17 12V16L18 17H6L7 16V12Q7 6 12 6Z M10 20H14A2 2 0 0 1 10 20Z"/>
+                                <StackPanel Grid.Column="1" Spacing="2">
+                                    <TextBlock Classes="field" Text="{Binding [Manage_newsPopup], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    <TextBlock Classes="Sub" Text="{Binding [Manage_newsPopupHint], Source={x:Static i18n:I18nService.Instance}}"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="2" Classes="Switch" VerticalAlignment="Center" IsChecked="{Binding DraftNotice}" AutomationProperties.Name="{Binding [Manage_newsPopup], Source={x:Static i18n:I18nService.Instance}}"/>
+                            </Grid>
+                            <TextBlock Classes="Sub" Foreground="{DynamicResource SvgIconBrush}" Text="{Binding [Manage_newsChooseChannel], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding !HasPlacement}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="newsBlock" IsVisible="{Binding HasPlacement}">
+                        <StackPanel Spacing="11">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                                <Panel IsVisible="{Binding !BothChannels}" VerticalAlignment="Center">
+                                    <TextBlock Classes="Heading" Text="{Binding [Manage_newsPreview], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding !ShowPopup}"/>
+                                    <TextBlock Classes="Heading" Text="{Binding [Manage_newsPopupPreview], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding ShowPopup}"/>
+                                </Panel>
+                                <Border IsVisible="{Binding BothChannels}" HorizontalAlignment="Left" Background="{DynamicResource ControlBgBrush}" Padding="3" CornerRadius="10">
+                                    <StackPanel Orientation="Horizontal" Spacing="2">
+                                        <Button Classes="UploadAction language" Classes.selected="{Binding !ShowPopup}" Padding="9,4" Command="{Binding PreviewChannelCommand}" CommandParameter="home" Content="{Binding [Manage_newsTabHome], Source={x:Static i18n:I18nService.Instance}}"/>
+                                        <Button Classes="UploadAction language" Classes.selected="{Binding ShowPopup}" Padding="9,4" Command="{Binding PreviewChannelCommand}" CommandParameter="popup" Content="{Binding [Manage_newsTabPopup], Source={x:Static i18n:I18nService.Instance}}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Button Grid.Column="1" Classes="UploadAction" IsVisible="{Binding !ShowPopup}" Command="{Binding PickNewsImageCommand}" FontSize="13" Padding="11,5">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <PathIcon Width="15" Height="15" Foreground="{Binding $parent[Button].Foreground}" Data="M3 3H21V21H3Z M5 5V19H19V5Z M6 17L10 12 13 15 15 12 18 17Z M14 9A2 2 0 1 0 18 9A2 2 0 1 0 14 9"/>
+                                        <TextBlock Text="{Binding [Manage_newsPick], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding !HasArt}" Foreground="{Binding $parent[Button].Foreground}"/>
+                                        <TextBlock Text="{Binding [Manage_newsReplace], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding HasArt}" Foreground="{Binding $parent[Button].Foreground}"/>
+                                    </StackPanel>
+                                </Button>
+                                <Panel Grid.Column="2" IsVisible="{Binding !ShowPopup}">
+                                    <Button Classes="UploadAction danger" Padding="10,5" FontSize="13" ToolTip.Tip="{Binding [Manage_newsRemove], Source={x:Static i18n:I18nService.Instance}}" AutomationProperties.Name="{Binding [Manage_newsRemove], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding HasArt}" Command="{Binding RemoveNewsImageCommand}">
+                                        <PathIcon Width="15" Height="15" Foreground="{Binding $parent[Button].Foreground}" Data="M3 4H9V2H15V4H21V6H3Z M5 8H19V22H5Z M7 10V20H17V10Z M9 11H11V19H9Z M13 11H15V19H13Z"/>
+                                    </Button>
+                                </Panel>
+                            </Grid>
+                            <Border IsVisible="{Binding ShowPopup}" Background="{DynamicResource ControlBgBrush}" CornerRadius="12" Padding="18" MinHeight="190">
+                                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+                                    <TextBlock Text="{Binding PreviewTitle}" MaxLines="2" TextTrimming="CharacterEllipsis" FontSize="18" FontWeight="Bold"/>
+                                    <TextBlock Grid.Row="1" Text="{Binding PreviewContent}" MaxLines="5" TextTrimming="CharacterEllipsis" Classes="Sub"/>
+                                    <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+                                        <TextBlock Classes="Sub" VerticalAlignment="Center" Text="{Binding [Manage_newsMute], Source={x:Static i18n:I18nService.Instance}}"/>
+                                        <Border Grid.Column="1" Background="{DynamicResource AccentSoftBrush}" Padding="14,6" CornerRadius="8">
+                                            <TextBlock Text="{Binding [Manage_newsOk], Source={x:Static i18n:I18nService.Instance}}" Foreground="{DynamicResource SvgIconBrush}"/>
+                                        </Border>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+                            <Border IsVisible="{Binding !ShowPopup}" Height="158" CornerRadius="12" Background="#100B22" ClipToBounds="True">
+                                <Panel>
+                                    <Image Source="{Binding PreviewScene, Converter={x:Static views:WelcomeView.SceneArt}}" Stretch="UniformToFill"/>
+                                    <controls:ZoneImage Url="{Binding PublishedImage}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                    <Image Source="{Binding DraftImage}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                    <Border>
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                                                <GradientStop Offset="0" Color="#DB09071B"/>
+                                                <GradientStop Offset="0.51" Color="#CC0B071F"/>
+                                                <GradientStop Offset="0.75" Color="#300A061C"/>
+                                                <GradientStop Offset="1" Color="#2609061C"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                    <Grid ColumnDefinitions="63*,37*" Margin="18,10">
+                                        <StackPanel Spacing="8" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding PreviewTitle}" Foreground="White" FontWeight="Bold" FontSize="17" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding PreviewContent}" Foreground="#F4F0FF" FontSize="12" LineHeight="18" MaxLines="3" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Panel>
+                            </Border>
+                            <TextBlock Classes="Sub" IsVisible="{Binding !ShowPopup}" Text="{Binding [Manage_newsTip], Source={x:Static i18n:I18nService.Instance}}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

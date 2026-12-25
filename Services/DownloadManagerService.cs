@@ -436,6 +436,11 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
                     HandleFinalFailure(item, I18nService.Instance["Download_Timeout"]);
                     return;
                 }
+                catch (TimingZoneService.DownloadLimitException ex)
+                {
+                    HandleFinalFailure(item, ex.Message, limitReached: true);
+                    return;
+                }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     retryCount++;
@@ -447,7 +452,7 @@ public class DownloadManagerService : IDownloadManagerService, IDisposable
                         continue;
                     }
 
-                    HandleFinalFailure(item, ex.Message, ex is TimingZoneService.DownloadLimitException);
+                    HandleFinalFailure(item, ex.Message);
                     return;
                 }
             }

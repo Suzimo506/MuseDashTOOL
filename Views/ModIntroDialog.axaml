@@ -1,0 +1,43 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:i18n="using:MdModManager.Services" xmlns:controls="using:MdModManager.Views.Controls"
+        x:Class="MdModManager.Views.ModIntroDialog" Width="510" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" SystemDecorations="None" Background="Transparent"
+        TransparencyLevelHint="Transparent" Foreground="{DynamicResource ThemeTextMainBrush}" ShowInTaskbar="False">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="/Views/Controls/ShellIcons.axaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+    <Window.Styles>
+        <StyleInclude Source="/Views/Controls/PromptStyles.axaml"/>
+    </Window.Styles>
+    <Border Classes="prompt">
+        <StackPanel Spacing="16">
+            <controls:PromptHeader/>
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <PathIcon Data="{StaticResource NavMod}" Width="18" Height="18" Foreground="{DynamicResource SvgIconBrush}"/>
+                <TextBlock Grid.Column="1" Name="Subject" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Column="2" Name="Version" FontFamily="Segoe UI" Foreground="{DynamicResource ThemeTextSubBrush}"/>
+            </Grid>
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding [Mod_Details], Source={x:Static i18n:I18nService.Instance}}" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="1" Name="Counter" FontSize="13" VerticalAlignment="Center"/>
+                </Grid>
+                <TextBox Name="Intro" Height="144" TextWrapping="Wrap" MaxLength="160" CornerRadius="10"
+                         Padding="12,10" VerticalContentAlignment="Top" TextChanged="Changed"
+                         AutomationProperties.Name="{Binding [Mod_Details], Source={x:Static i18n:I18nService.Instance}}"/>
+                <TextBlock Classes="body" FontSize="13" LineHeight="20"
+                           Text="{Binding [Mod_IntroHelp], Source={x:Static i18n:I18nService.Instance}}"/>
+                <TextBlock Name="Feedback" TextWrapping="Wrap" IsVisible="False" FontSize="13" Foreground="{DynamicResource SoftDangerBrush}"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+                <Button Classes="action" Click="Cancel" Content="{Binding [Draft_Cancel], Source={x:Static i18n:I18nService.Instance}}"/>
+                <Button Classes="action primary" Name="Submit" Click="Send" IsEnabled="False"
+                        Content="{Binding [Mod_Submit], Source={x:Static i18n:I18nService.Instance}}"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

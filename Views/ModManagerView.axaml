@@ -324,6 +324,15 @@
                                                 <Grid Grid.Column="1" ColumnDefinitions="Auto,Auto" RowDefinitions="30,36" HorizontalAlignment="Right">
                                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Right"
                                                             IsVisible="{Binding !IsPendingDelete}">
+                                                    <Button Classes="ModAction" IsVisible="{Binding CanViewHistory}" Click="OpenHistory" Padding="7,0"
+                                                            ToolTip.Tip="{Binding [Mod_History], Source={x:Static i18n:I18nService.Instance}}" Background="{DynamicResource AccentSoftBrush}">
+                                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                                            <Path Classes="ActionGlyph" Width="14" Height="14" Stroke="{DynamicResource SvgIconBrush}"
+                                                                  Data="M3 4V10H9 M3 10A9 9 0 1 1 4 17 M12 7V12L15 14"/>
+                                                            <TextBlock Text="{Binding [Mod_History], Source={x:Static i18n:I18nService.Instance}}" FontSize="12"
+                                                                       VerticalAlignment="Center" Foreground="{DynamicResource SvgIconBrush}"/>
+                                                        </StackPanel>
+                                                    </Button>
                                                     <Button Classes="ModAction" IsVisible="{Binding HasRepository}"
                                                             Command="{Binding $parent[UserControl].((vm:ModManagerViewModel)DataContext).OpenHomePageCommand}"
                                                             CommandParameter="{Binding}" ToolTip.Tip="{Binding [Str_185], Source={x:Static i18n:I18nService.Instance}}"
@@ -386,7 +395,9 @@
                                                                FontSize="13" TextWrapping="Wrap" LineHeight="18"/>
                                                     <TextBlock Text="{Binding [Str_040], Source={x:Static i18n:I18nService.Instance}}"
                                                                IsVisible="{Binding IsLoadingDescription}" Foreground="{DynamicResource ThemeTextTertiaryBrush}" FontSize="13"/>
-                                                    <TextBlock Text="{Binding Description}" IsVisible="{Binding !IsLoadingDescription}"
+                                                    <TextBlock IsVisible="{Binding !IsLoadingDescription}"
+                                                               helpers:TextBlockHelper.HighlightText="{Binding Description}"
+                                                               helpers:TextBlockHelper.SearchText="{Binding $parent[UserControl].((vm:ModManagerViewModel)DataContext).SearchText}"
                                                                Foreground="{DynamicResource CardTextSubBrush}" FontSize="13" TextWrapping="Wrap" LineHeight="18"/>
                                                 </StackPanel>
                                             </ScrollViewer>

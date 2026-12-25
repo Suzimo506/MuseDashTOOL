@@ -84,7 +84,7 @@ public sealed partial class UploadPaneViewModel
         if (!Busy) EndTrack?.Invoke(null, null);
     }
 
-    private async Task FinishTrackAsync(JsonElement result)
+    private async Task FinishTrackAsync(JsonElement result, bool reused)
     {
         if (_disposed || _initialSession != TimingUploadPage.SessionVersion) return;
         if (!result.TryGetProperty("chartUid", out var number) || !number.TryGetInt64(out var uid) || uid <= 0 ||
@@ -105,8 +105,12 @@ public sealed partial class UploadPaneViewModel
         }
         catch (Exception) { /* Keep the published chart in the draft on a failed lookup. */ }
         if (_disposed || _initialSession != TimingUploadPage.SessionVersion) return;
-        song ??= new TimingZoneChart { Id = id, Uid = uid, Title = title, CustomCoverUrl = TimingZoneService.CoverUrl(id), Uploader = Identity };
-        EndTrack?.Invoke(song, string.Format(I18nService.Instance["Pack_Added"], title, uid));
+        if (song == null)
+        {
+            song = new TimingZoneChart { Id = id, Uid = uid, Title = title, CustomCoverUrl = TimingZoneService.CoverUrl(id) };
+            if (!reused) song.Uploader = Identity;
+        }
+        EndTrack?.Invoke(song, string.Format(PackString(reused ? "Reused" : "Added"), title, uid));
     }
 
     private void ClearPackDraft()
@@ -232,6 +236,8 @@ public sealed partial class UploadPaneViewModel
         var imports = new List<object>();
         var keys = new HashSet<string>();
         foreach (var track in tracks) track.Failed = false;
+        AccountStatus = PackString("Checking");
+        var existing = await TimingZoneService.FindPackTracksAsync(tracks.Select(t => t.Hash).ToArray(),session,ct);
         foreach (var track in tracks)
         {
             ct.ThrowIfCancellationRequested();
@@ -243,7 +249,8 @@ public sealed partial class UploadPaneViewModel
                     var bytes = await LocalPackTrack.ReadAsync(track.Path,ct);
                     if (await Task.Run(() => LocalPackTrack.Digest(bytes),ct) != track.Hash)
                         throw new InvalidDataException(PackString("Changed"));
-                    track.StagedId = await TimingUploadPage.StagePackTrackAsync(bytes,track.Hash,session,ct);
+                    track.StagedId = existing.ContainsKey(track.Hash) ? track.Hash
+                        : await TimingUploadPage.StagePackTrackAsync(bytes,track.Hash,session,ct);
                 }
                 if (!keys.Add(track.StagedId)) throw new InvalidDataException(PackString("Duplicate"));
                 imports.Add(new { id=track.StagedId, description=track.Description, tags=track.Tags });
@@ -256,7 +263,8 @@ public sealed partial class UploadPaneViewModel
             }
         }
         AccountStatus = PackString("Finalizing");
-        try { await TimingZoneService.SubmitPackAsync(title,intro,cover,imports,session,ct); }
+        int reused;
+        try { reused = await TimingZoneService.SubmitPackAsync(title,intro,cover,imports,session,ct); }
         catch (InvalidOperationException)
         {
             foreach (var track in tracks) track.StagedId = null;
@@ -264,6 +272,6 @@ public sealed partial class UploadPaneViewModel
         }
         if (_disposed || session != TimingUploadPage.SessionVersion) return;
         ClearPackDraft();
-        AccountStatus = string.Format(PackString("Pending"),tracks.Length);
+        AccountStatus = string.Format(PackString("Pending"),tracks.Length,reused,tracks.Length-reused);
     });
 }

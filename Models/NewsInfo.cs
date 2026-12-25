@@ -11,6 +11,13 @@ public class NewsInfo
     [JsonPropertyName("id")]
     public string Id { get; set; } = "";
 
+    [JsonPropertyName("carousel")]
+    public bool Carousel { get; set; } = true;
+
+    [JsonIgnore]
+    public string Placement => MdModManager.Services.I18nService.Instance[
+        !Carousel ? "Manage_newsPopup" : Notice ? "Manage_newsNotice" : "Manage_newsCarousel"];
+
     [JsonPropertyName("notice")]
     public bool Notice { get; set; }
 

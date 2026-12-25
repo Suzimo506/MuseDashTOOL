@@ -66,7 +66,7 @@ public partial class AccountViewModel
             Creator ??= new CreatorViewModel();
             Creator.Managing = IsAssets;
             if (first) await Creator.StartAsync();
-            else await Creator.ReloadAsync();
+            else await Creator.ReloadAsync(refresh:false);
         }
         else if (IsMoe && (!_moeStarted || (!IsLoading && !IsLoggedIn)))
         {

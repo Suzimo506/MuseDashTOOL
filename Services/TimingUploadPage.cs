@@ -140,17 +140,23 @@ internal static class TimingUploadPage
         }
         if (changed)
         {
-            _sessionVersion++;
+            AdvanceSession();
             ScheduleExpiry();
             if (_monitor != null) ThreadPool.QueueUserWorkItem(_ => AccountChanged?.Invoke());
         }
         if (_login != null && _login.Expires <= DateTimeOffset.UtcNow.ToUnixTimeSeconds())
         {
             _login = null;
-            _sessionVersion++;
+            AdvanceSession();
             if (_monitor != null) ThreadPool.QueueUserWorkItem(_ => AccountChanged?.Invoke());
         }
         return _login;
+    }
+
+    private static void AdvanceSession()
+    {
+        _sessionVersion++;
+        ZoneListCache.Clear();
     }
 
     private static void SetLogin(MailSession? session)
@@ -190,7 +196,7 @@ internal static class TimingUploadPage
             RuntimeLog.Write("TimingLogin", $"无法更新本机登录：{e.GetType().Name}");
             if (session != null) throw new InvalidOperationException("无法保存本机登录状态，请重试。", e);
         }
-        _sessionVersion++;
+        AdvanceSession();
         _login = session;
         ScheduleExpiry();
     }
@@ -219,7 +225,7 @@ internal static class TimingUploadPage
         {
             if (ct.IsCancellationRequested || !ReferenceEquals(_login, session)) return;
             _login = null;
-            _sessionVersion++;
+            AdvanceSession();
         }
         AccountChanged?.Invoke();
     }
@@ -272,11 +278,16 @@ internal static class TimingUploadPage
             _live = null;
             _loadedPath = null;
             _login = null;
+            AdvanceSession();
         }
     }
 
     public static Task<JsonElement> MailAsync(string route, object payload, CancellationToken ct)
         => RequestAsync("mail/" + route, JsonSerializer.SerializeToUtf8Bytes(payload), null, ct);
+
+    // A shared list read must not block logout or a new upload after its view closes.
+    internal static Task<JsonElement> ReadAssetsAsync(object payload,CancellationToken ct)
+        => RequestAsync("mail/permissions",JsonSerializer.SerializeToUtf8Bytes(payload),null,ct,readOnly:true);
 
     internal static async Task<JsonElement> LikesAsync(object payload, int session, CancellationToken ct = default)
     {
@@ -349,13 +360,14 @@ internal static class TimingUploadPage
     }
 
     public static Task<JsonElement> PublishAsync(byte[] mdm, CancellationToken ct, string? previous = null, string? description = null,
-        Dictionary<int, string[]>? tags = null, int? expectedSession = null)
-        => RequestAsync("upload", null, mdm, ct, previous, description: description, tags: tags, expectedSession: expectedSession);
+        Dictionary<int, string[]>? tags = null, int? expectedSession = null, bool packAdd = false)
+        => RequestAsync("upload", null, mdm, ct, previous, description: description, tags: tags, expectedSession: expectedSession, packAdd: packAdd);
 
     private static async Task<JsonElement> RequestAsync(string route, byte[]? json, byte[]? mdm, CancellationToken ct, string? previous = null,
-        string? avatarKey = null, string? description = null, Dictionary<int, string[]>? tags = null, int? expectedSession = null)
+        string? avatarKey = null, string? description = null, Dictionary<int, string[]>? tags = null, int? expectedSession = null,
+        bool readOnly = false, bool packAdd = false)
     {
-        if (Interlocked.Exchange(ref _busy, 1) != 0)
+        if (!readOnly && Interlocked.Exchange(ref _busy, 1) != 0)
             throw new InvalidOperationException("正在处理上一条请求，请稍候。");
         try
         {
@@ -381,12 +393,19 @@ internal static class TimingUploadPage
                 grant += ":tags:" + Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(tags));
             using var result = mdm == null
                 ? await TimingZoneService.MailAsync(route, json!, grant, ct)
-                : await SendFileAsync(mdm, grant, ct);
+                : await SendFileAsync(mdm, grant, ct, packAdd);
             if (authenticated && result.StatusCode == HttpStatusCode.Forbidden)
                 UpdateLogin(null, path, login);
             if (result.Content.Headers.ContentType?.MediaType != "application/json")
                 throw new InvalidOperationException("上传服务暂不可用，请稍后重试。");
             var data = await result.Content.ReadAsByteArrayAsync();
+            // Reusing a public chart does not confer ownership or issue a withdrawal receipt.
+            if (packAdd && result.StatusCode == HttpStatusCode.OK)
+            {
+                using var match = JsonDocument.Parse(data);
+                if (match.RootElement.TryGetProperty("reused",out var reused) && reused.ValueKind == JsonValueKind.True)
+                    return match.RootElement.Clone();
+            }
             if (result.StatusCode != (mdm == null ? HttpStatusCode.OK : HttpStatusCode.Created))
             {
                 using var error = JsonDocument.Parse(data);
@@ -420,7 +439,7 @@ internal static class TimingUploadPage
             }
             return root.Clone();
         }
-        finally { Interlocked.Exchange(ref _busy, 0); }
+        finally { if (!readOnly) Interlocked.Exchange(ref _busy, 0); }
     }
 
     internal static async Task<string> StagePackTrackAsync(byte[] bytes, string hash, int session, CancellationToken ct)
@@ -438,11 +457,12 @@ internal static class TimingUploadPage
             : I18nService.Instance["Pack_RetryTrack"]);
     }
 
-    private static async Task<HttpResponseMessage> SendFileAsync(byte[] mdm, string grant, CancellationToken ct)
+    private static async Task<HttpResponseMessage> SendFileAsync(byte[] mdm, string grant, CancellationToken ct, bool packAdd)
     {
         using var body = new ByteArrayContent(mdm);
         body.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
         body.Headers.Add("X-Mdm-Name", "chart.mdm");
+        if (packAdd) body.Headers.Add("X-Mdt-Pack-Add","1");
         return await TimingZoneService.UploadAsync(Uploader, body, grant, ct);
     }
 }

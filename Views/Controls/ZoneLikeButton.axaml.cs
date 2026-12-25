@@ -28,6 +28,7 @@ public partial class ZoneLikeButton : UserControl
 
     private static void NotifyLikeChanged(long number, TimingZoneChart? updated = null)
     {
+        ZoneListCache.Clear(ZoneList.Favorites,ZoneList.Assets,ZoneList.Authors,ZoneList.Tracks,ZoneList.Lobby);
         var revision = Changes[number] = Changes.GetValueOrDefault(number) + 1;
         if (updated != null) updated.LikeRevision = revision;
         foreach (var button in VisibleButtons)

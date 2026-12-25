@@ -127,6 +127,13 @@ public partial class ModManagerView : UserControl
         vm.DeleteModCommand.Execute(mod);
     }
 
+    private async void OpenHistory(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: LocalMod { CanViewHistory: true, RemoteInfo: { } mod } }
+            && TopLevel.GetTopLevel(this) is Window owner)
+            await new ModHistoryDialog(mod).ShowDialog(owner);
+    }
+
     private void OnUploaderClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: LocalMod { CanOpenUploader: true, RemoteInfo: { } mod } }

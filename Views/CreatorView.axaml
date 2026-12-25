@@ -232,6 +232,7 @@
                 </Grid>
                 <Border Grid.RowSpan="2" CornerRadius="16" ClipToBounds="True" IsVisible="{Binding !Managing}" IsHitTestVisible="False">
                     <Panel>
+                        <Border Background="#FF151421" IsVisible="{Binding #HeaderArt.Source, Converter={x:Static ObjectConverters.IsNotNull}}"/>
                         <controls:AccountBanner x:Name="HeaderArt" Artwork="{Binding Banner}" Stretch="UniformToFill">
                             <controls:AccountBanner.IsVisible>
                                 <MultiBinding Converter="{x:Static BoolConverters.And}">
@@ -240,16 +241,15 @@
                                     <Binding ElementName="Main" Path="IsVisible"/>
                                 </MultiBinding>
                             </controls:AccountBanner.IsVisible>
-                        </controls:AccountBanner>
-                        <Border Background="#FF151421" IsVisible="{Binding #HeaderArt.Source, Converter={x:Static ObjectConverters.IsNotNull}}">
-                            <Border.OpacityMask>
+                            <!-- Fade the artwork itself so fractional clip edges cannot expose a bright seam. -->
+                            <controls:AccountBanner.OpacityMask>
                                 <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-                                    <GradientStop Color="#88000000" Offset="0"/>
-                                    <GradientStop Color="#AB000000" Offset="0.5"/>
-                                    <GradientStop Color="#EC000000" Offset="1"/>
+                                    <GradientStop Color="#77000000" Offset="0"/>
+                                    <GradientStop Color="#54000000" Offset="0.5"/>
+                                    <GradientStop Color="#00000000" Offset="0.99"/>
                                 </LinearGradientBrush>
-                            </Border.OpacityMask>
-                        </Border>
+                            </controls:AccountBanner.OpacityMask>
+                        </controls:AccountBanner>
                     </Panel>
                 </Border>
                 <Grid Grid.Row="1" RowDefinitions="Auto,Auto" ColumnDefinitions="*,*,1.6*,2*" MaxWidth="1040" IsVisible="{Binding !Managing}" Margin="0,-12,0,12">
@@ -476,8 +476,12 @@
                                                 </Grid>
                                                 <TextBlock Classes="Sub" MaxLines="2" TextWrapping="Wrap" Text="{Binding Description}" ToolTip.Tip="{Binding Description}"
                                                            IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                                                <TextBlock FontSize="13" Foreground="{DynamicResource SvgIconBrush}" Text="{Binding RevisionLabel}"
+                                                <TextBlock FontSize="13" Foreground="{DynamicResource SvgIconBrush}" Text="{Binding RevisionLabel}" ToolTip.Tip="{Binding Revision.DraftIntro}"
                                                            IsVisible="{Binding RevisionLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                <StackPanel Spacing="4" IsVisible="{Binding ReturnReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                                    <TextBlock FontSize="13" FontWeight="SemiBold" Text="{Binding [Manage_returnReason], Source={x:Static i18n:I18nService.Instance}}"/>
+                                                    <SelectableTextBlock FontSize="14" TextWrapping="Wrap" Text="{Binding ReturnReason}" LineHeight="21"/>
+                                                </StackPanel>
                                             </StackPanel>
                                             <Button Grid.Column="2" Classes="ChartAction download" VerticalAlignment="Center"
                                                     IsVisible="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).Public}"
@@ -490,6 +494,8 @@
                                                 </StackPanel>
                                             </Button>
                                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).Managing}">
+                                                <Button Classes="UploadAction tab" Padding="14,9" IsVisible="{Binding CanUpdate}" Content="{Binding [Mod_EditIntro], Source={x:Static i18n:I18nService.Instance}}"
+                                                        Command="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).EditModIntroCommand}" CommandParameter="{Binding}"/>
                                                 <Button Classes="UploadAction" Padding="14,9" IsVisible="{Binding CanUpdate}" Content="{Binding [Assets_Update], Source={x:Static i18n:I18nService.Instance}}"
                                                         Command="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).EditModCommand}" CommandParameter="{Binding}"/>
                                                 <Button Classes="UploadAction tab" Classes.danger="{Binding Published}" Padding="14,9"

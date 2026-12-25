@@ -63,6 +63,15 @@ public partial class LocalMod : ObservableObject
     /// <summary>已翻译的中文描述缓存</summary>
     private string _translatedDescription = "";
 
+    // Search the catalog before expansion, without requesting a GitHub description or translation.
+    internal bool MatchesDescription(string query, bool fuzzy)
+    {
+        var original = RemoteInfo?.Description;
+        if (string.IsNullOrWhiteSpace(original)) original = _originalDescription;
+        return (original != "暂无信息" && Helpers.SearchHelper.IsMatch(original, query, fuzzy)) ||
+               Helpers.SearchHelper.IsMatch(_translatedDescription, query, fuzzy);
+    }
+
     /// <summary>展开/折叠命令</summary>
     [RelayCommand]
     private void ToggleExpand()
@@ -185,6 +194,7 @@ public partial class LocalMod : ObservableObject
     /// </summary>
     public bool ShowNotInstalledBadge => string.IsNullOrEmpty(FilePath) && !IsLocallyInstalled && !IsIncompatible;
     public bool ShowLatest => DownloadListIsUpToDate && !IsStaged;
+    public bool CanViewHistory => string.IsNullOrEmpty(FilePath) && RemoteInfo?.SHA256 is { Length: 64 } hash && hash.All(char.IsAsciiHexDigit);
     public bool HasUploader => !string.IsNullOrWhiteSpace(RemoteInfo?.Uploader);
     public bool CanOpenUploader => HasUploader && RemoteInfo?.UploaderProfile is { Length: 32 or 64 } id && id.All(char.IsAsciiHexDigit);
     public bool HasRepository => string.IsNullOrEmpty(FilePath) && Uri.TryCreate(RemoteInfo?.HomePage, UriKind.Absolute, out var uri)

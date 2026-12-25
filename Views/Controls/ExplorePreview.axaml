@@ -78,10 +78,11 @@
                 </Border>
             </Button>
         </DataTemplate>
-        <LinearGradientBrush x:Key="CoverShade" StartPoint="0%,48%" EndPoint="0%,100%">
-            <GradientStop Offset="0" Color="#00101118"/>
-            <GradientStop Offset="0.52" Color="#9C101118"/>
-            <GradientStop Offset="1" Color="#EC101118"/>
+        <!-- Mask the card-sized layer, not the enlarged blur, so it fades before the clip edge. -->
+        <LinearGradientBrush x:Key="CoverFade" StartPoint="0%,48%" EndPoint="0%,100%">
+            <GradientStop Offset="0" Color="Black"/>
+            <GradientStop Offset="0.52" Color="#63000000"/>
+            <GradientStop Offset="0.97" Color="#00000000"/>
         </LinearGradientBrush>
     </UserControl.Resources>
     <UserControl.Styles>
@@ -151,11 +152,12 @@
                         <TransitioningContentControl.ContentTemplate>
                             <DataTemplate x:DataType="local:ExploreEntry">
                                 <Button Classes="entry" Tag="{Binding #PickCover}" PointerEntered="CardEntered"
-                                        Click="Open" AutomationProperties.Name="{Binding Chart.Title}"><Panel ClipToBounds="True">
-                                    <Image Classes="coverBleed" Source="{Binding #PickCover.Source}">
-                                        <Image.Effect><BlurEffect Radius="52"/></Image.Effect>
-                                    </Image>
-                                    <Border Background="{StaticResource CoverShade}"/>
+                                        Click="Open" AutomationProperties.Name="{Binding Chart.Title}"><Panel ClipToBounds="True" Background="#101118">
+                                    <Border Background="{DynamicResource CardBgBrush}" OpacityMask="{StaticResource CoverFade}" ClipToBounds="True">
+                                        <Image Classes="coverBleed" Source="{Binding #PickCover.Source}">
+                                            <Image.Effect><BlurEffect Radius="52"/></Image.Effect>
+                                        </Image>
+                                    </Border>
                                     <local:DemoVisualizer x:Name="PickFx"/>
                                     <Viewbox Margin="16,14,16,82" Stretch="Uniform">
                                         <Border Width="200" Height="200" CornerRadius="100" ClipToBounds="True">
@@ -213,10 +215,11 @@
                         <DataTemplate x:DataType="local:ExploreEntry">
                             <Button Classes="entry" Tag="{Binding #LobbyCover}" PointerEntered="CardEntered"
                                     Margin="5,0" Click="Open" AutomationProperties.Name="{Binding Chart.Title}">
-                                <Border Background="{DynamicResource CardBgBrush}" CornerRadius="12" ClipToBounds="True">
+                                <Border Background="#101118" CornerRadius="12" ClipToBounds="True">
                                     <Panel>
-                                        <Image Classes="coverBleed" Source="{Binding #LobbyCover.Source}"/>
-                                        <Border Background="{StaticResource CoverShade}"/>
+                                        <Border Background="{DynamicResource CardBgBrush}" OpacityMask="{StaticResource CoverFade}" ClipToBounds="True">
+                                            <Image Classes="coverBleed" Source="{Binding #LobbyCover.Source}"/>
+                                        </Border>
                                         <local:DemoVisualizer x:Name="LobbyFx" IsCompact="True"/>
                                         <Viewbox Margin="8,10,8,50" Stretch="Uniform">
                                             <Border Width="128" Height="128" CornerRadius="64" ClipToBounds="True">

@@ -341,7 +341,7 @@
                     <ScrollViewer IsVisible="{Binding IsManagement}" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Classes="managementMenu" Spacing="3" IsEnabled="{Binding !ManagementPage.Busy}">
                         <StackPanel.Styles>
-                            <Style Selector="Button.NavBtn"><Setter Property="Height" Value="42"/></Style>
+                            <Style Selector="Button.NavBtn"><Setter Property="Height" Value="38"/></Style>
                         </StackPanel.Styles>
                         <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Classes.active="{Binding ManagementPage.Reports, FallbackValue=False}"
                                 IsVisible="{Binding ManagementPage.CanModerate, FallbackValue=False}" Command="{Binding ManagementPage.SelectCommand}" CommandParameter="reports" ToolTip.Tip="{Binding [Manage_reports], Source={x:Static i18n:I18nService.Instance}}">
@@ -408,6 +408,13 @@
                             <Grid ColumnDefinitions="20,*,Auto">
                                 <PathIcon Data="{StaticResource NavHome}"/>
                                 <TextBlock Grid.Column="1" Text="{Binding [Manage_news], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Classes.active="{Binding ManagementPage.Monitoring, FallbackValue=False}"
+                                IsVisible="{Binding ManagementPage.Super, FallbackValue=False}" Command="{Binding ManagementPage.SelectCommand}" CommandParameter="monitor" ToolTip.Tip="{Binding [Manage_monitor], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <PathIcon Data="M1,17 L1,10 L4,10 L4,17 Z M7,17 L7,3 L10,3 L10,17 Z M13,17 L13,7 L16,7 L16,17 Z"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Manage_monitor], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding IsSidebarExpanded}"/>
                             </Grid>
                         </Button>
                         <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Classes.active="{Binding ManagementPage.History, FallbackValue=False}"
@@ -588,7 +595,8 @@
                             </Grid>
                         </Button>
                     </StackPanel>
-                    <StackPanel Spacing="6" IsVisible="{Binding IsSettingsSection}">
+                    <ScrollViewer IsVisible="{Binding IsSettingsSection}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="6">
                         <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding SelectSettingsCommand}" CommandParameter="Run"
                                 Classes.active="{Binding SettingsPage.IsRun, FallbackValue=False}"
                                 AutomationProperties.Name="{Binding [Str_191], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_191], Source={x:Static i18n:I18nService.Instance}}">
@@ -651,6 +659,15 @@
                                            IsVisible="{Binding IsSidebarExpanded}"/>
                             </Grid>
                         </Button>
+                        <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding SelectSettingsCommand}" CommandParameter="Team"
+                                Classes.active="{Binding SettingsPage.IsTeam, FallbackValue=False}"
+                                AutomationProperties.Name="{Binding [Team_Title], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Team_Title], Source={x:Static i18n:I18nService.Instance}}">
+                            <Grid ColumnDefinitions="20,*,Auto">
+                                <Path Data="M15 21V19A4 4 0 0 0 11 15H6A4 4 0 0 0 2 19V21 M12.5 7A4 4 0 1 1 4.5 7A4 4 0 1 1 12.5 7Z M16 3.3A4 4 0 0 1 16 10.7 M18 15.2A5 5 0 0 1 22 20V21"
+                                      Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.7" StrokeLineCap="Round"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Team_Title], Source={x:Static i18n:I18nService.Instance}}" IsVisible="{Binding IsSidebarExpanded}"/>
+                            </Grid>
+                        </Button>
                         <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Command="{Binding NavigateToTutorialCommand}"
                                 Classes.active="{Binding CurrentPage, Converter={StaticResource NavMatch}, ConverterParameter={x:Type vm:TutorialViewModel}}"
                                 AutomationProperties.Name="{Binding [Str_151], Source={x:Static i18n:I18nService.Instance}}" ToolTip.Tip="{Binding [Str_151], Source={x:Static i18n:I18nService.Instance}}">
@@ -662,6 +679,7 @@
                             </Grid>
                         </Button>
                     </StackPanel>
+                    </ScrollViewer>
                     <StackPanel Grid.Row="1" Spacing="5">
                         <Border Margin="8,0,8,5" Height="1" Background="{DynamicResource ShellDividerBrush}"/>
                         <Button Classes="NavBtn" Classes.collapsed="{Binding !IsSidebarExpanded}" Click="OpenInbox" Classes.active="{Binding Social.InboxActive}"

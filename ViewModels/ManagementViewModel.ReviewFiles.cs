@@ -7,15 +7,17 @@ using MdModManager.Services;
 
 namespace MdModManager.ViewModels;
 
-public sealed partial class ReviewTrack(string id, int number, string title, string info, long size) : ObservableObject
+public sealed partial class ReviewTrack(string id, int number, string title, string info, long size, long existingUid = 0) : ObservableObject
 {
     public string Id { get; } = id;
     public int Number { get; } = number;
     public string Title { get; } = title;
     public string Info { get; } = info;
     public long Size { get; } = size;
-    public string FileSize => $"{Size / 1048576d:0.##} MiB";
-    public bool Available => Size is > 0 and <= 50 * 1048576 && Id is { Length: 64 } && Id.All(char.IsAsciiHexDigit);
+    public long ExistingUid { get; } = existingUid;
+    public string FileSize => Size > 0 ? $"{Size / 1048576d:0.##} MiB" : "—";
+    public bool Available => Size > 0 && Size <= (ExistingUid > 0 ? 300 : 50) * 1048576 &&
+        Id is { Length: 64 } && Id.All(char.IsAsciiHexDigit);
     [ObservableProperty] private string _label = I18nService.Instance["HubX_Get"];
 
     internal string FileName

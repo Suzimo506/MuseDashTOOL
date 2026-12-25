@@ -30,13 +30,14 @@ public partial class ReplayHubView : UserControl
             if (_active != null)
             {
                 _active.PropertyChanged += PageChanged;
-                await _active.RefreshCommand.ExecuteAsync(null);
+                await _active.OpenAsync();
             }
         };
         Unloaded += (_, _) =>
         {
             if (_active != null) _active.PropertyChanged -= PageChanged;
-            _active?.Dispose();
+            // Asset tabs can be detached and restored. Their creator owns the view model.
+            if (_active?.Standalone == true) _active.Dispose();
             _active = null;
         };
     }

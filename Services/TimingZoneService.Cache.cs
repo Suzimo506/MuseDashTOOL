@@ -137,7 +137,7 @@ internal static partial class TimingZoneService
             try
             {
                 var url = Api + "charts?" + (lobby ? "lobby=1" : "delivery=cdn-v1") + "&page=1&q=";
-                var bytes = await Http.GetByteArrayAsync(url);
+                var bytes = await ListHttp.GetByteArrayAsync(url);
                 if (bytes.Length > 2097152) throw new InvalidDataException();
                 ParsePreview(lobby, bytes);
                 var snapshot = Previews[lobby] = new(bytes, DateTime.UtcNow);

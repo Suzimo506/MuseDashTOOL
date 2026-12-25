@@ -24,20 +24,28 @@ internal static partial class TimingZoneService
         return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
     }
 
+    internal static Task<JsonElement> AccountListAsync(ZoneList kind, object payload, string array,
+        CancellationToken ct, bool refresh = false)
+        => ZoneListCache.ReadAsync(kind,JsonSerializer.Serialize(payload),array,async token =>
+        {
+            using var response = await SendCommunityAsync(payload,token,list:true);
+            return await response.Content.ReadFromJsonAsync<JsonElement>(token);
+        },ct,refresh);
+
     private static async Task<HttpResponseMessage> SendCommunityAsync(object data, CancellationToken ct, bool guest = false,
-        HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead)
+        HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead, bool list = false, bool modStart = false)
     {
         var grant = TimingUploadPage.DownloadGrant;
         if (!guest && grant.Length == 0) throw new InvalidOperationException(I18nService.Instance["HubX_Login"]);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(data, Payload);
-        if (bytes.Length > 1024) throw new InvalidOperationException(I18nService.Instance["HubX_TooLong"]);
+        if (bytes.Length > (modStart ? 8192 : 1024)) throw new InvalidOperationException(I18nService.Instance["HubX_TooLong"]);
         var (token, path) = await AuthenticateAsync(ct);
         const string route = "mail/permissions";
         using var request = new HttpRequestMessage(HttpMethod.Post, Api + route) { Content = new ByteArrayContent(bytes) };
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         TimingDevice.Sign(request, route, bytes, grant);
-        var response = await CommunityHttp.SendAsync(request, completion, ct);
+        var response = await (list ? ListHttp : CommunityHttp).SendAsync(request, completion, ct);
         try
         {
             if (response.StatusCode == HttpStatusCode.Unauthorized) File.Delete(path);
@@ -52,10 +60,24 @@ internal static partial class TimingZoneService
         catch { response.Dispose(); throw; }
     }
 
+    internal static async Task<JsonElement> StartModAsync(object payload, CancellationToken ct)
+    {
+        using var response = await SendCommunityAsync(payload,ct,modStart:true);
+        return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+    }
+
+    internal static async Task<ModHistoryPage> ModHistoryAsync(string id, int page, CancellationToken ct)
+    {
+        if (id.Length != 64 || !id.All(char.IsAsciiHexDigit) || page < 1) throw new InvalidDataException();
+        var url = Api + $"charts?mods=1&history={id}&page={page}";
+        var data = await PublicListAsync(ZoneList.Mods,url,"items",ct);
+        return data.Deserialize<ModHistoryPage>(JsonSerializerOptions.Web) ?? throw new InvalidDataException();
+    }
+
     internal static async Task ReadReviewTrackAsync(string ticket, string id, long size, Stream output,
         Action<int> progress, CancellationToken ct)
     {
-        if (size is <= 0 or > 50 * 1048576 || id.Length != 64 || !id.All(char.IsAsciiHexDigit))
+        if (size is <= 0 or > 300 * 1048576 || id.Length != 64 || !id.All(char.IsAsciiHexDigit))
             throw new InvalidDataException();
         var grant = TimingUploadPage.DownloadGrant;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -63,9 +85,16 @@ internal static partial class TimingZoneService
         var token = timeout.Token;
         using var response = await SendCommunityAsync(new { manage = "packDownload", id = ticket, track = id },
             token, completion: HttpCompletionOption.ResponseHeadersRead);
-        if (response.StatusCode != HttpStatusCode.OK || response.Content.Headers.ContentLength != size ||
-            response.Content.Headers.ContentType?.MediaType != "application/octet-stream") throw new InvalidDataException();
-        await using var input = await response.Content.ReadAsStreamAsync(token);
+        if (response.StatusCode != HttpStatusCode.OK) throw new InvalidDataException();
+        // Pending uploads are streamed privately. Published tracks use a signed singles URL.
+        var content = response.Content;
+        var direct = content.Headers.ContentType?.MediaType == "application/json"
+            ? await content.ReadFromJsonAsync<DirectDownload>(token) : null;
+        if (direct != null && direct.Size != size) throw new InvalidDataException();
+        using var file = direct == null ? null : await OpenDirectAsync(direct, id, 0, token, singlesOnly: true);
+        if (file == null && (content.Headers.ContentLength != size ||
+            content.Headers.ContentType?.MediaType != "application/octet-stream")) throw new InvalidDataException();
+        await using var input = await (file?.Content ?? content).ReadAsStreamAsync(token);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var buffer = new byte[65536];
         long received = 0;
@@ -84,9 +113,9 @@ internal static partial class TimingZoneService
 
     internal static Task<JsonElement> ModWorksAsync(string? author, CancellationToken ct)
     {
-        if (author == null) return CommunityAsync(new { replay = "mods" }, ct);
+        if (author == null) return AccountListAsync(ZoneList.Mods,new { replay = "mods" },"works",ct);
         var url = Api + "charts?replays=1&works=mods&" + (author.Length == 32 ? "profile=" : "author=");
-        return CommunityHttp.GetFromJsonAsync<JsonElement>(url + Uri.EscapeDataString(author), ct);
+        return PublicListAsync(ZoneList.Mods,url + Uri.EscapeDataString(author),"works",ct);
     }
 
     internal static Task<JsonElement> ReplayPageAsync(int page, string q, int sort, ReplayFilter filter, string? author, bool mine, CancellationToken ct)
@@ -94,12 +123,12 @@ internal static partial class TimingZoneService
         var badge = filter.Badge;
         var levels = string.Join(",", filter.Levels);
         if (author == null && (mine || TimingUploadPage.Username != null))
-            return CommunityAsync(new { replay = "list", page, q, sort, badge, levels, mine }, ct);
+            return AccountListAsync(ZoneList.Replays,new { replay = "list", page, q, sort, badge, levels, mine },"replays",ct);
         var url = Api + $"charts?replays=1&page={page}&sort={sort}&q={Uri.EscapeDataString(q)}";
         if (levels.Length != 0) url += "&levels=" + Uri.EscapeDataString(levels);
         if (badge.Length != 0) url += "&badge=" + Uri.EscapeDataString(badge);
         if (author != null) url += (author.Length == 32 ? "&profile=" : "&author=") + Uri.EscapeDataString(author);
-        return CommunityHttp.GetFromJsonAsync<JsonElement>(url, ct);
+        return PublicListAsync(ZoneList.Replays,url,"replays",ct);
     }
 }
 
@@ -119,15 +148,17 @@ internal static class CommunityFiles
     }
 
     internal static async Task<bool> SubmitAsync(byte[] bytes, string id, CancellationToken ct,
-        string? filename = null, string? version = null, string? description = null, string? previous = null)
+        string? filename = null, string? version = null, string? description = null, string? previous = null, string changes = "")
     {
         var grant = TimingUploadPage.DownloadGrant;
         var md5 = await Task.Run(() => MD5.HashData(bytes), ct);
-        var result = await TimingZoneService.CommunityAsync(new
+        var start = new
         {
             replay = "start", kind = filename == null ? "replay" : "mod", size = bytes.Length, id,
-            md5 = Convert.ToBase64String(md5), filename, version, description, previous
-        }, ct);
+            md5 = Convert.ToBase64String(md5), filename, version, description, previous, changes
+        };
+        var result = filename == null ? await TimingZoneService.CommunityAsync(start, ct)
+            : await TimingZoneService.StartModAsync(start, ct);
         if (result.TryGetProperty("duplicate", out var duplicate) && duplicate.GetBoolean()) return false;
         var ticket = result.GetProperty("ticket").GetString();
         if (ticket is not { Length: 32 } || !ticket.All(char.IsAsciiHexDigit)) throw new InvalidDataException();
@@ -138,6 +169,7 @@ internal static class CommunityFiles
         if (put.StatusCode != HttpStatusCode.OK) throw new IOException();
         if (grant != TimingUploadPage.DownloadGrant) throw new InvalidOperationException(I18nService.Instance["HubX_Login"]);
         var completed = await TimingZoneService.CommunityAsync(new { replay = "finish", ticket }, ct);
+        ZoneListCache.Clear(ZoneList.Mods,ZoneList.Replays);
         return completed.GetProperty("created").GetBoolean();
     }
 

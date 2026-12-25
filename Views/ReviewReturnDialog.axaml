@@ -1,0 +1,37 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:i18n="using:MdModManager.Services" xmlns:controls="using:MdModManager.Views.Controls"
+        x:Class="MdModManager.Views.ReviewReturnDialog"
+        Width="490" SizeToContent="Height" CanResize="False" WindowStartupLocation="CenterOwner"
+        SystemDecorations="None" Background="Transparent" TransparencyLevelHint="Transparent"
+        Foreground="{DynamicResource ThemeTextMainBrush}" ShowInTaskbar="False">
+    <Window.Styles>
+        <StyleInclude Source="/Views/Controls/PromptStyles.axaml"/>
+    </Window.Styles>
+    <Border Classes="prompt">
+        <StackPanel Spacing="16">
+            <controls:PromptHeader/>
+            <Border Classes="list">
+                <TextBlock x:Name="Subject" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+            </Border>
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding [Manage_returnReason], Source={x:Static i18n:I18nService.Instance}}" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="1" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource ThemeTextSubBrush}"
+                               Text="{Binding #Reason.Text.Length, StringFormat='{}{0}/200', FallbackValue=0/200}"/>
+                </Grid>
+                <TextBox x:Name="Reason" Text="" Height="130" MaxLength="200" AcceptsReturn="True" TextWrapping="Wrap"
+                         CornerRadius="10" Padding="12,10" VerticalContentAlignment="Top" TextChanged="Changed"
+                         AutomationProperties.Name="{Binding [Manage_returnReason], Source={x:Static i18n:I18nService.Instance}}"
+                         Watermark="{Binding [Manage_returnHint], Source={x:Static i18n:I18nService.Instance}}"/>
+                <TextBlock Classes="body" FontSize="13" LineHeight="20"
+                           Text="{Binding [Manage_returnHelp], Source={x:Static i18n:I18nService.Instance}}"/>
+                <TextBlock x:Name="Feedback" TextWrapping="Wrap" IsVisible="False" FontSize="13"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+                <Button Classes="action" Click="Cancel" Content="{Binding [Draft_Cancel], Source={x:Static i18n:I18nService.Instance}}"/>
+                <Button Classes="action danger" x:Name="Submit" Click="Send" IsEnabled="False"
+                        Content="{Binding [Manage_returnSubmit], Source={x:Static i18n:I18nService.Instance}}"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

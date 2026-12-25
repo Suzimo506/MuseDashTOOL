@@ -148,6 +148,7 @@ public partial class SettingsViewModel
                 {
                     lock (DiskCache.Location.Gate) return DiskCache.Local.Clear(row?.Kind);
                 });
+                if (row == null || row.Kind == CacheKind.Lists) ZoneListCache.Clear();
                 var done = string.Format(text["Cache_Done"], CacheSize(result.Removed));
                 if (result.Incomplete) _notificationService?.ShowFailure(done, text["Cache_Skipped"]);
                 else _notificationService?.ShowSuccess(done, 3000);

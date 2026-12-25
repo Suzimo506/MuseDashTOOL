@@ -12,7 +12,7 @@ public sealed partial class ManagementViewModel
     private int _transferBatchSize = 1;
     [ObservableProperty] private bool _selecting;
     [ObservableProperty] private bool _batchTransfer;
-    public bool CanTransfer => Super && Group is "charts" or "packs" or "mods" or "replays";
+    public bool CanTransfer => LivePacks ? CanAudit : Super && Group is "charts" or "mods" or "replays";
     public bool CanAssign => CanTransfer && Selecting && Recipient is { } target &&
         Recipients.Contains(target) && _selection.Values.Any(row => row.Owner != target.Id);
     public string SelectionLabel
@@ -100,7 +100,7 @@ public sealed partial class ManagementViewModel
     {
         if (!CanTransfer || !Selecting) return;
         Recipient = null;
-        var users = await FetchAsync("users", RecipientQuery, 1, ct);
+        var users = await FetchAsync(LivePacks && !Super ? "packRecipients" : "users", RecipientQuery, 1, ct);
         // Older servers do not advertise batch support. Never probe with a write.
         _transferBatchSize = Math.Clamp(users.TransferBatchSize, 1, 10);
         Recipients = users.Items.Where(user => user.State != "banned").ToArray();
@@ -155,6 +155,7 @@ public sealed partial class ManagementViewModel
                     (batch.Length > 1 && result.GetProperty("transferred").GetInt32() != batch.Length))
                     throw new InvalidDataException();
                 if (Group is "charts" or "packs") TimingZoneService.InvalidatePackCatalog();
+                else ZoneListCache.Clear(ZoneList.Mods,ZoneList.Replays);
                 if (rows.Length == 1 && result.TryGetProperty("result", out var message))
                     singleResult = message.GetString();
             }

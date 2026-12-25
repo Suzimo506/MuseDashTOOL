@@ -280,10 +280,7 @@ public partial class ModManagerViewModel : ObservableObject
                     && !string.IsNullOrEmpty(gv)
                     && gv != "*"
                     && gv != _gameVersion;
-                m.IsDeprecated = m.RemoteInfo?.Deprecated ?? BetterMdConflictService.IsBetterMdIncompatible(
-                    m.Name,
-                    m.FileName,
-                    Path.GetFileNameWithoutExtension(m.FileName));
+                m.IsDeprecated = m.RemoteInfo?.Deprecated == true;
 
                 // 检测配置文件 (UserData/*.cfg 或 UserData/*.xml 或 UserData/[ModName]/)
                 if (userDataPath != null && Directory.Exists(userDataPath))
@@ -344,10 +341,7 @@ public partial class ModManagerViewModel : ObservableObject
                     LocalInstalledVersion = isInstalled ? localMod!.StagedVersion ?? localMod.Version.Replace(" (暂存)", "") : null,
                     IsStaged = isInstalled && (localMod!.IsStaged || localMod.StagedVersion != null),
                     IsIncompatible = isIncompatible,
-                    IsDeprecated = r.Deprecated ?? BetterMdConflictService.IsBetterMdIncompatible(
-                        r.Name,
-                        r.FileName,
-                        Path.GetFileNameWithoutExtension(r.FileName))
+                    IsDeprecated = r.Deprecated == true
                 };
             }).ToList();
 
@@ -445,6 +439,7 @@ public partial class ModManagerViewModel : ObservableObject
             sourceList = sourceList.Where(m =>
                 SearchHelper.IsMatch(m.Name, SearchText, enableFuzzy) ||
                 SearchHelper.IsMatch(m.Author, SearchText, enableFuzzy) ||
+                m.MatchesDescription(SearchText, enableFuzzy) ||
                 (IsDownloadPage && m.RemoteInfo?.Uploader is { } name && SearchHelper.IsMatch(name, SearchText, enableFuzzy))
             );
         }

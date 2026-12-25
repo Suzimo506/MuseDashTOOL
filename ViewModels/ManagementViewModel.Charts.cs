@@ -47,6 +47,30 @@ public sealed class ManagedChartDetails
 
 public sealed record ManagedPackTrack(long Uid, string Title, string Charter, bool Visible);
 
+public sealed record ManagedReplayDetails(string Id, ReplayInfo Replay, string Uploaded)
+{
+    public string Difficulty => $"{Replay.DifficultyLabel}  ·  Lv. {Replay.Level}";
+    public string Song => string.Join("  ·  ", new[] { Replay.Composer, Replay.SheetCredit }
+        .Where(s => !string.IsNullOrWhiteSpace(s)));
+    public string ChartUid => Replay.Card?.ChartUid ?? "";
+
+    internal static ManagedReplayDetails Read(ManagementRow row, JsonElement data)
+    {
+        if (data.GetProperty("id").GetString() != row.Id || data.GetProperty("owner").GetString() != row.Owner)
+            throw new InvalidDataException();
+        var card = data.GetProperty("card").Deserialize<ReplayCardInfo>(JsonSerializerOptions.Web)
+            ?? throw new InvalidDataException();
+        var replay = new ReplayInfo
+        {
+            Card = card, FilePath = row.Title, FileSize = data.GetProperty("size").GetInt64(),
+            Uploader = data.GetProperty("uploader").GetString() ?? "",
+            DownloadCount = data.GetProperty("downloadCount").GetInt64()
+        };
+        var uploaded = DateTimeOffset.FromUnixTimeSeconds(data.GetProperty("created").GetInt64());
+        return new(row.Id, replay, uploaded.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"));
+    }
+}
+
 public sealed record ManagedPackDetails(long PackUid, string Title, string? Description, string? Series,
     string Maintainer, bool Visible, long Size, ManagedPackTrack[] Tracks, string? Artwork = null,
     string? SeriesArtwork = null, string? CoverId = null)
@@ -65,7 +89,8 @@ public sealed partial class ManagementViewModel
     [ObservableProperty] private ManagementRow? _chartRow;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(WaitingDetails))] private ManagedChartDetails? _chartDetails;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(WaitingDetails))] private ManagedPackDetails? _packDetails;
-    public bool WaitingDetails => ChartDetails == null && PackDetails == null;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(WaitingDetails))] private ManagedReplayDetails? _replayDetails;
+    public bool WaitingDetails => ChartDetails == null && PackDetails == null && ReplayDetails == null;
     [ObservableProperty] private bool _chartFailed;
 
     internal Task ViewReportAsync(ManagementRow row, Action<TimingZoneChart> show)
@@ -93,6 +118,14 @@ public sealed partial class ManagementViewModel
         try
         {
             CheckSession();
+            if (Replays)
+            {
+                var data = await TimingZoneService.CommunityAsync(new { manage = "replayDetails", id = row.Id, owner = row.Owner }, ct);
+                ct.ThrowIfCancellationRequested();
+                CheckSession();
+                if (Replays && ChartRow == row) ReplayDetails = ManagedReplayDetails.Read(row, data);
+                return;
+            }
             if (PackReviews)
             {
                 PackDetails = new ManagedPackDetails(row.PackId, row.Title, row.PackDescription, null,
@@ -143,6 +176,7 @@ public sealed partial class ManagementViewModel
         var details = ChartDetails;
         ChartDetails = null;
         PackDetails = null;
+        ReplayDetails = null;
         details?.Cover?.Dispose();
         ChartFailed = false;
     }

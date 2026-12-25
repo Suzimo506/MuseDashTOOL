@@ -53,14 +53,14 @@ public partial class WelcomeViewModel : ViewModelBase
         NewsInfo[] stories = _feed?.Items ?? (_feed == null ? [] : [_feed]);
         foreach (var story in stories)
         {
-            if (string.IsNullOrWhiteSpace(story.Title)) continue;
+            if (!story.Carousel || string.IsNullOrWhiteSpace(story.Title)) continue;
             var launch = (_feed?.Items == null && story.Revision < 0) || story.ImageSha == LaunchImageHash;
             var scene = launch ? 0 : story.Notice ? scenes[i++ % scenes.Length] : 7;
             entries.Add(new(story.DisplayTitle, story.DisplayContent, scene, story.Url, launch ? null : story.ImageUrl));
         }
         // A complete feed already includes notices. Only legacy and bundled feeds need the startup copy.
         if (_feed?.Items == null)
-            foreach (var notice in _announcements)
+            foreach (var notice in _announcements.Where(n => n.Carousel))
                 entries.Add(new(notice.DisplayTitle, notice.DisplayContent, scenes[i++ % scenes.Length], notice.Url, notice.ImageUrl));
 
         _stories = entries;

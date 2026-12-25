@@ -2,6 +2,16 @@ using System.Text.Json.Serialization;
 
 namespace MdModManager.Models;
 
+public sealed record ModHistoryPage(ModRelease[] Items, bool More);
+
+public sealed record ModRelease(string Version, string Changes, bool Current, long? Published)
+{
+    public string DisplayVersion => string.IsNullOrWhiteSpace(Version) ? "—" : "v" + Version.TrimStart('v','V');
+    public string Date => Published is long time
+        ? DateTimeOffset.FromUnixTimeSeconds(time).ToLocalTime().ToString("yyyy-MM-dd") : "";
+    public bool HasNotes => !string.IsNullOrWhiteSpace(Changes);
+}
+
 public class ModInfo
 {
     public const string MirrorSource = "Mirror";

@@ -1,0 +1,452 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MdModManager.ViewModels" xmlns:svc="using:MdModManager.Services"
+             xmlns:controls="using:MdModManager.Views.Controls"
+             x:Class="MdModManager.Views.TrafficMonitorView" x:DataType="vm:ManagementViewModel">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="/Views/Controls/ShellIcons.axaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="Border.metric">
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+            <Setter Property="Padding" Value="16,14"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="14"/>
+        </Style>
+        <Style Selector="TextBlock.opTitle">
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="TextBlock.note">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource CardTextSubBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style Selector="TextBlock.figure">
+            <Setter Property="FontSize" Value="24"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+        <Style Selector="ProgressBar.meter">
+            <Setter Property="Height" Value="6"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource ShellDividerBrush}"/>
+            <Setter Property="Maximum" Value="100"/>
+        </Style>
+        <Style Selector="Border.rankCard">
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ShellOutlineBrush}"/>
+        </Style>
+        <Style Selector="Border.rankCard.paused">
+            <Setter Property="Background" Value="#28FF526C"/>
+            <Setter Property="BorderBrush" Value="#DCFF647D"/>
+        </Style>
+        <Style Selector="TextBlock.pauseNote">
+            <Setter Property="Foreground" Value="{DynamicResource CardTextSubBrush}"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style Selector="TextBlock.pauseNote.paused">
+            <Setter Property="Foreground" Value="#FF8096"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="ToggleButton.rankRow">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource CardTextMainBrush}"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Content="{TemplateBinding Content}" Background="{TemplateBinding Background}"
+                                      CornerRadius="{TemplateBinding CornerRadius}" Foreground="{TemplateBinding Foreground}"
+                                      Padding="15,6" MinHeight="48" HorizontalContentAlignment="Stretch"
+                                      VerticalContentAlignment="Center"/>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ToggleButton.rankRow:checked">
+            <Setter Property="Background" Value="{DynamicResource NavHoverBrush}"/>
+            <Setter Property="CornerRadius" Value="10,10,0,0"/>
+        </Style>
+        <Style Selector="ToggleButton.rankRow:pointerover, ToggleButton.rankRow:focus-visible">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+        </Style>
+        <Style Selector="ToggleButton.rankRow:pressed">
+            <Setter Property="Background" Value="{DynamicResource ControlPressedBgBrush}"/>
+        </Style>
+        <Style Selector="PathIcon.rankChevron">
+            <Setter Property="Foreground" Value="{DynamicResource CardTextSubBrush}"/>
+            <Setter Property="RenderTransform" Value="rotate(0deg)"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16" Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="ToggleButton.rankRow:pointerover PathIcon.rankChevron, ToggleButton.rankRow:checked PathIcon.rankChevron, ToggleButton.rankRow:focus-visible PathIcon.rankChevron">
+            <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+        <Style Selector="ToggleButton.rankRow:checked PathIcon.rankChevron">
+            <Setter Property="RenderTransform" Value="rotate(180deg)"/>
+        </Style>
+    </UserControl.Styles>
+    <Grid RowDefinitions="Auto,Auto,*" Margin="0,0,6,0">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12" Margin="0,0,5,10">
+            <StackPanel Spacing="3" VerticalAlignment="Center">
+                <TextBlock Text="{Binding [Manage_monitor], Source={x:Static svc:I18nService.Instance}}" FontSize="24" FontWeight="Bold"/>
+                <TextBlock Text="{Binding Dashboard.Updated}" Classes="note"/>
+            </StackPanel>
+            <controls:ListSearchBox x:Name="RankSearch" Grid.Column="1" MaxWidth="350" MaxLength="64" IsVisible="{Binding ShowRanking}"
+                                    Text="{Binding MonitorQuery, Mode=TwoWay}" IsReadOnly="{Binding Busy}"
+                                    Watermark="{Binding [Ops_search], Source={x:Static svc:I18nService.Instance}}"
+                                    SubmitCommand="{Binding SearchCommand}"/>
+            <Border Grid.Column="2" Classes="resourceSwitch" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Button Classes="resourceChoice" Classes.chosen="{Binding !ShowRanking}" Command="{Binding MonitorSectionCommand}"
+                            CommandParameter="overview" Content="{Binding [Ops_overview], Source={x:Static svc:I18nService.Instance}}"/>
+                    <Button Classes="resourceChoice" Classes.chosen="{Binding ShowRanking}" Command="{Binding MonitorSectionCommand}"
+                            CommandParameter="ranking" Content="{Binding [Ops_rank], Source={x:Static svc:I18nService.Instance}}"/>
+                </StackPanel>
+            </Border>
+            <Button Grid.Column="3" Theme="{StaticResource RefreshButton}" Command="{Binding SearchCommand}" IsEnabled="{Binding !Busy}"
+                    VerticalAlignment="Center" MinHeight="40" ToolTip.Tip="{Binding [Ops_refresh], Source={x:Static svc:I18nService.Instance}}" AutomationProperties.Name="{Binding [Ops_refresh], Source={x:Static svc:I18nService.Instance}}"/>
+        </Grid>
+        <TextBlock Grid.Row="1" Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                   TextWrapping="Wrap" Foreground="{DynamicResource SoftDangerBrush}"/>
+        <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !ShowRanking}">
+            <StackPanel DataContext="{Binding Dashboard}" x:DataType="vm:TrafficDashboard"
+                        IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" Spacing="12" Margin="0,4,10,12">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                    <TextBlock Classes="opTitle" Text="{Binding [Ops_period], Source={x:Static svc:I18nService.Instance}}"/>
+                    <TextBlock Grid.Column="1" Classes="note" Text="{Binding Window}" VerticalAlignment="Center"/>
+                </Grid>
+                <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
+                    <Border Grid.Column="0" Classes="metric" Padding="13,12">
+                        <StackPanel Spacing="5">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                <PathIcon Width="16" Height="16" Foreground="#8C9DFB" Data="M8 1a4 4 0 1 0 0 8a4 4 0 1 0 0 -8 M0 19v-2a7 6 0 0 1 14 0v2z M15 3a3 3 0 0 1 0 6v-6 M15 11a6 6 0 0 1 5 6v2h-4v-2z"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Ops_devices], Source={x:Static svc:I18nService.Instance}}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            </Grid>
+                            <TextBlock Text="{Binding Total.Devices}" Classes="figure"/>
+                            <TextBlock Text="{Binding Audience}" Classes="note"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="1" Classes="metric" Padding="13,12">
+                        <StackPanel Spacing="5">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                <PathIcon Width="16" Height="16" Foreground="#70CCB8" Data="M9 1H11V11L15 7L16.5 8.5L10 15L3.5 8.5L5 7L9 11Z M1 15H3V18H17V15H19V20H1Z"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Ops_grants], Source={x:Static svc:I18nService.Instance}}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            </Grid>
+                            <TextBlock Text="{Binding Total.Grants}" Classes="figure"/>
+                            <TextBlock Text="{Binding Confirmed}" Classes="note"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="2" Classes="metric" Padding="13,12">
+                        <StackPanel Spacing="5">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                <PathIcon Width="16" Height="16" Foreground="#F58CAF" Data="M1 18V10H5V18Z M8 18V2H12V18Z M15 18V6H19V18Z"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Ops_volume], Source={x:Static svc:I18nService.Instance}}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            </Grid>
+                            <TextBlock Text="{Binding Total.Amount}" Classes="figure"/>
+                            <TextBlock Text="{Binding Distinct}" Classes="note"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="3" Classes="metric" Padding="13,12">
+                        <StackPanel Spacing="5">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                <PathIcon Width="16" Height="16" Foreground="#EEA55E" Data="M10 0L19 4V9Q19 16 10 20Q1 16 1 9V4Z M9 5V11H11V5Z M9 13V15H11V13Z"/>
+                                <TextBlock Grid.Column="1" Text="{Binding [Ops_blocks], Source={x:Static svc:I18nService.Instance}}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            </Grid>
+                            <TextBlock Text="{Binding Stops}" Classes="figure"/>
+                            <TextBlock Text="{Binding Failures}" Classes="note"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+                <Border Classes="metric" Padding="16,12" IsVisible="{Binding Resources, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <Grid ColumnDefinitions="*,1,*,1,*" ColumnSpacing="16">
+                        <Grid Grid.Column="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9">
+                            <PathIcon Width="17" Height="17" Data="{StaticResource NavCharts}" Foreground="#F58CAF"/>
+                            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                <TextBlock FontWeight="SemiBold" Text="{Binding [Ops_listedCharts], Source={x:Static svc:I18nService.Instance}}" TextWrapping="Wrap"/>
+                                <TextBlock Classes="note" Text="{Binding Resources.Charts.Growth, FallbackValue=—}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" FontSize="21" FontWeight="Bold" VerticalAlignment="Center"
+                                       Text="{Binding Resources.Charts.Count, FallbackValue=—}"/>
+                        </Grid>
+                        <Border Grid.Column="1" Background="{DynamicResource ShellOutlineBrush}"/>
+                        <Grid Grid.Column="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9">
+                            <PathIcon Width="17" Height="17" Data="{StaticResource NavMod}" Foreground="#8C9DFB"/>
+                            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                <TextBlock FontWeight="SemiBold" Text="{Binding [Ops_listedMods], Source={x:Static svc:I18nService.Instance}}" TextWrapping="Wrap"/>
+                                <TextBlock Classes="note" Text="{Binding Resources.Mods.Growth, FallbackValue=—}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" FontSize="21" FontWeight="Bold" VerticalAlignment="Center"
+                                       Text="{Binding Resources.Mods.Count, FallbackValue=—}"/>
+                        </Grid>
+                        <Border Grid.Column="3" Background="{DynamicResource ShellOutlineBrush}"/>
+                        <Grid Grid.Column="4" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9">
+                            <PathIcon Width="17" Height="17" Data="{StaticResource NavReplay}" Foreground="#70CCB8"/>
+                            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                <TextBlock FontWeight="SemiBold" Text="{Binding [Ops_listedReplays], Source={x:Static svc:I18nService.Instance}}" TextWrapping="Wrap"/>
+                                <TextBlock Classes="note" Text="{Binding Resources.Replays.Growth, FallbackValue=—}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" FontSize="21" FontWeight="Bold" VerticalAlignment="Center"
+                                       Text="{Binding Resources.Replays.Count, FallbackValue=—}"/>
+                        </Grid>
+                    </Grid>
+                </Border>
+                <Grid ColumnDefinitions="1.12*,*" ColumnSpacing="12">
+                    <Border Classes="metric">
+                        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="opTitle" Text="{Binding [Ops_trend], Source={x:Static svc:I18nService.Instance}}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding PeakHour}" Classes="note" VerticalAlignment="Center"/>
+                            </Grid>
+                            <ItemsControl Grid.Row="1" ItemsSource="{Binding Histogram}" VerticalAlignment="Center">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:TrafficHour">
+                                        <Grid RowDefinitions="98,18" ToolTip.Tip="{Binding Tip}" ToolTip.ShowDelay="80" Background="Transparent">
+                                            <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="4" Margin="2,0"/>
+                                            <Border Height="{Binding Height}" CornerRadius="4" Margin="2,0" VerticalAlignment="Bottom"
+                                                    Background="{DynamicResource SvgIconBrush}" Opacity="0.74"/>
+                                            <Border Height="{Binding Height}" CornerRadius="4" Margin="2,0" VerticalAlignment="Bottom"
+                                                    IsVisible="{Binding Peak}" Background="#FF9E7D"/>
+                                            <TextBlock Grid.Row="1" FontSize="10" Margin="0,3,0,0" HorizontalAlignment="Center"
+                                                       Text="{Binding Label}" Foreground="{DynamicResource CardTextSubBrush}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Grid.Row="2" Text="{Binding Receipts}" Classes="note"/>
+                        </Grid>
+                    </Border>
+                    <Border Classes="metric" Grid.Column="1">
+                        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+                            <TextBlock Text="{Binding [Ops_share], Source={x:Static svc:I18nService.Instance}}" Classes="opTitle"/>
+                            <Grid Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="16" VerticalAlignment="Center">
+                                <Grid Width="105" Height="105">
+                                    <Ellipse Stroke="{DynamicResource ShellDividerBrush}" StrokeThickness="12"/>
+                                    <Ellipse Stroke="#FB85AF" StrokeThickness="12" IsVisible="{Binding HasTraffic}"/>
+                                    <Arc StartAngle="-90" SweepAngle="{Binding GuestAngle}" Stroke="#8298FE" StrokeThickness="12" Stretch="None"/>
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock HorizontalAlignment="Center" FontSize="18" FontWeight="Bold" Text="{Binding GuestPercent}"/>
+                                        <TextBlock Classes="note" Text="{Binding [Ops_guests], Source={x:Static svc:I18nService.Instance}}" HorizontalAlignment="Center"/>
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="5">
+                                    <TextBlock Text="{Binding [Ops_guests], Source={x:Static svc:I18nService.Instance}}" Foreground="#8298FE" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding Guest.Amount}" Classes="opTitle"/>
+                                    <TextBlock Text="{Binding Guest.Sub}" Classes="note"/>
+                                    <TextBlock Text="{Binding [Ops_members], Source={x:Static svc:I18nService.Instance}}" Foreground="#FB85AF" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Text="{Binding Member.Amount}" Classes="opTitle"/>
+                                        <TextBlock Grid.Column="1" Classes="note" Text="{Binding MemberPercent}" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <TextBlock Text="{Binding Member.Sub}" Classes="note"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Grid.Row="2" Classes="note" Text="{Binding LimitNote}"/>
+                        </Grid>
+                    </Border>
+                </Grid>
+                <Grid ColumnDefinitions="1.36*,*" ColumnSpacing="12">
+                    <Border Classes="metric">
+                        <StackPanel Spacing="11">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="opTitle" Text="{Binding [Ops_delivery], Source={x:Static svc:I18nService.Instance}}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding Cdn.State}" FontWeight="SemiBold"
+                                           Foreground="{Binding Cdn.Tone}"/>
+                            </Grid>
+                            <TextBlock Text="{Binding [Ops_noCdn], Source={x:Static svc:I18nService.Instance}}" Classes="note" IsVisible="{Binding Cdn, Converter={x:Static ObjectConverters.IsNull}}"/>
+                            <StackPanel Spacing="12" IsVisible="{Binding Cdn, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <Grid ColumnDefinitions="1.12*,*,*,1.22*" ColumnSpacing="8">
+                                    <TextBlock Grid.Column="1" Text="{Binding [Ops_hour], Source={x:Static svc:I18nService.Instance}}" Classes="note"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding [Ops_day], Source={x:Static svc:I18nService.Instance}}" Classes="note"/>
+                                    <TextBlock Grid.Column="3" Text="{Binding [Ops_peak], Source={x:Static svc:I18nService.Instance}}" Classes="note"/>
+                                </Grid>
+                                <StackPanel Spacing="6">
+                                    <Grid ColumnDefinitions="1.12*,*,*,1.22*" ColumnSpacing="8">
+                                        <TextBlock Text="{Binding [Ops_edge], Source={x:Static svc:I18nService.Instance}}" FontWeight="SemiBold"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Cdn.Edge.LastHour}"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding Cdn.Edge.LastDay}"/>
+                                        <TextBlock Grid.Column="3" Text="{Binding Cdn.Edge.High}"/>
+                                    </Grid>
+                                    <ProgressBar Classes="meter" Value="{Binding Cdn.Edge.Used, Mode=OneWay}" Foreground="#F982AE"/>
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+                                        <TextBlock Text="{Binding [Ops_month], Source={x:Static svc:I18nService.Instance}}" Classes="note"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Cdn.Edge.Monthly}" Classes="note"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding Cdn.Edge.PercentText}" Classes="note"/>
+                                    </Grid>
+                                </StackPanel>
+                                <StackPanel Spacing="6">
+                                    <Grid ColumnDefinitions="1.12*,*,*,1.22*" ColumnSpacing="8">
+                                        <TextBlock Text="{Binding [Ops_origin], Source={x:Static svc:I18nService.Instance}}" FontWeight="SemiBold"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Cdn.Origin.LastHour}"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding Cdn.Origin.LastDay}"/>
+                                        <TextBlock Grid.Column="3" Text="{Binding Cdn.Origin.High}"/>
+                                    </Grid>
+                                    <ProgressBar Classes="meter" Value="{Binding Cdn.Origin.Used, Mode=OneWay}" Foreground="#8197F9"/>
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+                                        <TextBlock Text="{Binding [Ops_month], Source={x:Static svc:I18nService.Instance}}" Classes="note"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Cdn.Origin.Monthly}" Classes="note"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding Cdn.Origin.PercentText}" Classes="note"/>
+                                    </Grid>
+                                </StackPanel>
+                                <TextBlock Text="{Binding Cdn.Since}" Classes="note"/>
+                            </StackPanel>
+                            <TextBlock Text="{Binding [Ops_cdnNote], Source={x:Static svc:I18nService.Instance}}" Classes="note"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="metric" Grid.Column="1">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="{Binding [Ops_reasons], Source={x:Static svc:I18nService.Instance}}" Classes="opTitle"/>
+                            <TextBlock Text="{Binding [Ops_logGap], Source={x:Static svc:I18nService.Instance}}" Classes="note" IsVisible="{Binding LogsMissing}"/>
+                            <ItemsControl ItemsSource="{Binding Reasons}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:TrafficBlock">
+                                        <Grid ColumnDefinitions="1.65*,*,Auto" ColumnSpacing="8" MinHeight="31">
+                                            <TextBlock Text="{Binding Title}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                            <ProgressBar Grid.Column="1" Classes="meter" Foreground="#EFAB71"
+                                                         Value="{Binding Share, Mode=OneWay}" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="2" MinWidth="32" Text="{Binding Count}" TextAlignment="Right" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+                <Border Classes="metric">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="opTitle" Text="{Binding [Ops_cos], Source={x:Static svc:I18nService.Instance}}"/>
+                            <TextBlock Grid.Column="1" Classes="note" VerticalAlignment="Center" Text="{Binding Cos.Since}"/>
+                        </Grid>
+                        <Border Background="{DynamicResource ControlBgBrush}" CornerRadius="9" Padding="12,10">
+                            <StackPanel Spacing="4">
+                                <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="14"
+                                      IsVisible="{Binding CosBilling, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <TextBlock Text="{Binding CosBilling.Period}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                    <TextBlock Grid.Column="1" Classes="opTitle" Foreground="{DynamicResource SvgIconBrush}" Text="{Binding CosBilling.Amount}"/>
+                                    <TextBlock Grid.Column="2" Classes="note" VerticalAlignment="Center" TextAlignment="Right" Text="{Binding CosBilling.Previous}"/>
+                                </Grid>
+                                <TextBlock Classes="note" Text="{Binding [Ops_billPending], Source={x:Static svc:I18nService.Instance}}"
+                                           IsVisible="{Binding CosBilling, Converter={x:Static ObjectConverters.IsNull}}"/>
+                                <TextBlock Classes="note" Text="{Binding [Ops_billNote], Source={x:Static svc:I18nService.Instance}}"/>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Classes="note" Text="{Binding [Ops_cosMissing], Source={x:Static svc:I18nService.Instance}}"
+                                   IsVisible="{Binding Cos, Converter={x:Static ObjectConverters.IsNull}}"/>
+                        <StackPanel Spacing="8" IsVisible="{Binding Cos, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <Grid ColumnDefinitions="1.05*,*,*,1.35*,*,1.45*" ColumnSpacing="10">
+                                <TextBlock Classes="note" Text="{Binding [Ops_cosBucket], Source={x:Static svc:I18nService.Instance}}"/>
+                                <TextBlock Grid.Column="1" Classes="note" Text="{Binding [Ops_hour], Source={x:Static svc:I18nService.Instance}}"/>
+                                <TextBlock Grid.Column="2" Classes="note" Text="{Binding [Ops_day], Source={x:Static svc:I18nService.Instance}}"/>
+                                <TextBlock Grid.Column="3" Classes="note" Text="{Binding [Ops_peak], Source={x:Static svc:I18nService.Instance}}"/>
+                                <TextBlock Grid.Column="4" Classes="note" Text="{Binding [Ops_cosMonth], Source={x:Static svc:I18nService.Instance}}"/>
+                                <TextBlock Grid.Column="5" Classes="note" Text="{Binding [Ops_cosShare], Source={x:Static svc:I18nService.Instance}}"/>
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding Cos.ByVolume}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:CosBucket">
+                                        <Grid ColumnDefinitions="1.05*,*,*,1.35*,*,1.45*" ColumnSpacing="10" Margin="0,5">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding LastHour}"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding LastDay}"/>
+                                            <TextBlock Grid.Column="3" Text="{Binding High}"/>
+                                            <TextBlock Grid.Column="4" Text="{Binding Monthly}" FontWeight="SemiBold"/>
+                                            <Grid Grid.Column="5" ColumnDefinitions="*,54" ColumnSpacing="6">
+                                                <ProgressBar Classes="meter" VerticalAlignment="Center" Value="{Binding Share, Mode=OneWay}"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding PercentText}" Classes="note" TextAlignment="Right" VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Border Height="1" Background="{DynamicResource ShellDividerBrush}"/>
+                            <Grid ColumnDefinitions="1.05*,*,*,1.35*,*,1.45*" ColumnSpacing="10">
+                                <TextBlock Text="{Binding Cos.Total.Title}" FontWeight="SemiBold"/>
+                                <TextBlock Grid.Column="1" Text="{Binding Cos.Total.LastHour}"/>
+                                <TextBlock Grid.Column="2" Text="{Binding Cos.Total.LastDay}"/>
+                                <TextBlock Grid.Column="3" Text="{Binding Cos.Total.High}"/>
+                                <TextBlock Grid.Column="4" Text="{Binding Cos.Total.Monthly}" Foreground="{DynamicResource SvgIconBrush}" FontWeight="Bold"/>
+                            </Grid>
+                            <TextBlock Classes="note" Text="{Binding [Ops_cosNote], Source={x:Static svc:I18nService.Instance}}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="{Binding Budget}" Classes="Sub" Margin="4,0"/>
+            </StackPanel>
+        </ScrollViewer>
+        <Grid Grid.Row="2" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="9" IsVisible="{Binding ShowRanking}">
+            <Grid ColumnDefinitions="*,Auto" Margin="0,6,12,0">
+                <TextBlock Text="{Binding Dashboard.RankingTitle}" Classes="opTitle"/>
+                <TextBlock Grid.Column="1" Text="{Binding Dashboard.RankHint}" Classes="note"/>
+            </Grid>
+            <Grid Grid.Row="1" ColumnDefinitions="36,1.45*,1.1*,1.05*,1.2*,0.8*" ColumnSpacing="10" Margin="16,0,72,0">
+                <TextBlock Text="#" Classes="note"/>
+                <TextBlock Grid.Column="1" Text="{Binding [Ops_rankName], Source={x:Static svc:I18nService.Instance}}" Classes="note"/>
+                <TextBlock Grid.Column="2" Text="{Binding [Ops_rankCount], Source={x:Static svc:I18nService.Instance}}" Classes="note"/>
+                <TextBlock Grid.Column="3" Text="{Binding [Ops_volume], Source={x:Static svc:I18nService.Instance}}" Classes="note"/>
+                <TextBlock Grid.Column="4" Text="{Binding [Ops_fraction], Source={x:Static svc:I18nService.Instance}}" Classes="note"/>
+                <TextBlock Grid.Column="5" Text="{Binding [Ops_activity], Source={x:Static svc:I18nService.Instance}}" Classes="note"/>
+            </Grid>
+            <TextBlock Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Classes="note"
+                       Text="{Binding [Ops_noResults], Source={x:Static svc:I18nService.Instance}}"
+                       IsVisible="{Binding Dashboard.NoResults, FallbackValue=False}"/>
+            <ScrollViewer x:Name="RankScroll" Grid.Row="2" HorizontalScrollBarVisibility="Disabled" controls:ListPosition.ResetOn="{Binding Dashboard}">
+                <ItemsControl ItemsSource="{Binding Dashboard.Ranking}" Margin="0,0,16,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:TrafficUser">
+                            <Border Classes="rankCard" Classes.paused="{Binding Paused}"
+                                    BorderThickness="1" CornerRadius="11" Margin="0,0,0,5">
+                              <StackPanel>
+                                <ToggleButton x:Name="RankToggle" Classes="rankRow" RenderTransform="scale(1)" AutomationProperties.Name="{Binding DisplayName}">
+                                  <StackPanel Spacing="6">
+                                    <Grid ColumnDefinitions="36,1.45*,1.1*,1.05*,1.2*,0.8*,30" ColumnSpacing="10" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding RankLabel}" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource SvgIconBrush}"/>
+                                        <StackPanel Grid.Column="1" Spacing="3">
+                                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" ToolTip.Tip="{Binding DisplayName}"
+                                                       MaxLines="1" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Number}" Classes="note"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="{Binding Counts}" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="3" Text="{Binding Amount}" VerticalAlignment="Center" FontWeight="Bold"/>
+                                        <StackPanel Grid.Column="4" Spacing="5" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Fraction}" Classes="note"/>
+                                            <ProgressBar Classes="meter" Value="{Binding Share, Mode=OneWay}"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="5" Text="{Binding Signal}" Foreground="{Binding Tone}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                        <PathIcon Grid.Column="6" Classes="rankChevron" Data="{StaticResource NavChevron}"
+                                                  Width="12" Height="7" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <TextBlock Classes="pauseNote" Classes.paused="{Binding Paused}" IsVisible="{Binding HasPause}"
+                                               Text="{Binding PauseReason}" TextWrapping="Wrap" Margin="46,0,12,3"/>
+                                  </StackPanel>
+                                </ToggleButton>
+                                <StackPanel Spacing="7" Margin="15,12,15,14" IsVisible="{Binding #RankToggle.IsChecked}">
+                                    <TextBlock Text="{Binding Timing}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding Access}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Game}" Classes="Sub"/>
+                                    <TextBlock Text="{Binding Online}" Classes="Sub" IsVisible="{Binding HasSession}"/>
+                                </StackPanel>
+                              </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <StackPanel Grid.Row="3" Spacing="4" Margin="0,0,10,8">
+                <TextBlock Text="{Binding [Ops_rule], Source={x:Static svc:I18nService.Instance}}" Classes="note"/>
+                <TextBlock Text="{Binding Dashboard.GameNote}" Classes="note"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

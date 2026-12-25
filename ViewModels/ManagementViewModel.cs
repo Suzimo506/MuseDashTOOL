@@ -89,8 +89,11 @@ public sealed partial record ManagementRow(string Id, string Title, string Detai
     long PackId = 0, bool SeriesCover = false, LoginStatus? Login = null, string[]? Roles = null,
     string? Source = null, uint CommentId = 0, int Slot = 0, string? Body = null,
     string? BanVersion = null, long BanUntil = 0, long BanNow = 0, string[]? BanKinds = null, uint? ParentId = null,
-    ReviewTrack[]? ReviewTracks = null)
+    ReviewTrack[]? ReviewTracks = null, string? ModSummary = null, string? ModIntro = null, string? ModChanges = null, string? ModOriginal = null)
 {
+    public bool IntroOnly => ModOriginal != null;
+    public bool HasModReview => ModSummary != null;
+    public bool ShowDetail => !HasReviewFiles && !HasModReview;
     public bool HasReviewFiles => ReviewTracks is { Length: > 0 };
     public string ReviewSummary => !HasReviewFiles ? "" :
         string.Format(I18nService.Instance["Zone_TrackCount"], ReviewTracks!.Length) +
@@ -118,7 +121,7 @@ public sealed partial record ManagementRow(string Id, string Title, string Detai
 public sealed record ManagementAction(string Key, ManagementRow Row)
 {
     public string Label => ManagementViewModel.L(Key);
-    public bool Danger => Key is "hideComment" or "packDelete" or "replayDelete" or "delete" or "ban" or "reject" or "packReject" or "deprecate" or "grantSuper" or "revokeAdmin" or "revokeReviewer";
+    public bool Danger => Key is "hideComment" or "packHide" or "packDelete" or "replayDelete" or "delete" or "ban" or "reject" or "packReject" or "deprecate" or "grantSuper" or "revokeAdmin" or "revokeReviewer";
     public bool Primary => Key is "review" or "approve" or "restore" or "packRestore" or "packApprove";
 }
 public sealed partial class ManagementEntry(ManagementRow row, ManagementAction[] actions) : ObservableObject
@@ -151,8 +154,8 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
     private bool Allowed(string group) => group switch
     {
         "users" or "reports" or "gameBans" => CanModerate,
-        "charts" or "packReviews" => CanAudit,
-        "reviews" or "packs" or "hiddenPacks" or "mods" or "replays" or "history" or "news" => Super,
+        "charts" or "packReviews" or "packs" or "hiddenPacks" => CanAudit,
+        "reviews" or "mods" or "replays" or "history" or "news" or "monitor" => Super,
         _ => false
     };
     internal static string L(string key) => I18nService.Instance["Manage_" + key];
@@ -160,7 +163,7 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Title), nameof(Prompt), nameof(Placeholder), nameof(Reports),
         nameof(Reviews), nameof(Users), nameof(GameBans), nameof(Charts), nameof(Packs), nameof(PackReviews), nameof(LivePacks), nameof(HiddenPacks), nameof(CanShowDetails),
-        nameof(Mods), nameof(Replays), nameof(History), nameof(News), nameof(CanTransfer))]
+        nameof(Mods), nameof(Replays), nameof(History), nameof(News), nameof(CanTransfer), nameof(Monitoring), nameof(RegularList))]
     private string _group = "reports";
     [ObservableProperty] private string _query = "";
     private string _appliedQuery = "";
@@ -188,20 +191,22 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private bool _alertsOnly;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AllSelected), nameof(MembersSelected), nameof(ReviewersSelected),
-        nameof(AdminsSelected), nameof(SuperSelected), nameof(VisibleSelected), nameof(HiddenSelected))]
+        nameof(AdminsSelected), nameof(SuperSelected), nameof(BannedSelected), nameof(VisibleSelected), nameof(HiddenSelected), nameof(DeprecatedSelected))]
     private string _category = "all";
     public bool AllSelected => Category == "all";
     public bool MembersSelected => Category == "member";
     public bool ReviewersSelected => Category == "reviewer";
     public bool AdminsSelected => Category == "admin";
     public bool SuperSelected => Category == "super";
+    public bool BannedSelected => Category == "banned";
     public bool VisibleSelected => Category == "visible";
     public bool HiddenSelected => Category == "hidden";
+    public bool DeprecatedSelected => Category == "deprecated";
     public object ListPositionKey => (Group, _appliedQuery, Category, AlertsOnly, Page);
 
     [RelayCommand] private Task FilterAsync(string category) => RunAsync(async ct =>
     {
-        if ((!Users && !Charts) || category == Category) return;
+        if ((!Users && !Charts && !Mods) || category == Category) return;
         await LoadAsync(1, ct, search: Query.Trim(), category: category);
     });
     [RelayCommand] private Task ToggleAlertsAsync() => RunAsync(async ct =>
@@ -212,7 +217,7 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
     public bool LivePacks => Group == "packs";
     public bool HiddenPacks => Group == "hiddenPacks";
     public bool Packs => LivePacks || HiddenPacks || PackReviews;
-    public bool CanShowDetails => (Charts || Packs) && Allowed(Group);
+    public bool CanShowDetails => (Charts || Packs || Replays) && Allowed(Group);
     public bool PackReviews => Group == "packReviews";
     public bool Mods => Group == "mods";
     public bool Replays => Group == "replays";
@@ -224,6 +229,7 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
         "reports" when row.IsComment => ["dismissComment","hideComment"],
         "reports" => row.State == "open" ? ["dismiss","hide","delete"] : ["dismiss","delete"],
         "packReviews" => ["packReject","packApprove"],
+        "reviews" when row.IntroOnly => ["reject","approve"],
         "reviews" => ["review","reject","approve"],
         "gameBans" when CanModerate && row.IsGameBan => ["gameUnban"],
         "users" when row.Roles?.Contains("super") == true => [],
@@ -234,8 +240,8 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
             [row.State == "visible" ? "hide" : "restore","delete"],
         "mods" when row.State == "hidden" => ["transfer"],
         "mods" => [row.State == "deprecated" ? "unDeprecate" : "deprecate", "transfer"],
-        "packs" when Super => ["packHide","transfer","packDelete"],
-        "hiddenPacks" when Super => ["packRestore","packDelete"],
+        "packs" when CanAudit => Super ? ["packHide","transfer","packDelete"] : ["packHide","transfer"],
+        "hiddenPacks" when CanAudit => Super ? ["packRestore","packDelete"] : ["packRestore"],
         "replays" when Super => ["transfer","replayDelete"],
         _ => []
     };
@@ -275,6 +281,7 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
         string? category = null, bool? alertsOnly = null)
     {
         if (!Allowed(Group)) return;
+        if (Monitoring) { await LoadMonitorAsync(ct); return; }
         if (News) { await LoadNewsAsync(ct); return; }
         var query = search ?? _appliedQuery;
         var filter = category ?? Category;
@@ -430,7 +437,12 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
         if (!Allowed(group)) return;
         // Keep the current page intact until its replacement is ready, including on a failed request.
         ManagementPageData data;
-        if (group == "news")
+        if (group == "monitor")
+        {
+            await LoadMonitorAsync(ct);
+            data = new([], false, null);
+        }
+        else if (group == "news")
         {
             if (News) return;
             await LoadNewsAsync(ct);
@@ -445,6 +457,7 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
         Category = "all";
         ClearBanForm();
         Group = group;
+        if (!Monitoring) { Dashboard = null; ShowRanking = false; MonitorQuery = null; }
         Query = "";
         ApplyPage(data, 1, "");
         foreach (var entry in previous) entry.Row.Cover?.Dispose();
@@ -499,7 +512,21 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
             Status = L("downloaded");
             return;
         }
-        var warn = action.Key switch { "approve" => L("verify"), "delete" => L("permanent"),
+        if (action.Key is "reject" or "packReject")
+        {
+            var returned = await ReviewReturnDialog.ShowAsync(window, action.Key == "packReject", row.Title, async reason =>
+            {
+                CheckSession();
+                await TimingZoneService.CommunityAsync(new { manage = action.Key, id = row.Id, reason }, ct);
+                ZoneListCache.Clear(action.Key == "reject" ? ZoneList.Mods : ZoneList.Packs);
+            });
+            if (!returned) return;
+            CheckSession();
+            Status = L("returned");
+            await LoadAsync(Page,ct);
+            return;
+        }
+        var warn = action.Key switch { "approve" => L(row.IntroOnly ? "verifyIntro" : "verify"), "delete" => L("permanent"),
             "replayDelete" => L("replayDeleteWarning"),
             "packHide" => L("packHideWarning"), "packDelete" => L("packDeleteWarning"),
             "grantSuper" => L("superWarning"), _ => "" };
@@ -511,11 +538,20 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
             !await window.ShowConfirmMessageBoxAsync($"{action.Label} · {target}？\n{warn}")) return;
         CheckSession();
         bool packAction = action.Key is "packHide" or "packRestore" or "packDelete";
-        if (packAction && (!Super || !(LivePacks || HiddenPacks))) return;
+        if (action.Key == "packDelete" && !Super) return;
+        if (packAction && (!CanAudit || !(LivePacks || HiddenPacks))) return;
         object payload = packAction || action.Key == "replayDelete"
             ? new { manage = action.Key, id = row.Id, state = row.State, owner = row.Owner }
             : new { manage = action.Key, id = row.Id, @ref = row.Ref };
         var result = await TimingZoneService.CommunityAsync(payload, ct);
+        if (changingRole) TimingZoneService.InvalidateTeam();
+        if (action.Key is "approve" or "deprecate" or "unDeprecate")
+        {
+            ZoneListCache.Clear(ZoneList.Mods);
+            CommunityToolkit.Mvvm.DependencyInjection.Ioc.Default.GetService<IModCatalogService>()?.Invalidate();
+        }
+        if (action.Key == "replayDelete") ZoneListCache.Clear(ZoneList.Replays);
+        if (action.Key == "hideComment") ZoneListCache.Clear(ZoneList.Community);
         CheckSession();
         while (action.Key == "packApprove" && result.TryGetProperty("remaining",out var remaining)
                && remaining.GetInt32() is > 0 and <= 200)
@@ -531,7 +567,6 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
         if (action.Key is "deprecate" or "unDeprecate")
         {
             Status = $"{row.Title} · {L(action.Key == "deprecate" ? "deprecated" : "visible")}";
-            CommunityToolkit.Mvvm.DependencyInjection.Ioc.Default.GetService<IModCatalogService>()?.Invalidate();
         }
         await LoadAsync(Page,ct, changingRole ? row.Id : null);
     });

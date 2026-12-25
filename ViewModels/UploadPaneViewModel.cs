@@ -65,14 +65,17 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
         : I18nService.Instance["Mod_Spec"];
     public string ReviewHint => I18nService.Instance[UpdatingMod ? "Mod_UpdateNote" : "Mod_Approval"];
     public string ModVersionLabel => I18nService.Instance[UpdatingMod ? "Mod_NewVersion" : "Mod_Release"];
-    public string VersionError => I18nService.Instance[UpdatingMod ? "Mod_MustIncrease" : "Mod_WrongVersion"];
+    private string _detectedVersion = "";
+    public string VersionError => _detectedVersion.Length > 0 && ModVersion.Trim() != _detectedVersion
+        ? string.Format(I18nService.Instance["Mod_VersionMismatch"], _detectedVersion)
+        : I18nService.Instance[UpdatingMod ? "Mod_MustIncrease" : "Mod_WrongVersion"];
     private readonly int _initialSession = TimingUploadPage.SessionVersion;
 
     [RelayCommand]
     private Task CancelModUpdateAsync() => Busy || EndUpdate == null ? Task.CompletedTask : EndUpdate(false);
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ModDisplayName))] private string _modName = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSubmitMod), nameof(VersionInvalid))] private string _modVersion = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSubmitMod), nameof(VersionInvalid), nameof(VersionError))] private string _modVersion = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSubmitMod), nameof(DescriptionCount), nameof(Intro))] private string _modDescription = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSubmitMod), nameof(ModSize))] private bool _modSelected;
     public string ModDisplayName => UpdateTarget?.Title ?? (ModName.Length == 0 ? I18nService.Instance["Mod_Example"] : Path.GetFileNameWithoutExtension(ModName));
@@ -81,12 +84,16 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
     public int IntroLimit => Math.Max(160, UpdateTarget?.Description?.Length ?? 0);
     public string DescriptionCount => KeepingIntro && ModDescription.Length > 160
         ? I18nService.Instance["Mod_KeepIntro"] : $"{ModDescription.Length} / 160";
-    public string VersionHint => UpdatingMod ? I18nService.Instance["Mod_NextVersion"] : "1.0.0";
+    public string VersionHint => I18nService.Instance["Mod_AutoVersion"];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ChangesMeter), nameof(CanSubmitMod))]
+    private string _modChanges = "";
+    public string ChangesMeter => $"{ModChanges.Length} / 600";
     public string Intro => KeepingIntro ? ModDescription : ModDescription.ReplaceLineEndings(" ").Trim();
     public bool VersionInvalid
     {
         get
         {
+            if (_detectedVersion.Length > 0 && ModVersion.Trim() != _detectedVersion) return true;
             if (ModVersion.Length == 0) return false;
             var next = ModVersion.Trim();
             if (!Regex.IsMatch(next, @"^[0-9]{1,5}(\.[0-9]{1,5}){1,3}$")) return true;
@@ -99,7 +106,8 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
             return Normalize(next) <= Normalize(UpdateTarget.Version);
         }
     }
-    private bool ValidMod => IsMod && Ready && ModSelected && !VersionInvalid && ModVersion.Length > 0 && (KeepingIntro || Intro.Length <= 160);
+    private bool ValidMod => IsMod && Ready && ModSelected && !VersionInvalid && _detectedVersion.Length > 0
+        && ModChanges.Length <= 600 && (KeepingIntro || Intro.Length <= 160);
     public bool CanSubmitMod => ValidMod && !Busy;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRecent))] private ReplayInfo[] _recent = [];
     public bool HasRecent => Recent.Length > 0;
@@ -133,7 +141,7 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
     {
         _mod = null;
         ModSelected = false;
-        ModName = ModVersion = ModDescription = "";
+        _detectedVersion = ModName = ModVersion = ModDescription = ModChanges = "";
     }
 
     [RelayCommand]
@@ -144,7 +152,8 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
         AccountStatus = I18nService.Instance["HubX_Uploading"];
         if (UpdatingMod && TimingUploadPage.SessionVersion != _initialSession)
             throw new InvalidOperationException(I18nService.Instance["HubX_Login"]);
-        var created = await CommunityFiles.SubmitAsync(bytes, id, _lifetime.Token, ModName, ModVersion.Trim(), KeepingIntro ? null : Intro, UpdateTarget?.Id);
+        var created = await CommunityFiles.SubmitAsync(bytes, id, _lifetime.Token, ModName, _detectedVersion,
+            KeepingIntro ? null : Intro, UpdateTarget?.Id, UpdatingMod ? ModChanges.ReplaceLineEndings("\n").Trim() : "");
         if (_disposed || _mod != bytes) return;
         if (!created) throw new InvalidOperationException(I18nService.Instance["Mod_Duplicate"]);
         if (EndUpdate != null) { await EndUpdate(true); return; }
@@ -572,7 +581,8 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
         {
             _mod = null;
             ModSelected = false;
-            ModName = "";
+            _detectedVersion = "";
+            ModName = ModVersion = "";
             AccountStatus = "";
             if (path == null || !path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException(I18nService.Instance["Mod_Choose"]);
@@ -583,7 +593,11 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
             if (dll.Length is <= 0 or > 33554432) throw new InvalidDataException(I18nService.Instance["Mod_Choose"]);
             var content = new byte[(int)dll.Length];
             await dll.ReadExactlyAsync(content, _lifetime.Token);
+            var detected = await Task.Run(() => ModVersionReader.Read(content), _lifetime.Token);
             if (_disposed || !Ready || current != TimingUploadPage.SessionVersion) return;
+            if (detected == null) throw new InvalidDataException(I18nService.Instance["Mod_NoVersion"]);
+            _detectedVersion = detected;
+            ModVersion = detected;
             _mod = content;
             ModName = UpdateTarget?.Name ?? Path.GetFileNameWithoutExtension(path) + ".dll";
             ModSelected = true;
@@ -662,10 +676,22 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
             if (_disposed || !Ready || !HasFile) return;
             // 离开页面后仍完成已确认的发布，确保撤回凭证落盘。
             if (AddingTrack && _session != _initialSession) throw new InvalidOperationException(I18nService.Instance["HubX_Login"]);
-            var result = await TimingUploadPage.PublishAsync(_file!, CancellationToken.None, description: Description, tags: tags, expectedSession: _session);
+            if (AddingTrack)
+            {
+                var hash = await Task.Run(() => LocalPackTrack.Digest(_file!), _lifetime.Token);
+                var matches = await TimingZoneService.FindPackTracksAsync([hash], _session, _lifetime.Token);
+                if (_disposed || _session != _initialSession) return;
+                if (matches.TryGetValue(hash,out var match))
+                {
+                    await FinishTrackAsync(match, true);
+                    return;
+                }
+            }
+            var result = await TimingUploadPage.PublishAsync(_file!, CancellationToken.None, description: Description, tags: tags,
+                expectedSession: _session, packAdd: AddingTrack);
             _published = true;
             PublishStatus = result.TryGetProperty("warning", out var warning) ? warning.GetString()! : "上传成功，可前往喵斯兔专区查看。";
-            if (AddingTrack) await FinishTrackAsync(result);
+            if (AddingTrack) await FinishTrackAsync(result, result.TryGetProperty("reused",out var reused) && reused.GetBoolean());
         }
         finally { Publishing = false; OnPropertyChanged(nameof(PublishLabel)); }
     }, true);

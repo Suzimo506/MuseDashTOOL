@@ -184,7 +184,7 @@
                             <TextBlock Grid.Column="1" Classes="feature" IsVisible="{Binding UpdatingMod}" Text="{Binding UpdateTarget.DisplayVersion}" FontFamily="Segoe UI"/>
                         </Grid>
                         <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                            <TextBox Text="{Binding ModVersion}" MaxLength="23" Watermark="{Binding VersionHint}" FontFamily="Segoe UI" FontSize="16" AutomationProperties.Name="{Binding ModVersionLabel}"/>
+                            <TextBox Text="{Binding ModVersion}" IsEnabled="{Binding ModSelected}" MaxLength="23" Watermark="{Binding VersionHint}" FontFamily="Segoe UI" FontSize="16" AutomationProperties.Name="{Binding ModVersionLabel}"/>
                             <TextBlock Grid.Column="1" IsVisible="{Binding VersionInvalid}" VerticalAlignment="Center" FontSize="12" MaxWidth="210" Foreground="{DynamicResource SoftDangerBrush}" Text="{Binding VersionError}"/>
                         </Grid>
                         <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,9,0,0">
@@ -194,7 +194,20 @@
                         <TextBox Grid.Row="3" Text="{Binding ModDescription}" MaxLength="{Binding IntroLimit}" TextWrapping="Wrap" AcceptsReturn="True" Padding="15,13"
                                  VerticalContentAlignment="Top" Watermark="{Binding [Mod_IntroHint], Source={x:Static i18n:I18nService.Instance}}" AutomationProperties.Name="{Binding [Mod_Details], Source={x:Static i18n:I18nService.Instance}}"/>
                     </Grid>
-                    <Border Grid.Column="1" Classes="UploadPanel" Padding="24,22">
+                    <Border Grid.Column="1" Classes="UploadPanel" Padding="19,17" IsVisible="{Binding UpdatingMod}">
+                        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="11">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBlock Classes="Heading" Text="{Binding [Mod_ChangeTitle], Source={x:Static i18n:I18nService.Instance}}"/>
+                                <TextBlock Grid.Column="1" Classes="Sub" VerticalAlignment="Center" Text="{Binding ChangesMeter}" FontFamily="Segoe UI"/>
+                            </Grid>
+                            <TextBox Grid.Row="1" Text="{Binding ModChanges}" MaxLength="600" IsEnabled="{Binding !Busy}" TextWrapping="Wrap"
+                                     AcceptsReturn="True" Padding="13,11" VerticalContentAlignment="Top" LineHeight="22"
+                                     Watermark="{Binding [Mod_ChangeHint], Source={x:Static i18n:I18nService.Instance}}"
+                                     AutomationProperties.Name="{Binding [Mod_ChangeTitle], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <TextBlock Grid.Row="2" Classes="Sub" Text="{Binding [Mod_ChangeTip], Source={x:Static i18n:I18nService.Instance}}"/>
+                        </Grid>
+                    </Border>
+                    <Border Grid.Column="1" Classes="UploadPanel" Padding="24,22" IsVisible="{Binding !UpdatingMod}">
                         <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="15">
                             <StackPanel Orientation="Horizontal" Spacing="9">
                                 <PathIcon Data="{DynamicResource NavMod}" Width="16" Height="16" Foreground="{DynamicResource SvgIconBrush}"/>

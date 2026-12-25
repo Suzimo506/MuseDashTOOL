@@ -17,7 +17,15 @@
                 <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
                         <TextBlock Classes="Heading" IsVisible="{Binding Packs}" Text="{Binding [Manage_packInfo], Source={x:Static svc:I18nService.Instance}}"/>
-                        <TextBlock Classes="Heading" IsVisible="{Binding !Packs}" Text="{Binding [Zone_Info], Source={x:Static svc:I18nService.Instance}}"/>
+                        <TextBlock Classes="Heading" IsVisible="{Binding Replays}" Text="{Binding [Manage_replayInfo], Source={x:Static svc:I18nService.Instance}}"/>
+                        <TextBlock Classes="Heading" Text="{Binding [Zone_Info], Source={x:Static svc:I18nService.Instance}}">
+                            <TextBlock.IsVisible>
+                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                    <Binding Path="!Packs"/>
+                                    <Binding Path="!Replays"/>
+                                </MultiBinding>
+                            </TextBlock.IsVisible>
+                        </TextBlock>
                         <TextBlock Text="{Binding ChartRow.Label}" Foreground="{DynamicResource SvgIconBrush}" VerticalAlignment="Center"/>
                     </StackPanel>
                     <Button Grid.Column="1" Name="CloseDetails" Classes="UploadAction" Padding="10" Command="{Binding CloseChartCommand}"
@@ -34,6 +42,72 @@
                     <Button Classes="UploadAction" HorizontalAlignment="Center" IsVisible="{Binding ChartFailed}" Command="{Binding ShowChartCommand}" CommandParameter="{Binding ChartRow}"
                             Content="{Binding [Nav_Retry], Source={x:Static svc:I18nService.Instance}}"/>
                 </StackPanel>
+                <ContentControl Grid.Row="1" Content="{Binding ReplayDetails}" IsVisible="{Binding ReplayDetails, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                    <ContentControl.ContentTemplate>
+                        <DataTemplate x:DataType="vm:ManagedReplayDetails">
+                            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Spacing="16" Margin="0,0,10,0">
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="{Binding Replay.Title}" FontSize="23" FontWeight="Bold" TextWrapping="Wrap"/>
+                                        <TextBlock Classes="Sub" Text="{Binding Song}" TextWrapping="Wrap"
+                                                   IsVisible="{Binding Song, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Foreground="{DynamicResource SvgIconBrush}" FontWeight="SemiBold" Text="{Binding Difficulty}"/>
+                                            <TextBlock Grid.Column="1" Classes="Sub" Text="{Binding ChartUid, StringFormat='UID {0}'}"/>
+                                        </Grid>
+                                    </StackPanel>
+                                    <Border Background="{DynamicResource CardBgBrush}" CornerRadius="12" Padding="16">
+                                        <StackPanel Spacing="12">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                                <StackPanel Spacing="4">
+                                                    <TextBlock Classes="Sub" Text="{Binding [Upload_Player], Source={x:Static svc:I18nService.Instance}}"/>
+                                                    <SelectableTextBlock Text="{Binding Replay.Player}" TextWrapping="Wrap" FontSize="18" FontWeight="Bold"/>
+                                                    <TextBlock Classes="Sub" Text="{Binding Replay.Character}" TextWrapping="Wrap"/>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1" Text="{Binding Replay.ResultBadge}" Foreground="{Binding Replay.ResultBadgeBrush}"
+                                                           FontSize="26" FontWeight="Bold" VerticalAlignment="Center"/>
+                                            </Grid>
+                                            <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="12">
+                                                <StackPanel Spacing="4">
+                                                    <TextBlock Classes="Sub" Text="{Binding [HubX_Points], Source={x:Static svc:I18nService.Instance}}"/>
+                                                    <TextBlock FontSize="20" FontWeight="Bold" Text="{Binding Replay.Score}"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Spacing="4">
+                                                    <TextBlock Classes="Sub" Text="{Binding [HubX_Acc], Source={x:Static svc:I18nService.Instance}}"/>
+                                                    <TextBlock FontSize="20" FontWeight="Bold" Text="{Binding Replay.Accuracy}"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2" Spacing="4">
+                                                    <TextBlock Classes="Sub" Text="Max Combo"/>
+                                                    <TextBlock FontSize="20" FontWeight="Bold" Text="{Binding Replay.MaxCombo}"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            <TextBlock Classes="Sub" Text="{Binding Replay.HitBreakdown}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="12" ColumnSpacing="22">
+                                        <TextBlock Classes="Sub" Text="{Binding [Zone_Uploader], Source={x:Static svc:I18nService.Instance}}"/>
+                                        <SelectableTextBlock Grid.Column="1" Text="{Binding Replay.Uploader}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <TextBlock Grid.Row="1" Classes="Sub" Text="{Binding [Manage_recorded], Source={x:Static svc:I18nService.Instance}}"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Replay.Recorded}"/>
+                                        <TextBlock Grid.Row="2" Classes="Sub" Text="{Binding [Zone_Time], Source={x:Static svc:I18nService.Instance}}"/>
+                                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Uploaded}"/>
+                                        <TextBlock Grid.Row="3" Classes="Sub" Text="{Binding [Zone_Count], Source={x:Static svc:I18nService.Instance}}"/>
+                                        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Replay.DownloadCountText}"/>
+                                    </Grid>
+                                    <Border Height="1" Background="{DynamicResource ShellDividerBrush}"/>
+                                    <StackPanel Spacing="6">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Classes="Sub" Text="{Binding [Manage_replayId], Source={x:Static svc:I18nService.Instance}}"/>
+                                            <TextBlock Grid.Column="1" Classes="Sub" Text="{Binding Replay.SizeText}"/>
+                                        </Grid>
+                                        <SelectableTextBlock Text="{Binding Id}" FontSize="13" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                </ContentControl>
                 <ContentControl Grid.Row="1" Content="{Binding PackDetails}" IsVisible="{Binding PackDetails, Converter={x:Static ObjectConverters.IsNotNull}}"
                                 HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
                     <ContentControl.ContentTemplate>

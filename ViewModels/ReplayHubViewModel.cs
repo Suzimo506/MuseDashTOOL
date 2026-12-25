@@ -40,7 +40,7 @@ public sealed partial class ReplayHubViewModel : ViewModelBase, IDisposable
 
     partial void OnSortIndexChanged(int value)
     {
-        if (value >= 0 && !Busy) _ = RefreshAsync();
+        if (value >= 0 && !Busy) _ = OpenAsync();
     }
 
     partial void OnFilterChanged(ReplayFilter? oldValue, ReplayFilter newValue)
@@ -94,8 +94,13 @@ public sealed partial class ReplayHubViewModel : ViewModelBase, IDisposable
         }
     }
 
+    internal Task OpenAsync() => RunAsync(ct => LoadAsync(1,ct));
     [RelayCommand]
-    private Task RefreshAsync() => RunAsync(ct => LoadAsync(1, ct));
+    private Task RefreshAsync() => RunAsync(ct =>
+    {
+        ZoneListCache.Clear(ZoneList.Replays);
+        return LoadAsync(1,ct);
+    });
     [RelayCommand] private Task FirstAsync() => RunAsync(ct => LoadAsync(1, ct));
     [RelayCommand] private Task LastAsync() => RunAsync(ct => LoadAsync(_pages, ct));
     [RelayCommand] private Task PreviousAsync() => RunAsync(ct => LoadAsync(_page - 1, ct));
@@ -124,6 +129,7 @@ public sealed partial class ReplayHubViewModel : ViewModelBase, IDisposable
             is not MainWindow window) return;
         if (!await window.ShowConfirmMessageBoxAsync(string.Format(L("Ask"), entry.Title, entry.Player, entry.Recorded)) || !CanRemove(entry)) return;
         var result = await TimingZoneService.CommunityAsync(new { replay = "delete", id = Path.GetFileNameWithoutExtension(entry.FilePath) }, ct);
+        ZoneListCache.Clear(ZoneList.Replays);
         if (!result.TryGetProperty("deleted", out var deleted) || !deleted.GetBoolean()) { Status = L("Error"); return; }
         await LoadAsync(_page, ct);
         Status = L("Removed");

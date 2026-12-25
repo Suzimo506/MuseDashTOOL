@@ -27,7 +27,26 @@ internal static partial class TimingZoneService
             return jpeg.ToArray();
         });
 
-    internal static async Task SubmitPackAsync(string title,string description,byte[] image,
+    internal static async Task<Dictionary<string,JsonElement>> FindPackTracksAsync(string[] hashes, int session, CancellationToken ct)
+    {
+        var grant = TimingUploadPage.DownloadGrant;
+        if (grant.Length != 43 || session != TimingUploadPage.SessionVersion)
+            throw new InvalidOperationException(I18nService.Instance["Social_Login"]);
+        var payload = JsonSerializer.SerializeToUtf8Bytes(hashes);
+        grant += ":pack:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(payload));
+        using var body = new System.Net.Http.ByteArrayContent(payload);
+        body.Headers.ContentType = new("application/x-mdt-pack-lookup");
+        using var response = await UploadAsync(Http,body,grant,ct);
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken:ct);
+        if (session != TimingUploadPage.SessionVersion)
+            throw new InvalidOperationException(I18nService.Instance["Social_Login"]);
+        if (!response.IsSuccessStatusCode || !data.TryGetProperty("matches",out var matches))
+            throw new InvalidOperationException(data.TryGetProperty("error",out var error) ? error.GetString()
+                : I18nService.Instance["Pack_SaveFailed"]);
+        return matches.EnumerateArray().ToDictionary(m => m.GetProperty("id").GetString()!);
+    }
+
+    internal static async Task<int> SubmitPackAsync(string title,string description,byte[] image,
         List<object> imports,int session,CancellationToken ct)
     {
         var grant = TimingUploadPage.DownloadGrant;
@@ -40,7 +59,11 @@ internal static partial class TimingZoneService
         using var response = await UploadAsync(Http,body,grant,ct);
         var data = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken:ct);
         if (response.IsSuccessStatusCode && data.TryGetProperty("pending",out var value)
-            && value.ValueKind == JsonValueKind.True) return;
+            && value.ValueKind == JsonValueKind.True)
+        {
+            ZoneListCache.Clear(ZoneList.Packs);
+            return data.TryGetProperty("reused",out var count) ? count.GetInt32() : 0;
+        }
         throw new InvalidOperationException(data.TryGetProperty("error",out var error) ? error.GetString()
             : I18nService.Instance["Pack_SaveFailed"]);
     }
@@ -61,7 +84,10 @@ internal static partial class TimingZoneService
         using var response = await UploadAsync(Http, new System.Net.Http.ByteArrayContent(body), grant, ct);
         var data = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
         if (response.IsSuccessStatusCode && data.TryGetProperty("pending", out var pending) && pending.ValueKind == JsonValueKind.True)
+        {
+            ZoneListCache.Clear(ZoneList.Packs);
             return true;
+        }
         if (uid == 0 || !response.IsSuccessStatusCode || !data.TryGetProperty("saved", out var saved) || saved.ValueKind != JsonValueKind.True)
             throw new InvalidOperationException(data.TryGetProperty("error", out var error)
                 ? error.GetString() : I18nService.Instance["Pack_SaveFailed"]);
@@ -77,6 +103,7 @@ internal static partial class TimingZoneService
 
     internal static void InvalidatePackCatalog()
     {
+        ZoneListCache.Clear(ZoneList.Packs,ZoneList.Tracks,ZoneList.Assets,ZoneList.Authors,ZoneList.Favorites);
         PackCatalog.Clear();
         Interlocked.Increment(ref _catalogRevision);
     }
@@ -92,7 +119,7 @@ internal static partial class TimingZoneService
         // Read all pages before grouping. Editions in the same series may cross a page boundary.
         for (var page = 1; ; page++)
         {
-            var data = await Http.GetFromJsonAsync<JsonElement>($"{Api}charts?delivery=cdn-v1&packs=1&page={page}", timeout.Token);
+            var data = await ListHttp.GetFromJsonAsync<JsonElement>($"{Api}charts?delivery=cdn-v1&packs=1&page={page}", timeout.Token);
             if (page == 1 && !data.TryGetProperty("packs", out _) && data.TryGetProperty("charts", out _))
                 return []; // Older servers ignore unknown filters and return the singles feed.
             var result = data.Deserialize<PackPage>(JsonSerializerOptions.Web);
@@ -108,14 +135,16 @@ internal static partial class TimingZoneService
         }
     }
 
-    internal static async Task<ChartListing> FetchPackTracksAsync(long packUid, CancellationToken ct)
+    internal static async Task<ChartListing> FetchPackTracksAsync(long packUid, CancellationToken ct, string? version = null, bool refresh = false)
     {
         var tracks = new List<TimingZoneChart>();
         var seen = new HashSet<long>();
         var transfers = true;
         for (var page = 1; ; page++)
         {
-            var data = await Http.GetFromJsonAsync<JsonElement>($"{Api}charts?delivery=cdn-v1&pack={packUid}&page={page}", ct).ConfigureAwait(false);
+            var url = $"{Api}charts?delivery=cdn-v1&pack={packUid}&page={page}";
+            var data = await ZoneListCache.ReadAsync(ZoneList.Tracks,$"{packUid}:{version}:{page}","charts",
+                token => ListHttp.GetFromJsonAsync<JsonElement>(url,token),ct,refresh).ConfigureAwait(false);
             if (!data.TryGetProperty("packUid", out var id) || !id.TryGetInt64(out var actual) || actual != packUid)
                 throw new InvalidDataException(I18nService.Instance["Zone_BadData"]);
             var result = data.Deserialize<ChartPage>(JsonSerializerOptions.Web);

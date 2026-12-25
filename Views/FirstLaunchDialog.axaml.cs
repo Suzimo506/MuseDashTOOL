@@ -7,15 +7,17 @@ namespace MdModManager.Views;
 
 public partial class FirstLaunchDialog : Window
 {
+    // 仅在须知内容变更、需要重新确认时递增。
+    private const string NoticeRevision = "notice:1";
+
     public FirstLaunchDialog() => InitializeComponent();
 
     internal static async Task<bool> ConfirmAsync(Window owner, IConfigService config)
     {
-        var version = UpdateService.CurrentVersion;
-        if (config.Config.AcknowledgedNoticeVersion == version) return true;
+        if (config.Config.AcknowledgedNoticeVersion == NoticeRevision) return true;
         if (!await new FirstLaunchDialog().ShowDialog<bool>(owner)) return false;
 
-        config.Config.AcknowledgedNoticeVersion = version;
+        config.Config.AcknowledgedNoticeVersion = NoticeRevision;
         await config.SaveAsync();
         return true;
     }

@@ -10,10 +10,11 @@ using MdModManager.Views;
 
 namespace MdModManager.ViewModels;
 
-public sealed record ModRevision(string State, string Version);
+public sealed record ModRevision(string State, string Version, string? Reason = null, string? DraftIntro = null);
 
-public sealed record ModAsset(string? Id, string Name, string Version, string Status, string? Description, ModRevision? Revision)
+public sealed record ModAsset(string? Id, string Name, string Version, string Status, string? Description, ModRevision? Revision, string? Reason = null)
 {
+    public string? ReturnReason => Status == "rejected" ? Reason : Revision is { State: "rejected" } ? Revision.Reason : null;
     public string Title => Path.GetFileNameWithoutExtension(Name);
     public string DisplayVersion => "v" + Version.TrimStart('v', 'V');
     public string StateLabel => I18nService.Instance["Mod_" + Status];
@@ -24,7 +25,8 @@ public sealed record ModAsset(string? Id, string Name, string Version, string St
     public bool CanManage => (Published || Withdrawn) && Id is { Length: 64 } && Id.All(char.IsAsciiHexDigit);
     public bool CanUpdate => CanManage && !Updating;
     public string VisibilityLabel => I18nService.Instance[Withdrawn ? "Mod_Restore" : "Assets_Remove"];
-    public string RevisionLabel => Revision == null ? "" :
+    public string RevisionLabel => Revision == null ? "" : Revision.DraftIntro != null
+        ? I18nService.Instance[Updating ? "Mod_IntroPending" : "Mod_IntroRejected"] :
         string.Format(I18nService.Instance[Updating ? "Mod_UpdatePending" : "Mod_UpdateRejected"], Revision.Version);
 }
 
@@ -79,6 +81,7 @@ public sealed partial class CreatorViewModel
         if (!result.TryGetProperty("hidden", out var hidden) || hidden.GetBoolean() != item.Published)
             throw new InvalidDataException(I18nService.Instance["HubX_Error"]);
         Ioc.Default.GetService<IModCatalogService>()?.Invalidate();
+        ZoneListCache.Clear(ZoneList.Mods);
         if (!OwnsMod(item)) return;
         SharedMods = SharedMods.Select(m => m == item
             ? m with { Status = item.Withdrawn ? "approved" : "withdrawn" } : m).ToArray();
@@ -93,6 +96,30 @@ public sealed partial class CreatorViewModel
         Status = string.Format(I18nService.Instance["Mod_Downloading"], item.Title);
         await Ioc.Default.GetRequiredService<ModManagerViewModel>().DownloadProfileModAsync(item, _life.Token);
         Status = "";
+    });
+
+    [RelayCommand]
+    private Task EditModIntroAsync(ModAsset item) => RunAsync(async () =>
+    {
+        if (!OwnsMod(item) || !item.CanUpdate ||
+            (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow
+                is not MainWindow window) return;
+        var dialog = new ModIntroDialog(item, async description =>
+        {
+            if (!OwnsMod(item)) throw new InvalidOperationException(I18nService.Instance["HubX_Login"]);
+            var result = await TimingZoneService.CommunityAsync(new
+            {
+                replay = "editModIntro", id = item.Id, description
+            }, _life.Token);
+            if (!result.TryGetProperty("pending", out var pending) || !pending.GetBoolean())
+                throw new InvalidOperationException(I18nService.Instance["HubX_Error"]);
+            ZoneListCache.Clear(ZoneList.Mods);
+            if (!OwnsMod(item)) return;
+            SharedMods = SharedMods.Select(m => m == item
+                ? m with { Revision = new ModRevision("pending", item.Version, DraftIntro: description) } : m).ToArray();
+        });
+        if (await dialog.ShowDialog<bool>(window) && !_disposed)
+            Ioc.Default.GetRequiredService<INotificationService>().ShowSuccess(I18nService.Instance["Mod_IntroPending"]);
     });
 
     [RelayCommand]

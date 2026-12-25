@@ -75,7 +75,7 @@ public sealed partial class TimingZoneViewModel
         _checkingArt = true;
         try
         {
-            var latest = await TimingZoneService.FetchPacksAsync(_pageToken, refresh: true);
+            var latest = await TimingZoneService.FetchPacksAsync(_pageToken);
             if (catalog != _catalog || !IsPacks) return;
             var byId = latest.ToDictionary(p => p.PackUid);
             foreach (var card in catalog.SelectMany(p => p.Editions.Prepend(p)))
@@ -232,7 +232,7 @@ public sealed partial class TimingZoneViewModel
             CurrentPack = target;
             target.Selected = true;
             var tracks = _pages.GetAsync(new(1, "", target.Version ?? "", target.Uid),
-                token => TimingZoneService.FetchPackTracksAsync(target.Uid, token), ct, refresh);
+                token => TimingZoneService.FetchPackTracksAsync(target.Uid, token, target.Version, refresh), ct, refresh);
             PackMessage = tracks.IsCompletedSuccessfully || keepingTracks ? "" : I18nService.Instance["Zone_Loading"];
             var list = await tracks;
             ct.ThrowIfCancellationRequested();

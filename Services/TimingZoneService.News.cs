@@ -10,7 +10,7 @@ internal static partial class TimingZoneService
     // Editing must use a fresh revision from the server, never the bundled fallback.
     internal static async Task<NewsInfo> FetchNewsAsync(CancellationToken ct)
     {
-        var data = JsonSerializer.Deserialize(await HomeFeedReader.FetchAsync("news", ct), AppJsonContext.Default.NewsInfo);
+        var data = JsonSerializer.Deserialize(await HomeFeedReader.FetchAsync("news&all=1", ct), AppJsonContext.Default.NewsInfo);
         return data is { Revision: >= 0, Items: not null } ? data : throw new InvalidDataException();
     }
 
@@ -23,6 +23,7 @@ internal static partial class TimingZoneService
             mode = story.Id.Length == 0 ? "create" : "edit", id = story.Id,
             revision = story.Revision, title = story.Title, content = story.Content,
             title_en = story.TitleEn, content_en = story.ContentEn,
+            carousel = story.Carousel, notice = story.Notice,
             art = image != null ? "replace" : remove ? "remove" : "keep", image
         });
         grant += ":news:" + Convert.ToHexStringLower(SHA256.HashData(body));

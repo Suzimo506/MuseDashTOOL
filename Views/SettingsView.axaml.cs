@@ -40,7 +40,10 @@ public partial class SettingsView : UserControl
     private void OnUnloaded(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (DataContext is ViewModels.SettingsViewModel settings)
+        {
             settings.PropertyChanged -= OnCategoryChanged;
+            settings.StopTeamLoad();
+        }
         RemoveHandler(Avalonia.Input.DragDrop.DropEvent, OnDrop);
     }
 

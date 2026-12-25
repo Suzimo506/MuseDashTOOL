@@ -83,6 +83,11 @@ public class ConfigService : IConfigService
 
     private static void NormalizeLegacyConfig(AppConfig config)
     {
+        // 旧客户端用 v1.x.x 记录对第一版须知的确认，不能视为已确认后续修订。
+        if (config.AcknowledgedNoticeVersion is ['v', ..] &&
+            Version.TryParse(config.AcknowledgedNoticeVersion.AsSpan(1), out _))
+            config.AcknowledgedNoticeVersion = "notice:1";
+
         // 教程选项和公告屏蔽记录独立于程序版本。
         config.SuppressedAnnouncements ??= new();
     }

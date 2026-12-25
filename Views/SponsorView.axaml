@@ -15,28 +15,6 @@
         <StreamGeometry x:Key="Zoom">M10 6.5c.41 0 .75.34.75.75v2h2a.75.75 0 0 1 0 1.5h-2v2a.75.75 0 0 1-1.5 0v-2h-2a.75.75 0 0 1 0-1.5h2v-2c0-.41.34-.75.75-.75M10 2a8 8 0 0 1 6.16 13.1l4.62 4.62a.75.75 0 0 1-1.06 1.06l-4.62-4.62A8 8 0 1 1 10 2m0 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13</StreamGeometry>
         <Bitmap x:Key="AlipayCode">avares://MuseDashTOOL/Assets/zfb.jpg</Bitmap>
         <Bitmap x:Key="WeChatCode">avares://MuseDashTOOL/Assets/wx.jpg</Bitmap>
-
-        <ControlTheme x:Key="SortTab" TargetType="RadioButton">
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="14,6">
-                        <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center"
-                                          VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}"/>
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-            <Style Selector="^:pointerover">
-                <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
-            </Style>
-            <Style Selector="^:checked">
-                <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}"/>
-                <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
-            </Style>
-        </ControlTheme>
     </UserControl.Resources>
     <UserControl.Styles>
         <Style Selector="Border.Panel">
@@ -247,22 +225,12 @@
 
             <Border Grid.Column="1" Classes="Panel" Padding="16,16,10,10">
                 <Grid RowDefinitions="Auto,*" RowSpacing="15">
-                    <Grid ColumnDefinitions="*,Auto" Margin="5,0,10,0">
-                        <StackPanel Orientation="Horizontal" Spacing="9">
-                            <PathIcon Data="{StaticResource Trophy}" Width="19" Height="21" Foreground="{DynamicResource ThemeAccentBrush}"/>
-                            <TextBlock Classes="Heading" Text="{Binding [Str_261], Source={x:Static i18n:I18nService.Instance}}"/>
-                        </StackPanel>
-                        <Border Grid.Column="1" Background="{DynamicResource ControlBgBrush}" CornerRadius="10" Padding="3">
-                            <StackPanel Orientation="Horizontal">
-                                <RadioButton Theme="{StaticResource SortTab}" Content="{Binding [Sponsor_Top], Source={x:Static i18n:I18nService.Instance}}"
-                                             IsChecked="{Binding !ShowRecent, Mode=OneWay}" GroupName="SponsorOrder"/>
-                                <RadioButton Theme="{StaticResource SortTab}" Content="{Binding [Sponsor_Recent], Source={x:Static i18n:I18nService.Instance}}" GroupName="SponsorOrder"
-                                             IsChecked="{Binding ShowRecent, Mode=TwoWay}" IsCheckedChanged="OnOrderChanged"/>
-                            </StackPanel>
-                        </Border>
-                    </Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="9" Margin="5,0,10,0">
+                        <PathIcon Data="{StaticResource Trophy}" Width="19" Height="21" Foreground="{DynamicResource ThemeAccentBrush}"/>
+                        <TextBlock Classes="Heading" Text="{Binding [Str_261], Source={x:Static i18n:I18nService.Instance}}"/>
+                    </StackPanel>
 
-                    <ScrollViewer Grid.Row="1" Name="SponsorScrollViewer" HorizontalScrollBarVisibility="Disabled"
+                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled"
                                   VerticalScrollBarVisibility="Auto" IsVisible="{Binding !!Sponsors.Length}">
                         <ItemsControl ItemsSource="{Binding Sponsors}">
                             <ItemsControl.ItemTemplate>
@@ -272,9 +240,7 @@
                                         <Grid ColumnDefinitions="34,*,76,86" ColumnSpacing="8">
                                             <Grid>
                                                 <PathIcon Classes="Medal" Data="{StaticResource Ribbon}" Width="23" Height="33"/>
-                                                <TextBlock Classes="Position" Text="{Binding Rank}" IsVisible="{Binding !IsRecent}"/>
-                                                <PathIcon IsVisible="{Binding IsRecent}" Data="{StaticResource Heart}" Width="14" Height="13"
-                                                          Foreground="{DynamicResource ThemeAccentBrush}"/>
+                                                <TextBlock Classes="Position" Text="{Binding Rank}"/>
                                             </Grid>
                                             <TextBlock Grid.Column="1" Text="{Binding Sponsor.Name}" FontWeight="SemiBold"
                                                        TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Sponsor.Name}"/>

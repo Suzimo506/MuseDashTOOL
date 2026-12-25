@@ -88,7 +88,7 @@ internal sealed partial class ZoneDetailsViewModel : ObservableObject, IAsyncDis
     partial void OnLevelChanged(ZoneLevel? value) => ShowRanking();
 
     [RelayCommand]
-    private Task RefreshAsync() => LoadCommunityAsync();
+    private Task RefreshAsync() => LoadCommunityAsync(refresh:true);
 
     [RelayCommand]
     private void CancelReply() => ReplyTo = null;
@@ -115,6 +115,7 @@ internal sealed partial class ZoneDetailsViewModel : ObservableObject, IAsyncDis
                 social = "comment", game, chart = Chart.Id, slot, hash = sheet.ChartHash!.ToLowerInvariant(),
                 utf8 = System.Text.Encoding.UTF8.GetBytes(draft.Trim()), parent
             }, _life.Token);
+            ZoneListCache.Clear(ZoneList.Community);
             if (_life.IsCancellationRequested) return;
             if (saved.Id == 0) throw new InvalidDataException();
             if (Draft == draft) Draft = "";
@@ -149,7 +150,7 @@ internal sealed partial class ZoneDetailsViewModel : ObservableObject, IAsyncDis
         }
     }
 
-    private async Task LoadCommunityAsync()
+    private async Task LoadCommunityAsync(bool refresh = false)
     {
         if (_life.IsCancellationRequested || Sending || _load != null) return;
         var sheets = Levels.Where(l => l.HasCommunity).Select(l => l.Sheet)
@@ -174,7 +175,7 @@ internal sealed partial class ZoneDetailsViewModel : ObservableObject, IAsyncDis
             {
                 try
                 {
-                    var page = await TimingZoneService.FetchCommunityAsync(Chart, sheet, request.Token);
+                    var page = await TimingZoneService.FetchCommunityAsync(Chart, sheet, request.Token,refresh);
                     if (_life.IsCancellationRequested) return;
                     _pages[page.ChartHash] = page;
                     if (Level?.Sheet == sheet) ShowRanking();

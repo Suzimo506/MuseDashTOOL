@@ -13,13 +13,11 @@ public sealed record SponsorRow(SponsorInfo Sponsor, int Rank)
     public bool IsSilver => Rank == 2;
     public bool IsBronze => Rank == 3;
     public bool HasMedal => Rank is >= 1 and <= 3;
-    public bool IsRecent => Rank == 0;
 }
 
 public partial class SponsorViewModel : ViewModelBase
 {
     private readonly ISponsorService _sponsorService;
-    private List<SponsorInfo> _entries = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmpty))]
@@ -32,9 +30,6 @@ public partial class SponsorViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmpty))]
     private bool _loadFailed;
-
-    [ObservableProperty]
-    private bool _showRecent;
 
     [ObservableProperty]
     private bool _isBackButtonVisible = true;
@@ -57,25 +52,16 @@ public partial class SponsorViewModel : ViewModelBase
         {
             var entries = await _sponsorService.GetSponsorsAsync();
             LoadFailed = entries == null;
-            _entries = entries ?? [];
-            RefreshList();
+            Sponsors = (entries ?? [])
+                .OrderByDescending(x => decimal.TryParse(x.Amount, NumberStyles.Number,
+                    CultureInfo.InvariantCulture, out var amount) ? amount : 0m)
+                .Select((entry, i) => new SponsorRow(entry, i + 1))
+                .ToArray();
         }
         finally
         {
             IsLoading = false;
         }
-    }
-
-    partial void OnShowRecentChanged(bool value) => RefreshList();
-
-    private void RefreshList()
-    {
-        // 记录精确到月，同月优先展示后追加的赞助
-        var ordered = ShowRecent
-            ? _entries.AsEnumerable().Reverse().OrderByDescending(x => x.Date, StringComparer.Ordinal)
-            : _entries.OrderByDescending(x => decimal.TryParse(x.Amount, NumberStyles.Number,
-                CultureInfo.InvariantCulture, out var amount) ? amount : 0m);
-        Sponsors = ordered.Select((entry, i) => new SponsorRow(entry, ShowRecent ? 0 : i + 1)).ToArray();
     }
 
     // 返回欢迎页

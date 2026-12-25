@@ -36,6 +36,7 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsMainPanelVisible), nameof(IsColorPanelVisible), nameof(IsMelonLoaderPanelVisible))]
     [NotifyPropertyChangedFor(nameof(IsRun), nameof(IsDownload), nameof(IsMedia), nameof(IsLanguage), nameof(IsCache))]
+    [NotifyPropertyChangedFor(nameof(IsTeam))]
     private string _category = "Run";
 
     public bool IsMainPanelVisible => !IsColorPanelVisible && !IsMelonLoaderPanelVisible;
@@ -46,12 +47,15 @@ public partial class SettingsViewModel : ObservableObject
     public bool IsCache => Category == "Cache";
     public bool IsMedia => Category == "Media";
     public bool IsLanguage => Category == "Language";
+    public bool IsTeam => Category == "Team";
 
     public void SelectCategory(string category)
     {
-        if (category is "Run" or "Download" or "Media" or "Color" or "Language" or "Cache")
+        if (category is "Run" or "Download" or "Media" or "Color" or "Language" or "Cache" or "Team")
             Category = category;
         if (IsCache) _ = RefreshCacheAsync();
+        if (IsTeam) _ = LoadTeamAsync();
+        else StopTeamLoad();
     }
 
     // 可用透明效果列表

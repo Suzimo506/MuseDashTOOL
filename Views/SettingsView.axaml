@@ -144,6 +144,15 @@
             <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
         </Style>
+        <Style Selector="Button.segment.duties">
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="CornerRadius" Value="18"/>
+            <Setter Property="Padding" Value="0"/>
+        </Style>
+        <Style Selector="Button.segment.duties:pressed">
+            <Setter Property="Opacity" Value="0.7"/>
+        </Style>
         <Style Selector="TextBlock.SettingName">
             <Setter Property="Foreground" Value="{DynamicResource CardTextMainBrush}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -199,9 +208,48 @@
                            FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource ThemeTextMainBrush}"/>
                 <TextBlock IsVisible="{Binding IsLanguage}" Text="{Binding [Str_356], Source={x:Static i18n:I18nService.Instance}}" FontSize="24"
                            FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource ThemeTextMainBrush}"/>
+                <TextBlock IsVisible="{Binding IsTeam}" Text="{Binding [Team_Title], Source={x:Static i18n:I18nService.Instance}}" FontSize="24"
+                           FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource ThemeTextMainBrush}"/>
             </StackPanel>
             <ScrollViewer Name="CategoryScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Spacing="22" Margin="0,0,12,16">
+                    <StackPanel IsVisible="{Binding IsTeam}" Margin="4,0">
+                        <TextBlock Classes="Description" Margin="0,0,0,6" Text="{Binding [Team_Help], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding TeamStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                            <TextBlock Classes="Description" VerticalAlignment="Center" Text="{Binding TeamStatus}"/>
+                            <Button Classes="segment cache" Command="{Binding LoadTeamCommand}" IsVisible="{Binding TeamFailed}"
+                                    Content="{Binding [Nav_Retry], Source={x:Static i18n:I18nService.Instance}}"/>
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding TeamMembers}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TeamMemberRow">
+                                    <Border BorderBrush="{DynamicResource ShellOutlineBrush}" BorderThickness="0,0,0,1" Padding="0,13">
+                                        <Grid ColumnDefinitions="44,*,Auto,36" ColumnSpacing="12" RowDefinitions="Auto,Auto">
+                                            <Border Width="44" Height="44" CornerRadius="22" Background="{DynamicResource AccentSoftBrush}" ClipToBounds="True">
+                                                <Panel>
+                                                    <TextBlock Text="{Binding Initial}" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource SvgIconBrush}"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    <controls:CommunityAvatar Portrait="{Binding Portrait}" Stretch="UniformToFill"/>
+                                                </Panel>
+                                            </Border>
+                                            <TextBlock Grid.Column="1" Classes="SettingName" Text="{Binding Name}" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="2" Classes="Description" Text="{Binding Titles}" VerticalAlignment="Center"
+                                                       TextAlignment="Right" MaxWidth="230" FontWeight="SemiBold"/>
+                                            <Button Grid.Column="3" Classes="segment duties" Classes.chosen="{Binding Expanded}"
+                                                    Command="{Binding ToggleDetailsCommand}" AutomationProperties.Name="{Binding DetailsLabel}"
+                                                    ToolTip.Tip="{Binding DetailsLabel}" VerticalAlignment="Center">
+                                                <Path Width="18" Height="18" Stretch="Uniform" Stroke="{Binding $parent[Button].Foreground}"
+                                                      StrokeThickness="1.7" StrokeLineCap="Round"
+                                                      Data="M12 2A10 10 0 1 1 12 22A10 10 0 1 1 12 2Z M12 7V12.5 M12 16.5V16.6"/>
+                                            </Button>
+                                            <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Classes="Description" Margin="0,5,10,2"
+                                                       MaxWidth="700" HorizontalAlignment="Left" Text="{Binding Duties}" IsVisible="{Binding Expanded}"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
 
                     <!-- 运行与启动设置 -->
                     <StackPanel IsVisible="{Binding IsRun}">

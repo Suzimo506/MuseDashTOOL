@@ -42,6 +42,13 @@ public partial class TimingZoneView : UserControl
 
     private void OpenChart(TimingZoneChart chart) => Details.Open(chart, ChartList);
 
+    private void OpenMaintainer(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is TimingZoneViewModel { CurrentPack.Portrait: { } portrait } &&
+            TopLevel.GetTopLevel(this) is MainWindow window)
+            window.OpenProfile(portrait.ChartId);
+    }
+
     private async void OpenFilters(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not TimingZoneViewModel vm || TopLevel.GetTopLevel(this) is not Window owner) return;

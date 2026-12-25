@@ -288,9 +288,9 @@ public sealed partial class TimingZoneViewModel(
         try
         {
             Task<TimingZoneService.ChartListing> Fetch(int number) => IsFavorites
-                ? TimingZoneService.FavoritesAsync(number, query, request.Token)
+                ? TimingZoneService.FavoritesAsync(number, query, request.Token,refresh)
                 : IsLobby
-                ? TimingZoneService.FetchLobbyAsync(number, query, request.Token)
+                ? TimingZoneService.FetchLobbyAsync(number, query, request.Token,refresh)
                 : _pages.GetAsync(new(number, query, filter.Query),
                     token => TimingZoneService.FetchAsync(number, query, token, filter), request.Token, refresh);
             var pending = firstPage?.WaitAsync(request.Token) ?? Fetch(page);
