@@ -338,5 +338,15 @@
     "name": "Biscuits",
     "amount": "52.10",
     "date": "2026-12"
+  },
+  {
+    "name": "冰块",
+    "amount": "52.10",
+    "date": "2026-12"
+  },
+  {
+    "name": "Oxygen",
+    "amount": "20.00",
+    "date": "2026-12"
   }
 ]
