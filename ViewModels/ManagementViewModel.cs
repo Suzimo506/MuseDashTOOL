@@ -88,8 +88,13 @@ public sealed partial record ManagementRow(string Id, string Title, string Detai
     byte[]? PackCover = null, string? PackSubmitter = null, string? PackDescription = null,
     long PackId = 0, bool SeriesCover = false, LoginStatus? Login = null, string[]? Roles = null,
     string? Source = null, uint CommentId = 0, int Slot = 0, string? Body = null,
-    string? BanVersion = null, long BanUntil = 0, long BanNow = 0, string[]? BanKinds = null, uint? ParentId = null)
+    string? BanVersion = null, long BanUntil = 0, long BanNow = 0, string[]? BanKinds = null, uint? ParentId = null,
+    ReviewTrack[]? ReviewTracks = null)
 {
+    public bool HasReviewFiles => ReviewTracks is { Length: > 0 };
+    public string ReviewSummary => !HasReviewFiles ? "" :
+        string.Format(I18nService.Instance["Zone_TrackCount"], ReviewTracks!.Length) +
+        $"  ·  {ReviewTracks.Sum(t => t.Size) / 1048576d:0.##} MiB";
     public bool IsComment => Source == "comment" && CommentId > 0;
     public bool HasReportChart => !IsComment || Id.Length == 64;
     public string ReportSource => ManagementViewModel.L(!IsComment ? "reportChart" : ParentId switch
@@ -113,7 +118,7 @@ public sealed partial record ManagementRow(string Id, string Title, string Detai
 public sealed record ManagementAction(string Key, ManagementRow Row)
 {
     public string Label => ManagementViewModel.L(Key);
-    public bool Danger => Key is "hideComment" or "packDelete" or "delete" or "ban" or "reject" or "packReject" or "deprecate" or "grantSuper" or "revokeAdmin" or "revokeReviewer";
+    public bool Danger => Key is "hideComment" or "packDelete" or "replayDelete" or "delete" or "ban" or "reject" or "packReject" or "deprecate" or "grantSuper" or "revokeAdmin" or "revokeReviewer";
     public bool Primary => Key is "review" or "approve" or "restore" or "packRestore" or "packApprove";
 }
 public sealed partial class ManagementEntry(ManagementRow row, ManagementAction[] actions) : ObservableObject
@@ -164,7 +169,8 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private int _page = 1;
     [ObservableProperty] private int _totalPages;
     [ObservableProperty] private bool _next;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Empty))] private ManagementEntry[] _items = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Empty), nameof(ReviewPack))] private ManagementEntry[] _items = [];
+    public ManagementRow? ReviewPack => PackReviews && Items.Length == 1 && Items[0].Row.HasReviewFiles ? Items[0].Row : null;
     [ObservableProperty] private ManagementRow? _roleTarget;
     [ObservableProperty] private ManagementAction[] _roleActions = [];
     [ObservableProperty] private string _recipientQuery = "";
@@ -230,7 +236,7 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
         "mods" => [row.State == "deprecated" ? "unDeprecate" : "deprecate", "transfer"],
         "packs" when Super => ["packHide","transfer","packDelete"],
         "hiddenPacks" when Super => ["packRestore","packDelete"],
-        "replays" => ["transfer"],
+        "replays" when Super => ["transfer","replayDelete"],
         _ => []
     };
 
@@ -494,18 +500,19 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
             return;
         }
         var warn = action.Key switch { "approve" => L("verify"), "delete" => L("permanent"),
+            "replayDelete" => L("replayDeleteWarning"),
             "packHide" => L("packHideWarning"), "packDelete" => L("packDeleteWarning"),
             "grantSuper" => L("superWarning"), _ => "" };
         if (action.Key == "hideComment")
             warn = L(row.ParentId > 0 ? "removeReplyWarning" : "removeCommentWarning");
         var target = row.IsComment ? $"{row.Title} · {row.ReportSource} #{row.CommentId}\n{row.Body}" :
-            Users ? $"{row.Title} · UID {row.Id}" : row.Title;
+            Replays ? $"{row.Title}\n{row.Detail}" : Users ? $"{row.Title} · UID {row.Id}" : row.Title;
         if (action.Key is not ("deprecate" or "unDeprecate") &&
             !await window.ShowConfirmMessageBoxAsync($"{action.Label} · {target}？\n{warn}")) return;
         CheckSession();
         bool packAction = action.Key is "packHide" or "packRestore" or "packDelete";
         if (packAction && (!Super || !(LivePacks || HiddenPacks))) return;
-        object payload = packAction
+        object payload = packAction || action.Key == "replayDelete"
             ? new { manage = action.Key, id = row.Id, state = row.State, owner = row.Owner }
             : new { manage = action.Key, id = row.Id, @ref = row.Ref };
         var result = await TimingZoneService.CommunityAsync(payload, ct);

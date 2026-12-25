@@ -178,8 +178,8 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
         get
         {
             if (ShowLogin || (Public && !EditorShared)) return "";
-            var time = TimeSpan.FromSeconds(Public ? _editorSeconds : Math.Max(_editorSeconds, EditorUsage.LocalSeconds()));
-            return string.Format(L("EditorTime"), (int)time.TotalHours, time.Minutes, time.Seconds);
+            var seconds = Public ? _editorSeconds : Math.Max(_editorSeconds, EditorUsage.LocalSeconds());
+            return string.Format(L("EditorTime"), seconds / 3600);
         }
     }
 

@@ -17,8 +17,36 @@ internal static class ClientDownloads
     }
 
     private sealed record Ticket(string Url);
+    private static readonly SemaphoreSlim SetupLock = new(1,1);
 
     internal static async Task DownloadAsync(ClientFile file, string path, Action<double> progress, CancellationToken ct)
+    {
+        if (file.Kind=="updates" || file.Size>64*1024*1024)
+        {
+            await FetchAsync(file,path,progress,ct);
+            return;
+        }
+        if (file.Size<=0 || file.Hash.Length!=64 || !file.Hash.All(char.IsAsciiHexDigit) ||
+            file.Kind is not ("melonloader" or "runtime" or "bettermd")) throw new InvalidDataException();
+        await SetupLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var cached = await PackageCache.ReadAsync("setup",file.Hash,file.Size,ct).ConfigureAwait(false);
+            if (cached != null)
+            {
+                await using var output = new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None,131072,true);
+                await output.WriteAsync(cached,ct).ConfigureAwait(false);
+                progress(100);
+                return;
+            }
+            await FetchAsync(file,path,progress,ct).ConfigureAwait(false);
+            var verified = await PackageCache.ReadAsync("setup",file.Hash,file.Size,ct,path).ConfigureAwait(false);
+            if (verified!=null) PackageCache.Save("setup",file.Hash,verified);
+        }
+        finally { SetupLock.Release(); }
+    }
+
+    private static async Task FetchAsync(ClientFile file, string path, Action<double> progress, CancellationToken ct)
     {
         if (file.Size is <= 0 or > 536870912 || file.Hash.Length!=64 || !file.Hash.All(char.IsAsciiHexDigit))
             throw new InvalidDataException("无效的下载清单。");

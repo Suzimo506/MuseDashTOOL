@@ -118,7 +118,7 @@ public sealed class ModUpdateService : IModUpdateService
         if (string.IsNullOrWhiteSpace(gamePath))
             throw new InvalidOperationException("游戏路径未设置。");
 
-        var remoteMods = await _catalogService.GetModsAsync(forceRefresh: true, cancellationToken);
+        var remoteMods = await _catalogService.GetModsAsync(forceRefresh: true, cancellationToken, requireOnline: true);
         var stagingPath = _stagingService.GetStagingPath(gamePath);
         var localMods = _localModService.GetLocalMods(remoteMods, stagingPath)
             .Where(static mod => !mod.IsStaged)
@@ -144,7 +144,7 @@ public sealed class ModUpdateService : IModUpdateService
             var visitedLibs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             await InstallModDependenciesAsync(remoteInfo, gamePath, remoteMods, localMods, client, visitedMods, visitedLibs, cancellationToken);
             await InstallLibDependenciesAsync(remoteInfo, gamePath, client, visitedLibs, cancellationToken);
-            await DownloadModFileAsync(remoteInfo, fileName, gamePath, localMod.FilePath, localMod.IsDisabled, client, cancellationToken);
+            await DownloadModFileAsync(remoteInfo, fileName, localMod.FilePath, client, cancellationToken);
         }
     }
 
@@ -225,28 +225,13 @@ public sealed class ModUpdateService : IModUpdateService
     private static async Task DownloadModFileAsync(
         ModInfo remoteInfo,
         string fileName,
-        string gamePath,
         string oldFilePath,
-        bool keepDisabled,
         HttpClient client,
         CancellationToken cancellationToken)
     {
         var downloadUrl = BuildDownloadUrl(remoteInfo, fileName, "Mods");
-        var targetFileName = keepDisabled ? fileName + ".disabled" : fileName;
-        var targetPath = System.IO.Path.Combine(gamePath, "Mods", targetFileName);
-        var bytes = await ModDelivery.GetAsync(client, downloadUrl, cancellationToken);
-
-        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(targetPath)!);
-        var tempPath = targetPath + ".musedashtool.tmp";
-        await System.IO.File.WriteAllBytesAsync(tempPath, bytes, cancellationToken);
-
-        if (!string.Equals(oldFilePath, targetPath, StringComparison.OrdinalIgnoreCase) &&
-            System.IO.File.Exists(oldFilePath))
-        {
-            System.IO.File.Delete(oldFilePath);
-        }
-
-        System.IO.File.Move(tempPath, targetPath, overwrite: true);
+        // 保留用户自定义的文件名和禁用后缀，不能先删旧版再移入新版。
+        await DownloadFileAsync(client, downloadUrl, oldFilePath, cancellationToken);
     }
 
     private static async Task DownloadFileAsync(
@@ -255,11 +240,7 @@ public sealed class ModUpdateService : IModUpdateService
         string targetPath,
         CancellationToken cancellationToken)
     {
-        var bytes = await ModDelivery.GetAsync(client, downloadUrl, cancellationToken);
-        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(targetPath)!);
-        var tempPath = targetPath + ".musedashtool.tmp";
-        await System.IO.File.WriteAllBytesAsync(tempPath, bytes, cancellationToken);
-        System.IO.File.Move(tempPath, targetPath, overwrite: true);
+        await ModDelivery.InstallAsync(client, downloadUrl, targetPath, cancellationToken);
     }
 
     private static ModInfo ResolveModDependency(string dependency, IReadOnlyList<ModInfo> remoteMods)

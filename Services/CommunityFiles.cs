@@ -20,6 +20,13 @@ internal static partial class TimingZoneService
 
     internal static async Task<JsonElement> CommunityAsync(object data, CancellationToken ct, bool guest = false)
     {
+        using var response = await SendCommunityAsync(data, ct, guest);
+        return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+    }
+
+    private static async Task<HttpResponseMessage> SendCommunityAsync(object data, CancellationToken ct, bool guest = false,
+        HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead)
+    {
         var grant = TimingUploadPage.DownloadGrant;
         if (!guest && grant.Length == 0) throw new InvalidOperationException(I18nService.Instance["HubX_Login"]);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(data, Payload);
@@ -30,17 +37,49 @@ internal static partial class TimingZoneService
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         TimingDevice.Sign(request, route, bytes, grant);
-        using var response = await CommunityHttp.SendAsync(request, ct);
-        if (response.StatusCode == HttpStatusCode.Unauthorized) File.Delete(path);
-        if (grant != TimingUploadPage.DownloadGrant) throw new InvalidOperationException(I18nService.Instance["HubX_Login"]);
-        var result = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
-        if (response.StatusCode == HttpStatusCode.TooManyRequests)
-            throw new CommunityRateLimitException(result.TryGetProperty("error", out var reason)
-                ? reason.GetString() ?? I18nService.Instance["HubX_Error"] : I18nService.Instance["HubX_Error"]);
-        if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException(result.TryGetProperty("error", out var message)
-                ? message.GetString() : I18nService.Instance["HubX_Error"]);
-        return result;
+        var response = await CommunityHttp.SendAsync(request, completion, ct);
+        try
+        {
+            if (response.StatusCode == HttpStatusCode.Unauthorized) File.Delete(path);
+            if (grant != TimingUploadPage.DownloadGrant) throw new InvalidOperationException(I18nService.Instance["HubX_Login"]);
+            if (response.IsSuccessStatusCode) return response;
+            var result = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+            var reason = result.TryGetProperty("error", out var message) ? message.GetString() : null;
+            reason ??= I18nService.Instance["HubX_Error"];
+            if (response.StatusCode == HttpStatusCode.TooManyRequests) throw new CommunityRateLimitException(reason);
+            throw new InvalidOperationException(reason);
+        }
+        catch { response.Dispose(); throw; }
+    }
+
+    internal static async Task ReadReviewTrackAsync(string ticket, string id, long size, Stream output,
+        Action<int> progress, CancellationToken ct)
+    {
+        if (size is <= 0 or > 50 * 1048576 || id.Length != 64 || !id.All(char.IsAsciiHexDigit))
+            throw new InvalidDataException();
+        var grant = TimingUploadPage.DownloadGrant;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromMinutes(10));
+        var token = timeout.Token;
+        using var response = await SendCommunityAsync(new { manage = "packDownload", id = ticket, track = id },
+            token, completion: HttpCompletionOption.ResponseHeadersRead);
+        if (response.StatusCode != HttpStatusCode.OK || response.Content.Headers.ContentLength != size ||
+            response.Content.Headers.ContentType?.MediaType != "application/octet-stream") throw new InvalidDataException();
+        await using var input = await response.Content.ReadAsStreamAsync(token);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new byte[65536];
+        long received = 0;
+        while (received < size)
+        {
+            int n = await input.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, size - received)), token);
+            if (n == 0) throw new EndOfStreamException();
+            if (grant != TimingUploadPage.DownloadGrant) throw new InvalidOperationException(I18nService.Instance["HubX_Login"]);
+            hash.AppendData(buffer, 0, n);
+            await output.WriteAsync(buffer.AsMemory(0, n), token);
+            received += n;
+            progress((int)(received * 100 / size));
+        }
+        if (Convert.ToHexStringLower(hash.GetHashAndReset()) != id) throw new InvalidDataException();
     }
 
     internal static Task<JsonElement> ModWorksAsync(string? author, CancellationToken ct)

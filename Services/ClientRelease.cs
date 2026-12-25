@@ -8,6 +8,8 @@ internal sealed record ClientFile(string Kind, string Hash, long Size, string Ve
 internal sealed record ClientDelta(string From, string Target, long Length, ClientFile Patch);
 internal sealed record ClientRelease(int Format, string Version, string Target, ClientFile[] Setup, ClientDelta[] Updates)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string,ClientFile>? LoaderParts { get; init; }
     internal const string Publisher = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEuT8oPIF8V9O4ddc/sDvAPerhqxuxvxJczyoDeEB/Aa06M0QuZ4nW0s3ZKj8Cf92KUpdz9CdHzM4gkdl58eK70w==";
     internal sealed record Envelope(byte[] Payload, byte[] Signature);
 

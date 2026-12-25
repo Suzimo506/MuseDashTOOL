@@ -22,6 +22,11 @@ public sealed record DraftProject(
     public string HiddenMessage { get; init; } = "";
 }
 
+internal sealed class DraftRecycleException(string messageKey) : IOException(messageKey)
+{
+    internal string MessageKey => Message;
+}
+
 public static class DraftProjectStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
@@ -85,34 +90,41 @@ public static class DraftProjectStore
 
     public static void Recycle(DraftProject project, string projectsRoot)
     {
-        if (!Path.IsPathFullyQualified(projectsRoot)) throw new InvalidDataException();
-        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectsRoot));
-        var folder = Path.GetDirectoryName(project.Manifest)!;
-        var drive = new DriveInfo(Path.GetPathRoot(folder)!);
-        if (drive.DriveType != DriveType.Fixed ||
-            !Path.GetFileName(project.Manifest).Equals("project.creater.json", StringComparison.OrdinalIgnoreCase) ||
-            !folder.StartsWith(Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar,
-                StringComparison.OrdinalIgnoreCase) ||
-            Directory.GetCreationTime(folder) != project.Created)
-            throw new InvalidDataException();
-
-        for (var dir = new DirectoryInfo(folder); dir != null; dir = dir.Parent)
-            if (dir.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new InvalidDataException();
-
-        // Never recycle nested projects or follow links, even in hidden subdirectories.
-        foreach (var entry in new DirectoryInfo(folder).EnumerateFileSystemInfos("*", SearchOption.AllDirectories))
-        {
-            if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint) ||
-                (entry.Name.Equals("project.creater.json", StringComparison.OrdinalIgnoreCase) &&
-                 !entry.FullName.Equals(project.Manifest, StringComparison.OrdinalIgnoreCase)))
-                throw new InvalidDataException();
-        }
-        CheckedBytes(project.Manifest, project);
+        var folder = ValidateRecycle(project, projectsRoot);
         Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(folder,
             Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
             Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin,
             Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException);
         if (Directory.Exists(folder)) throw new IOException();
+    }
+
+    private static string ValidateRecycle(DraftProject project, string projectsRoot)
+    {
+        if (!Path.IsPathFullyQualified(projectsRoot)) throw new DraftRecycleException("Nav_DraftError");
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectsRoot));
+        var folder = Path.GetDirectoryName(project.Manifest)!;
+        if (!folder.StartsWith(Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase))
+            throw new DraftRecycleException("Draft_DeleteOutside");
+        if (new DriveInfo(Path.GetPathRoot(folder)!).DriveType != DriveType.Fixed)
+            throw new DraftRecycleException("Draft_DeleteDrive");
+        if (!Path.GetFileName(project.Manifest).Equals("project.creater.json", StringComparison.OrdinalIgnoreCase) ||
+            Directory.GetCreationTime(folder) != project.Created)
+            throw new DraftRecycleException("Draft_DeleteChanged");
+
+        for (var dir = new DirectoryInfo(folder); dir != null; dir = dir.Parent)
+            if (dir.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new DraftRecycleException("Draft_DeleteLink");
+
+        // Never recycle nested projects or follow links, even in hidden subdirectories.
+        foreach (var entry in new DirectoryInfo(folder).EnumerateFileSystemInfos("*", SearchOption.AllDirectories))
+        {
+            if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new DraftRecycleException("Draft_DeleteLink");
+            if (entry.Name.Equals("project.creater.json", StringComparison.OrdinalIgnoreCase) &&
+                !entry.FullName.Equals(project.Manifest, StringComparison.OrdinalIgnoreCase))
+                throw new DraftRecycleException("Draft_DeleteNested");
+        }
+        CheckedBytes(project.Manifest, project, deleting: true);
+        return folder;
     }
 
     public static DraftProject Save(DraftProject original, DraftProject edited)
@@ -240,7 +252,7 @@ public static class DraftProjectStore
 
     private static string Digest(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
-    private static byte[] CheckedBytes(string path, DraftProject original)
+    private static byte[] CheckedBytes(string path, DraftProject original, bool deleting = false)
     {
         if (original.Versions.TryGetValue(path, out var expected) && File.Exists(path) &&
             !File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
@@ -248,6 +260,7 @@ public static class DraftProjectStore
             var bytes = File.ReadAllBytes(path);
             if (Digest(bytes) == expected) return bytes;
         }
+        if (deleting) throw new DraftRecycleException("Draft_DeleteChanged");
         throw new IOException("工程文件已被修改或缺失。请先在制谱器保存并关闭工程，再刷新草稿。");
     }
 

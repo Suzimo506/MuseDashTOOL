@@ -13,7 +13,8 @@ namespace MdModManager.Services;
 public interface IModCatalogService
 {
     void Invalidate() { }
-    Task<List<ModInfo>> GetModsAsync(bool forceRefresh = false, CancellationToken cancellationToken = default);
+    Task<List<ModInfo>> GetModsAsync(bool forceRefresh = false, CancellationToken cancellationToken = default,
+        bool requireOnline = false);
 }
 
 public class ModCatalogService : IModCatalogService
@@ -32,9 +33,10 @@ public class ModCatalogService : IModCatalogService
     /// <summary>
     /// 优先使用服务端已验证目录。断网时保留上次目录，首次断网只展示内置数据。
     /// </summary>
-    public async Task<List<ModInfo>> GetModsAsync(bool forceRefresh = false, CancellationToken cancellationToken = default)
+    public async Task<List<ModInfo>> GetModsAsync(bool forceRefresh = false, CancellationToken cancellationToken = default,
+        bool requireOnline = false)
     {
-        if (!forceRefresh && _cachedMods != null && DateTime.UtcNow - _lastVerifiedUtc < TimeSpan.FromMinutes(10))
+        if (!requireOnline && !forceRefresh && _cachedMods != null && DateTime.UtcNow - _lastVerifiedUtc < TimeSpan.FromMinutes(10))
             return _cachedMods;
 
         try
@@ -49,11 +51,13 @@ public class ModCatalogService : IModCatalogService
                     list = remoteList;
                 }
             }
-            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            catch (Exception ex) when (!requireOnline && !cancellationToken.IsCancellationRequested)
             {
                 Console.WriteLine($"[ModCatalogService] 远程获取 JSON 失败: {ex.Message}，使用本地缓存");
             }
 
+            // 一键安装必须确认最新版本，不能使用上次的目录或内置数据。
+            if (list == null && requireOnline) throw new InvalidDataException(I18nService.Instance["Mods_InvalidDownload"]);
             if (list == null && _cachedMods != null) return _cachedMods;
             var verified = list != null;
             if (!verified && !TryParseCatalog(StaticJsonData, out list))
@@ -94,6 +98,12 @@ public class ModCatalogService : IModCatalogService
             return mods;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception ex) when (requireOnline)
+        {
+            var key = ex is HttpRequestException or OperationCanceledException or IOException
+                ? "Mods_CatalogOffline" : "Mods_InvalidDownload";
+            throw new InvalidDataException(I18nService.Instance[key], ex);
+        }
         catch (Exception ex)
         {
             Console.WriteLine($"[ModCatalogService] 解析异常: {ex.Message}");

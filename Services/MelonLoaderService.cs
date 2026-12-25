@@ -107,9 +107,19 @@ public class MelonLoaderService : IMelonLoaderService
 
         try
         {
-            // Download
-            using (var response = await _httpClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
+            // Manual selection of the supported x64 release gets the same signed bundle as setup.
+            var assetPath = new Uri(downloadUrl).AbsolutePath;
+            ClientFile? bundle = null;
+            if (assetPath.Equals("/LavaGang/MelonLoader/releases/download/v0.7.5/MelonLoader.x64.zip", StringComparison.OrdinalIgnoreCase))
             {
+                var release = await ClientDownloads.ManifestAsync(cancellationToken);
+                bundle = release.Setup.SingleOrDefault(item => item.Kind == "melonloader" && item.Version == "0.7.5");
+            }
+            if (bundle != null)
+                await ClientDownloads.DownloadAsync(bundle,tempZip,p => progress?.Report(p),cancellationToken);
+            else
+            {
+                using var response = await _httpClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
                 response.EnsureSuccessStatusCode();
                 var totalBytes = response.Content.Headers.ContentLength ?? 1L;
 
@@ -146,6 +156,8 @@ public class MelonLoaderService : IMelonLoaderService
             }
 
             // 在解压新版本之前，先清理可能存在的旧版本核心文件，避免新老版本的代理 dll 或依赖冲突
+            cancellationToken.ThrowIfCancellationRequested();
+            if (gamePath != _configService.Config.GamePath) throw new InvalidOperationException("游戏目录已变化，请重新安装。");
             await UninstallAsync();
 
             // Extract
@@ -172,6 +184,7 @@ public class MelonLoaderService : IMelonLoaderService
                         }
                     }
 
+                    if (bundle != null) LoaderDependencies.ClearLegacyPin(gamePath);
                     // Explicitly create normal MelonLoader accessory folders
                     string[] extraDirs = { "Mods", "Plugins", "UserData", "UserLibs", "Custom_Albums" };
                     foreach (var dir in extraDirs)

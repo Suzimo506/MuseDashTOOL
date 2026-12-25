@@ -31,18 +31,18 @@ public partial class ZoneLikeButton : UserControl
         var revision = Changes[number] = Changes.GetValueOrDefault(number) + 1;
         if (updated != null) updated.LikeRevision = revision;
         foreach (var button in VisibleButtons)
-            if (button.DataContext is TimingZoneChart chart && chart.Uid == number) button.Queue();
+            if (button.DataContext is TimingZoneChart chart && chart.LikeUid == number) button.Queue();
         ExploreRanking.NotifyChanged();
         FavoritesChanged?.Invoke();
     }
 
     private static bool Changed(TimingZoneChart chart) =>
-        Changes.TryGetValue(chart.Uid, out var version) &&
+        Changes.TryGetValue(chart.LikeUid, out var version) &&
         chart.LikeRevision != version;
 
     private void Queue()
     {
-        if (!IsLoaded || DataContext is not TimingZoneChart { Id.Length: 64, IsLobby: false } chart ||
+        if (!IsLoaded || DataContext is not TimingZoneChart { LikeId.Length: 64 } chart ||
             chart.LikesSession == TimingUploadPage.SessionVersion && !Changed(chart)) return;
         if (chart.LikesSession != TimingUploadPage.SessionVersion) chart.Liked = false;
         if (TimingUploadPage.Username == null || !Pending.Add(chart) || Pending.Count > 1) return;
@@ -63,14 +63,14 @@ public partial class ZoneLikeButton : UserControl
 
     private static async Task ReadAsync(TimingZoneChart[] charts, int session)
     {
-        var versions = charts.Select(c => Changes.GetValueOrDefault(c.Uid)).ToArray();
-        var data = await TimingUploadPage.LikesAsync(new { ids = charts.Select(c => c.Id).Distinct() }, session);
+        var versions = charts.Select(c => Changes.GetValueOrDefault(c.LikeUid)).ToArray();
+        var data = await TimingUploadPage.LikesAsync(new { ids = charts.Select(c => c.LikeId).Distinct() }, session);
         var liked = data.GetProperty("likedIds").EnumerateArray().Select(i => i.GetString()).ToHashSet();
         for (var i = 0; i < charts.Length; i++)
         {
             var chart = charts[i];
-            if (versions[i] != Changes.GetValueOrDefault(chart.Uid)) continue;
-            var current = liked.Contains(chart.Id);
+            if (versions[i] != Changes.GetValueOrDefault(chart.LikeUid)) continue;
+            var current = liked.Contains(chart.LikeId);
             if (Changed(chart) && chart.LikesSession == session && current != chart.Liked)
                 chart.LikesCount = Math.Max(0, chart.LikesCount + (current ? 1 : -1));
             chart.Liked = current;

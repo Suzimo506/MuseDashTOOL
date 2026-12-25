@@ -14,7 +14,6 @@ namespace MdModManager.Services;
 
 public static class MuseDashAccountService
 {
-    private const string RegPath = @"Software\PeroPeroGames\MuseDash";
     private const string ApiBase = "https://api.musedash.moe";
     private static IConfigService? _configService;
 
@@ -59,32 +58,13 @@ public static class MuseDashAccountService
 
     public static MuseDashAccountInfo? ReadRegistryAccountInfo()
     {
-        if (!OperatingSystem.IsWindows())
-            return null;
+        return MuseDashGameIdentity.Read().Uid is { } uid ? new MuseDashAccountInfo { Uid = uid } : null;
+    }
 
-        try
-        {
-            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RegPath, writable: false);
-            if (key == null) return null;
-
-            var raw = key.GetValue("374bfde32ff3436890ff977bc94f8015_#account_id_h274776658", null,
-                Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames);
-
-            if (raw is byte[] bytes && bytes.Length > 0)
-            {
-                var uid = Encoding.UTF8.GetString(bytes).TrimEnd('\0').Trim();
-                if (!string.IsNullOrEmpty(uid))
-                {
-                    return new MuseDashAccountInfo { Uid = uid };
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"[MuseDashAccountService] Failed to read registry: {ex.Message}");
-        }
-
-        return null;
+    internal static string RequireGameUid()
+    {
+        var identity = MuseDashGameIdentity.Read();
+        return identity.Uid ?? throw new InvalidOperationException(I18nService.Instance[identity.ErrorKey]);
     }
 
     public static MuseDashAccountInfo? ReadManualAccountInfo()

@@ -41,7 +41,6 @@ public sealed partial class DraftsViewModel : ViewModelBase, IDisposable
     private readonly Dictionary<int, Bitmap> _scenes = [];
     private DraftCard? _playing;
     private DraftCard[] _all = [];
-    private string _projectsRoot = "";
     private static I18nService L => I18nService.Instance;
 
     [NotifyPropertyChangedFor(nameof(ProjectCountLabel))]
@@ -88,7 +87,6 @@ public sealed partial class DraftsViewModel : ViewModelBase, IDisposable
         Stop();
         foreach (var old in _all) old.Cover?.Dispose();
         _all = result.Items;
-        _projectsRoot = result.Root;
         Filter();
         Message = result.Error ? L["Nav_DraftError"] : _all.Length == 0 ? L["Nav_NoDrafts"] : "";
         foreach (var card in _all)
@@ -110,33 +108,49 @@ public sealed partial class DraftsViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private static (DraftCard[] Items, bool Error, string Root) ReadProjects(CancellationToken token)
+    private static string ReadProjectsRoot(HashSet<string>? recentFiles = null)
+    {
+        var storage = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MDT Chart Editor");
+        var state = Path.Combine(storage, "state.json");
+        var fallback = Path.Combine(storage, "Projects");
+        if (!File.Exists(state)) return fallback;
+
+        using var json = JsonDocument.Parse(File.ReadAllBytes(state));
+        var data = json.RootElement;
+        // 最近打开的工程可以显示，但它们的父目录不能据此获得删除权限。
+        if (recentFiles != null && data.TryGetProperty("recentProjects", out var recent) &&
+            recent.ValueKind == JsonValueKind.Array)
+            foreach (var entry in recent.EnumerateArray())
+                if (entry.ValueKind == JsonValueKind.Object && entry.TryGetProperty("projectFilePath", out var file) &&
+                    file.ValueKind == JsonValueKind.String && file.GetString() is { } name && File.Exists(name))
+                    recentFiles.Add(Path.GetFullPath(name));
+
+        return ResolveProjectsRoot(data, fallback);
+    }
+
+    private static string ResolveProjectsRoot(JsonElement data, string fallback)
+    {
+        if (!data.TryGetProperty("settings", out var settings)) return fallback;
+        // 新版制谱器将工程目录移到了 settings.editor，旧版保存在 settings 下。
+        string? configured = null;
+        if (settings.TryGetProperty("editor", out var editor) && editor.ValueKind == JsonValueKind.Object &&
+            editor.TryGetProperty("projectsRootPath", out var current))
+            configured = current.GetString();
+        if (string.IsNullOrWhiteSpace(configured) && settings.TryGetProperty("projectsRootPath", out var legacy))
+            configured = legacy.GetString();
+        if (string.IsNullOrWhiteSpace(configured)) return fallback;
+        if (!Path.IsPathFullyQualified(configured)) throw new InvalidDataException();
+        return Path.TrimEndingDirectorySeparator(Path.GetFullPath(configured));
+    }
+
+    private static (DraftCard[] Items, bool Error) ReadProjects(CancellationToken token)
     {
         const string manifest = "project.creater.json";
-        var storage = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MDT Chart Editor");
-        var root = Path.Combine(storage, "Projects");
         var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         bool error = false;
         try
         {
-            var state = Path.Combine(storage, "state.json");
-            if (File.Exists(state))
-            {
-                using var json = JsonDocument.Parse(File.ReadAllBytes(state));
-                var data = json.RootElement;
-                if (data.TryGetProperty("settings", out var settings) &&
-                    settings.TryGetProperty("projectsRootPath", out var path) && !string.IsNullOrWhiteSpace(path.GetString()))
-                    root = path.GetString()!;
-                if (data.TryGetProperty("recentProjects", out var recent))
-                    foreach (var entry in recent.EnumerateArray())
-                        if (entry.TryGetProperty("projectFilePath", out var file) && file.GetString() is { } name && File.Exists(name))
-                            files.Add(Path.GetFullPath(name));
-            }
-        }
-        catch (Exception) { error = true; }
-
-        try
-        {
+            var root = ReadProjectsRoot(files);
             if (Directory.Exists(root))
                 foreach (var file in Directory.EnumerateFiles(root, manifest, new EnumerationOptions
                     { RecurseSubdirectories = true, MaxRecursionDepth = 4, AttributesToSkip = FileAttributes.ReparsePoint }))
@@ -158,7 +172,7 @@ public sealed partial class DraftsViewModel : ViewModelBase, IDisposable
                 error = true;
             }
         }
-        return (drafts.OrderByDescending(x => x.Project.Modified).ToArray(), error, root);
+        return (drafts.OrderByDescending(x => x.Project.Modified).ToArray(), error);
     }
 
     [RelayCommand]
@@ -192,18 +206,37 @@ public sealed partial class DraftsViewModel : ViewModelBase, IDisposable
         try
         {
             var removed = new HashSet<DraftCard>();
+            string? failure = null;
             await Task.Run(() =>
             {
+                string root;
+                try { root = ReadProjectsRoot(); }
+                catch (Exception ex)
+                {
+                    RuntimeLog.Write("DraftDelete", ex.GetType().Name);
+                    failure = "Nav_DraftError";
+                    return;
+                }
                 foreach (var card in targets)
                 {
                     if (_lifetime.IsCancellationRequested) break;
                     try
                     {
-                        DraftProjectStore.Recycle(card.Project, _projectsRoot);
+                        DraftProjectStore.Recycle(card.Project, root);
                         removed.Add(card);
                     }
-                    catch (OperationCanceledException) { break; }
-                    catch (Exception ex) { RuntimeLog.Write("DraftDelete", ex.Message); }
+                    catch (OperationCanceledException) { failure ??= "Draft_DeleteCanceled"; break; }
+                    catch (Exception ex)
+                    {
+                        RuntimeLog.Write("DraftDelete", ex.GetType().Name);
+                        failure ??= ex switch
+                        {
+                            DraftRecycleException reason => reason.MessageKey,
+                            IOException when (ex.HResult & 0xffff) is 32 or 33 => "Draft_DeleteBusy",
+                            UnauthorizedAccessException => "Draft_DeleteDenied",
+                            _ => "Draft_DeleteFailed"
+                        };
+                    }
                 }
             });
             if (_lifetime.IsCancellationRequested) return;
@@ -211,7 +244,7 @@ public sealed partial class DraftsViewModel : ViewModelBase, IDisposable
             Filter();
             foreach (var card in removed) card.Cover?.Dispose();
             SelectionCount = Projects.Count(c => c.IsSelected);
-            if (removed.Count != targets.Count) Message = $"{removed.Count}/{targets.Count} · {L["Draft_DeleteFailed"]}";
+            if (removed.Count != targets.Count) Message = $"{removed.Count}/{targets.Count} · {L[failure ?? "Draft_DeleteFailed"]}";
             else Batch = false;
             if (_all.Length == 0) Message = L["Nav_NoDrafts"];
         }

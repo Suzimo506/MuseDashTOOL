@@ -11,7 +11,7 @@ internal static partial class TimingZoneService
     internal static async Task<NewsInfo> FetchNewsAsync(CancellationToken ct)
     {
         var data = JsonSerializer.Deserialize(await HomeFeedReader.FetchAsync("news", ct), AppJsonContext.Default.NewsInfo);
-        return data is { Revision: >= 0 } ? data : throw new InvalidDataException();
+        return data is { Revision: >= 0, Items: not null } ? data : throw new InvalidDataException();
     }
 
     internal static async Task<int> PublishNewsAsync(NewsInfo story, byte[]? image, bool remove, CancellationToken ct)
@@ -20,6 +20,7 @@ internal static partial class TimingZoneService
         if (grant.Length != 43) throw new InvalidOperationException(I18nService.Instance["Social_Login"]);
         var body = JsonSerializer.SerializeToUtf8Bytes(new
         {
+            mode = story.Id.Length == 0 ? "create" : "edit", id = story.Id,
             revision = story.Revision, title = story.Title, content = story.Content,
             title_en = story.TitleEn, content_en = story.ContentEn,
             art = image != null ? "replace" : remove ? "remove" : "keep", image

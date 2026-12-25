@@ -86,7 +86,7 @@ internal static partial class TimingZoneService
                 Directory.CreateDirectory(CacheDir);
                 File.WriteAllBytes(tmp, data);
                 File.Move(tmp, path, true);
-                ZoneDiskBudget.Check(data.Length);
+                if (!path.EndsWith(".bin",StringComparison.Ordinal)) ZoneDiskBudget.Check(data.Length);
             }
             catch (Exception) { try { File.Delete(tmp); } catch (Exception) { } }
             return path;

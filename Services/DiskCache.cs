@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace MdModManager.Services;
 
-internal enum CacheKind { Covers, Motion, Packs, Avatars, Banners, Lists, Mdmc }
+internal enum CacheKind { Covers, Motion, Packs, Avatars, Banners, Lists, Mdmc, Packages }
 
 // Only recognize files produced by our cache writers. Never recursively delete a folder.
 internal sealed class DiskCache(string root)
@@ -114,7 +114,8 @@ internal sealed class DiskCache(string root)
         if (mdmc) return Regex.IsMatch(name, @"^[a-fA-F0-9]{64}\.gif$") ? CacheKind.Mdmc : null;
         return name switch
         {
-            "zone.json" or "lobby.json" or "lobby-v2.json" => CacheKind.Lists,
+            "zone.json" or "lobby.json" or "lobby-v2.json" or "explore-v2.json" => CacheKind.Lists,
+            _ when Regex.IsMatch(name, @"^(mod|setup|resume)-[a-f0-9]{64}\.bin$") => CacheKind.Packages,
             _ when Regex.IsMatch(name, @"^v2-[a-fA-F0-9]{64}\.img$") => CacheKind.Covers,
             _ when Regex.IsMatch(name, @"^motion-[a-fA-F0-9]{64}\.gif$") => CacheKind.Motion,
             _ when Regex.IsMatch(name, @"^pack-[a-fA-F0-9]{64}\.img$") => CacheKind.Packs,

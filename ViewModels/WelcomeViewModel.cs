@@ -23,17 +23,10 @@ public partial class WelcomeViewModel : ViewModelBase
     private readonly INewsService? _newsService = Ioc.Default.GetService<INewsService>();
     private IReadOnlyList<NoticeInfo> _announcements = [];
     private List<HomeStory> _stories = [];
+    private NewsInfo? _feed;
     private int _position;
-    private string? _newsImageUrl;
-    private int _newsScene = 7;
-
     [ObservableProperty] private string _greetingText = I18nService.Instance["Str_383"];
     public string SubtitleText => I18nService.Instance["Str_382"];
-
-    [ObservableProperty] private string _newsTitle = "";
-    [ObservableProperty] private string _newsContent = "";
-    [ObservableProperty] private string _newsUrl = "";
-    [ObservableProperty] private bool _hasNews;
 
     [ObservableProperty] private string _gamePath = "—";
     [ObservableProperty] private string _melonLoaderVersion = "—";
@@ -51,18 +44,24 @@ public partial class WelcomeViewModel : ViewModelBase
         RefreshStories();
     }
 
-    partial void OnHasNewsChanged(bool value) => RefreshStories(first: true);
-
     private void RefreshStories(bool first = false)
     {
         var previous = CurrentStory;
         int[] scenes = [8, 12, 6, 2];
         var entries = new List<HomeStory>();
-        if (HasNews && !string.IsNullOrWhiteSpace(NewsTitle))
-            entries.Add(new(NewsTitle, NewsContent, _newsScene, NewsUrl, _newsImageUrl));
         int i = 0;
-        foreach (var notice in _announcements)
-            entries.Add(new(notice.DisplayTitle, notice.DisplayContent, scenes[i++ % scenes.Length], notice.Url, notice.ImageUrl));
+        NewsInfo[] stories = _feed?.Items ?? (_feed == null ? [] : [_feed]);
+        foreach (var story in stories)
+        {
+            if (string.IsNullOrWhiteSpace(story.Title)) continue;
+            var launch = (_feed?.Items == null && story.Revision < 0) || story.ImageSha == LaunchImageHash;
+            var scene = launch ? 0 : story.Notice ? scenes[i++ % scenes.Length] : 7;
+            entries.Add(new(story.DisplayTitle, story.DisplayContent, scene, story.Url, launch ? null : story.ImageUrl));
+        }
+        // A complete feed already includes notices. Only legacy and bundled feeds need the startup copy.
+        if (_feed?.Items == null)
+            foreach (var notice in _announcements)
+                entries.Add(new(notice.DisplayTitle, notice.DisplayContent, scenes[i++ % scenes.Length], notice.Url, notice.ImageUrl));
 
         _stories = entries;
         _position = first || previous == null ? 0 : Math.Max(0, entries.IndexOf(previous));
@@ -181,18 +180,8 @@ public partial class WelcomeViewModel : ViewModelBase
 
         try
         {
-            var news = await _newsService.GetLatestNewsAsync();
-            if (news != null && !string.IsNullOrWhiteSpace(news.Title))
-            {
-                NewsTitle = news.DisplayTitle;
-                NewsContent = news.DisplayContent;
-                NewsUrl = news.Url;
-                _newsScene = news.Revision < 0 || news.ImageSha == LaunchImageHash ? 0 : 7;
-                // The bundled launch art is the full-size CDN image. Avoid replacing it with a thumbnail.
-                _newsImageUrl = _newsScene == 0 ? null : news.ImageUrl;
-                if (HasNews) RefreshStories(first: true);
-                else HasNews = true;
-            }
+            _feed = await _newsService.GetLatestNewsAsync();
+            RefreshStories(first: true);
         }
         catch
         {

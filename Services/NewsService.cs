@@ -15,6 +15,6 @@ public class NewsService : INewsService
         HomeFeedReader.ReadAsync("news", "news.json", json =>
         {
             var data = JsonSerializer.Deserialize(json, AppJsonContext.Default.NewsInfo);
-            return string.IsNullOrWhiteSpace(data?.Title) ? null : data;
+            return data?.Items != null || !string.IsNullOrWhiteSpace(data?.Title) ? data : null;
         });
 }

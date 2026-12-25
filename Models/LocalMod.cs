@@ -219,7 +219,7 @@ public partial class LocalMod : ObservableObject
     internal string? StagedVersion { get; set; }
 
     // 不把无法比较的版本、构建标记或末尾补零当作更新。
-    private static bool IsNewer(string? remote, string? installed)
+    internal static bool IsNewer(string? remote, string? installed)
     {
         static (System.Version? Number, string? Preview) Parse(string? value)
         {

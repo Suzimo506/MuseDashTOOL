@@ -11,14 +11,22 @@ internal sealed record CustomChartEnvironment(string? LoaderVersion, bool HasCor
     public string? NumericVersion => LoaderVersion?.Trim().TrimStart('v', 'V').Split('-', '+')[0];
     public bool VersionSupported => Version.TryParse(NumericVersion, out var version) && version >= MinimumVersion;
     public bool NeedsCore => !HasCore || !VersionSupported;
-    public bool LoaderReady => !NeedsCore && HasEntry;
+    public LoaderDependencies Dependencies { get; private init; } = new();
+    public bool LoaderReady => !NeedsCore && HasEntry && Dependencies.Missing.Count == 0;
     public bool NeedsPackage => !LoaderReady || !HasBetterMd;
     public bool Ready => !NeedsPackage && HasRuntime;
 
-    public static CustomChartEnvironment Inspect(string root) => new(
-        MelonLoaderService.ReadVersion(root),
-        File.Exists(Path.Combine(root, "MelonLoader", "net6", "MelonLoader.dll")),
-        new[] { "version.dll", "winhttp.dll", "winmm.dll" }.Any(name => File.Exists(Path.Combine(root, name))),
-        File.Exists(Path.Combine(root, "Mods", "BetterMD.dll")),
-        DotNetRuntimeHelper.IsDotNet6Installed());
+    public static CustomChartEnvironment Inspect(string root)
+    {
+        var env = new CustomChartEnvironment(
+            MelonLoaderService.ReadVersion(root),
+            File.Exists(Path.Combine(root, "MelonLoader", "net6", "MelonLoader.dll")),
+            new[] { "version.dll", "winhttp.dll", "winmm.dll" }.Any(name => File.Exists(Path.Combine(root, name))),
+            File.Exists(Path.Combine(root, "Mods", "BetterMD.dll")),
+            DotNetRuntimeHelper.IsDotNet6Installed());
+        // A newer loader may use a different generator and different assets.
+        return env.NeedsCore || env.NumericVersion is "0.7.5" or "0.7.5.0"
+            ? env with { Dependencies = LoaderDependencies.Inspect(root, env.NeedsCore) }
+            : env;
+    }
 }

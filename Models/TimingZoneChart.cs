@@ -13,6 +13,11 @@ public sealed record AvatarRef(string ChartId, int Slot, string? Name)
 public sealed class TimingZoneChart : MdmcChart
 {
     [JsonPropertyName("zoneMatch")] public bool ZoneMatch { get; set; }
+    [JsonPropertyName("zoneChartId")] public string? ZoneChartId { get; set; }
+    [JsonPropertyName("zoneChartUid")] public long? ZoneChartUid { get; set; }
+    // 联机谱包保留自己的下载标识，个人点赞和变更通知使用匹配到的专区谱面。
+    [JsonIgnore] internal string? LikeId => !IsLobby ? Id : !ZoneMatch ? null : ZonePublished ? Id : ZoneChartId;
+    [JsonIgnore] internal long LikeUid => IsLobby ? ZoneChartUid ?? Uid : Uid;
     [JsonIgnore] public bool IsLobby { get; internal set; }
     [JsonIgnore] public bool ShowZoneStats => !IsLobby || ZoneMatch;
     // 单个难度匹配仅用于显示统计。举报和发言需要已上架的同一谱包。

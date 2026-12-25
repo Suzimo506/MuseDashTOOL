@@ -17,3 +17,25 @@ dotnet run -c Release --project Tools/ClientRelease -- next 上一版/client.jso
 ```powershell
 dotnet run -c Release --project Tools/ClientRelease -- test 旧版.exe 新版.exe
 ```
+
+## 单独更新 MelonLoader 安装包
+
+仅替换签名清单中的 MelonLoader 0.7.5 组件，保持程序基线、增量链、运行库和 BetterMD 不变。准备以下原件，构建工具会检查每个文件的 SHA-256。
+
+- MelonLoader 0.7.5 的 `MelonLoader.x64.zip`
+- 懒人包内配套的 Cpp2IL 2022.1.0-pre-release.19 程序 `Cpp2IL.exe` 和 `Cpp2IL.Plugin.StrippedCodeRegSupport.dll`，不混用旧版 .10 或其他版本的插件
+- Unity 2019.4.41 的依赖压缩包 `UnityDependencies_2019.4.41.zip`
+
+```powershell
+dotnet run -c Release --project Tools/ClientRelease -- loader 当前版/client.json 原件目录 新的输出目录
+```
+
+先在临时游戏目录检查全新安装、升级、补缺和首次解压后的状态。将输出的 client.json 和 melonloader.zip 交给服务端的 `publish_client.py --loader 输出目录`。发布后验证线上清单、签名下载和文件哈希，备份并同步当前版归档中的 client.json，保留原始可执行文件。
+
+### 生成按需修复包
+
+```powershell
+dotnet run -c Release --project Tools/ClientRelease -- parts 当前版/client.json 当前版/melonloader.zip 新的输出目录
+```
+
+用已签名清单对应的整包生成 core、entry、cpp2il、unity 四个 ZIP。核对文件集合、内容哈希和安装结果后，使用 `publish_client.py --parts 输出目录`。只增加可选的 LoaderParts 字段，保留原有整包和升级路径。更新整包会清除旧分包，需要重新生成。

@@ -13,7 +13,10 @@ public sealed partial class ManagementViewModel
     private int _revision = -1;
     private byte[]? _image;
     private bool _removeImage;
-    [ObservableProperty] private bool _draftReady;
+    [ObservableProperty] private NewsInfo[] _posts = [];
+    [ObservableProperty] private bool _editingNews;
+    [ObservableProperty] private bool _newPost;
+    private string _editingId = "";
     [ObservableProperty] private string _draftTitle = "";
     [ObservableProperty] private string _draftContent = "";
     [ObservableProperty] private string _draftTitleEn = "";
@@ -26,7 +29,20 @@ public sealed partial class ManagementViewModel
     {
         var story = await TimingZoneService.FetchNewsAsync(ct);
         CheckSession();
+        Posts = story.Items!;
         _revision = story.Revision;
+        CloseNewsEditor();
+    }
+
+    [RelayCommand]
+    private void OpenNewsEditor(NewsInfo? post)
+    {
+        if (Busy || !Super || !News || EditingNews || _revision < 0 ||
+            (post != null && !Posts.Contains(post))) return;
+        var story = post ?? new NewsInfo();
+        Status = "";
+        NewPost = post == null;
+        _editingId = story.Id;
         DraftTitle = story.Title;
         DraftContent = story.Content;
         DraftTitleEn = story.TitleEn;
@@ -34,8 +50,36 @@ public sealed partial class ManagementViewModel
         ChangeImage(null, false);
         PublishedImage = story.ImageUrl;
         HasArt = story.ImageSha != null;
-        DraftReady = true;
+        EditingNews = true;
     }
+
+    private void CloseNewsEditor()
+    {
+        EditingNews = false;
+        _editingId = "";
+        ChangeImage(null, false);
+    }
+
+    [RelayCommand]
+    private void CancelNews()
+    {
+        if (Busy) return;
+        CloseNewsEditor();
+        Status = "";
+    }
+
+    [RelayCommand]
+    private Task DeleteNewsAsync(NewsInfo post) => RunAsync(async ct =>
+    {
+        if (!Super || !News || EditingNews || !Posts.Contains(post) || Window is not { } window) return;
+        if (!await window.ShowConfirmMessageBoxAsync(string.Format(L("newsDeleteConfirm"), post.Title))) return;
+        CheckSession();
+        var result = await TimingZoneService.CommunityAsync(new { manage = "newsDelete", id = post.Id, revision = _revision }, ct);
+        CheckSession();
+        _revision = result.GetProperty("revision").GetInt32();
+        Posts = Posts.Where(x => x != post).ToArray();
+        Status = L("newsDeleted");
+    });
 
     private void ChangeImage(byte[]? bytes, bool remove)
     {
@@ -52,7 +96,7 @@ public sealed partial class ManagementViewModel
     [RelayCommand]
     private Task PickNewsImageAsync() => RunAsync(async ct =>
     {
-        if (!Super || !News || Window is not { } window) return;
+        if (!Super || !News || !EditingNews || Window is not { } window) return;
         var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = L("newsPick"),
@@ -84,10 +128,10 @@ public sealed partial class ManagementViewModel
     [RelayCommand]
     private Task PublishNewsAsync() => RunAsync(async ct =>
     {
-        if (!News || !Super || !DraftReady || Window is not { } window) return;
+        if (!News || !Super || !EditingNews || Window is not { } window) return;
         var story = new NewsInfo
         {
-            Revision = _revision, Title = (DraftTitle ?? "").Trim(), Content = (DraftContent ?? "").Trim(),
+            Id = _editingId, Revision = _revision, Title = (DraftTitle ?? "").Trim(), Content = (DraftContent ?? "").Trim(),
             TitleEn = (DraftTitleEn ?? "").Trim(), ContentEn = (DraftContentEn ?? "").Trim()
         };
         if (story.Title.Length == 0 || story.Content.Length == 0)
@@ -95,11 +139,18 @@ public sealed partial class ManagementViewModel
             Status = L("newsRequired");
             return;
         }
-        if (!await window.ShowConfirmMessageBoxAsync($"{L("newsConfirm")}\n{story.Title}")) return;
+        var confirm = L(NewPost ? "newsConfirm" : "newsSaveConfirm");
+        if (!await window.ShowConfirmMessageBoxAsync($"{confirm}\n{story.Title}")) return;
         CheckSession();
-        _revision = await TimingZoneService.PublishNewsAsync(story, _image, _removeImage, ct);
-        _image = null;
-        _removeImage = false;
+        await TimingZoneService.PublishNewsAsync(story, _image, _removeImage, ct);
+        CheckSession();
+        CloseNewsEditor();
+        try { await LoadNewsAsync(ct); }
+        catch (Exception) when (!_disposed && _session == TimingUploadPage.SessionVersion)
+        {
+            Status = L("newsSavedReload");
+            return;
+        }
         Status = L("newsDone");
     });
 }

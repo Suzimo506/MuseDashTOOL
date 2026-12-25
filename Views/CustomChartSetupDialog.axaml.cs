@@ -23,9 +23,11 @@ public partial class CustomChartSetupDialog : Window
             : T("运行环境已就绪，已安装的组件会保留。","Your runtime is ready. Installed components will be kept.");
         string installed=T("已安装","Installed"), required=T("必须安装","Required"), optional=T("可选","Optional");
         LoaderHint.Text = env.LoaderReady ? $"v{env.NumericVersion}" :
+            env.Dependencies.ResetLegacyPin ? T("将备份配置并解除 Cpp2IL .10 版本锁定","Back up settings and remove the Cpp2IL .10 pin") :
             env.NeedsCore ? T($"模组加载器 · 需要 {CustomChartEnvironment.MinimumVersion} 或更高版本",
                 $"Mod loader · requires {CustomChartEnvironment.MinimumVersion} or later") :
-                T("缺少加载入口，将补齐入口文件","Missing loader entry file");
+            !env.HasEntry ? T("缺少加载入口，将补齐入口文件","Missing loader entry file") :
+                T("将补齐首次启动所需的 Cpp2IL 或 Unity 依赖","Restore missing Cpp2IL or Unity files for first launch");
         RuntimeHint.Text = T("轻量运行库 · 无需安装 SDK","Runtime only · no SDK needed");
         ModHint.Text = T("在游戏中加载和游玩自制谱","Play custom charts in Muse Dash");
         LoaderChoice.IsChecked = RuntimeChoice.IsChecked = true;

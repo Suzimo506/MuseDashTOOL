@@ -363,7 +363,7 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
         Identity = TimingUploadPage.Username ?? "";
         var loggedIn = TimingUploadPage.AccountName != null;
         NeedsBinding = loggedIn && !TimingUploadPage.GameBound;
-        if (NeedsBinding) GameUid = MuseDashAccountService.ReadRegistryAccountInfo()?.Uid?.ToLowerInvariant() ?? "";
+        GameUid = NeedsBinding ? MuseDashGameIdentity.Read().Uid ?? "" : "";
         NeedsName = loggedIn && Identity.Length == 0;
         SignedIn = loggedIn;
         OnPropertyChanged(nameof(CanSubmitMod));
@@ -536,8 +536,13 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
     private async Task CheckBindingAsync(bool confirm)
     {
         if (!NeedsBinding) return;
-        if (GameUid.Length != 32 || GameUid != MuseDashAccountService.ReadRegistryAccountInfo()?.Uid?.ToLowerInvariant())
-            throw new InvalidOperationException(I18nService.Instance["Zone_NeedLogin"]);
+        var current = MuseDashAccountService.RequireGameUid();
+        if (GameUid != current)
+        {
+            // Never confirm a UID that was not displayed when the user clicked.
+            SyncAccount();
+            throw new InvalidOperationException(I18nService.Instance["Zone_GameChanged"]);
+        }
         await TimingUploadPage.SocialAsync<JsonElement>(new {
             social = confirm ? "bind" : "binding", game = GameUid, confirmed = confirm
         }, _lifetime.Token, binding: true);

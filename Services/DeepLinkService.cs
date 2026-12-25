@@ -87,6 +87,63 @@ public sealed class DeepLinkService
         }
     }
 
+    internal async Task UpdateBetterMdAsync(string game, Version target, int processId)
+    {
+        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime
+            { MainWindow: Views.MainWindow { DataContext: MainWindowViewModel vm } window }) return;
+        ActivateMainWindow(true);
+        var manager = vm.ModManager;
+        if (manager == null || manager.UpdatingBetterMd) return;
+
+        manager.UpdatingBetterMd = true;
+        try
+        {
+            var notifications = Ioc.Default.GetRequiredService<INotificationService>();
+            var catalog = Ioc.Default.GetRequiredService<IModCatalogService>();
+            var text = I18nService.Instance;
+            var progress = notifications.ShowPersistentProgress(text["BetterMD_Updating"]);
+            string message;
+            try
+            {
+                if (manager.HasPendingBetterMdChange(game))
+                    throw new InvalidDataException(text["BetterMD_Conflict"]);
+                using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+                var waitedForExit = false;
+                async Task WaitForExitAsync()
+                {
+                    waitedForExit = true;
+                    System.Diagnostics.Process process;
+                    try { process = System.Diagnostics.Process.GetProcessById(processId); }
+                    catch (ArgumentException) { return; }
+                    using (process)
+                    {
+                        if (process.HasExited || !string.Equals(process.MainModule?.FileName,
+                            Path.Combine(game, "MuseDash.exe"), StringComparison.OrdinalIgnoreCase)) return;
+                        await Dispatcher.UIThread.InvokeAsync(() => window.ShowMessageBoxAsync(text["BetterMD_Locked"]));
+                        await process.WaitForExitAsync();
+                    }
+                }
+                var installed = await Task.Run(() =>
+                    BetterMdUpdate.InstallAsync(game, target, catalog, timeout.Token, WaitForExitAsync));
+                message = string.Format(text[waitedForExit ? "BetterMD_Reopen" : "BetterMD_Ready"], installed);
+                if (vm.CurrentPage == manager) _ = manager.InitializeAsync();
+                else _ = manager.RefreshUpdateBadgeAsync();
+            }
+            catch (Exception ex)
+            {
+                RuntimeLog.Write("BetterMD", ex.GetType().Name);
+                message = ex is InvalidDataException ? ex.Message : text["BetterMD_Failed"];
+            }
+            finally { notifications.RemoveNotification(progress); }
+
+            if (!window.IsVisible) return;
+            ActivateMainWindow(true);
+            await window.ShowMessageBoxAsync(message);
+        }
+        catch (Exception ex) { RuntimeLog.Write("BetterMD", ex.GetType().Name); }
+        finally { manager.UpdatingBetterMd = false; }
+    }
+
     private static bool TryParseGlobalSearchRequest(Uri uri, out MdenGlobalSearchRequest request)
     {
         request = null!;

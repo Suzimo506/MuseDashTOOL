@@ -5,7 +5,7 @@ using System.Text.Json;
 using MdModManager.Services;
 
 if (args.Length < 3)
-    throw new ArgumentException("baseline <setup-folder> <1.6.0.exe> <out> | next <previous.json> <old.exe> <new.exe> <out> | test <old.exe> <new.exe>");
+    throw new ArgumentException("baseline <setup-folder> <1.6.0.exe> <out> | loader <previous.json> <sources> <out> | parts <previous.json> <loader.zip> <out> | next <previous.json> <old.exe> <new.exe> <out> | test <old.exe> <new.exe>");
 static string Hash(string path) { using var input = File.OpenRead(path); return ClientRelease.Digest(input); }
 static string VersionOf(string path)
 {
@@ -33,6 +33,26 @@ if (args[0]=="baseline" && args.Length==4)
     release = new(1,"1.6.0",Hash(args[2]),[
         loader,Setup("bettermd","bettermd.zip","1.3.12"),
         Setup("runtime","runtime.exe","6.0.36")],[]);
+}
+else if (args[0]=="loader" && args.Length==4)
+{
+    var previous = ClientRelease.Verify(File.ReadAllBytes(args[1]));
+    var original = previous.Setup.Single(x => x.Kind=="melonloader");
+    if (original.Version!="0.7.5") throw new InvalidDataException("Expected loader 0.7.5.");
+    var output = Path.Combine(dir,"melonloader.zip");
+    LoaderBundle.Build(args[2],output);
+    var loader = Asset("melonloader",output,original.Version);
+    release = previous with { Setup = previous.Setup.Select(x => x==original ? loader : x).ToArray(), LoaderParts=null };
+    Console.WriteLine($"{loader.Hash} {loader.Size}");
+}
+else if (args[0]=="parts" && args.Length==4)
+{
+    var previous = ClientRelease.Verify(File.ReadAllBytes(args[1]));
+    var loader = previous.Setup.Single(x=>x.Kind=="melonloader");
+    if (loader.Version!="0.7.5" || loader.Hash!=Hash(args[2])) throw new InvalidDataException("Incorrect original bundle.");
+    var files = LoaderBundle.Split(args[2],dir);
+    release = previous with { LoaderParts = files.ToDictionary(x=>x.Key,x=>Asset("melonloader",x.Value,loader.Version)) };
+    foreach (var part in release.LoaderParts) Console.WriteLine($"{part.Key} {part.Value.Size}");
 }
 else if (test || (args[0]=="next" && args.Length==5))
 {

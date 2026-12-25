@@ -287,8 +287,8 @@ internal static partial class TimingZoneService
 
     internal static string? MailSessionPath()
     {
-        var uid = MuseDashAccountService.ReadRegistryAccountInfo()?.Uid?.ToLowerInvariant();
-        return Root.Length > 0 && uid is { Length: 32 } && uid.All(char.IsAsciiHexDigit)
+        var uid = MuseDashGameIdentity.Read().Uid;
+        return Root.Length > 0 && uid != null
             ? SessionPath("mail-v1:" + uid) : null;
     }
 
@@ -315,9 +315,7 @@ internal static partial class TimingZoneService
         await LoginLock.WaitAsync(ct);
         try
         {
-            var uid = MuseDashAccountService.ReadRegistryAccountInfo()?.Uid?.ToLowerInvariant();
-            if (uid is not { Length: 32 } || !uid.All(char.IsAsciiHexDigit))
-                throw new InvalidOperationException(I18nService.Instance["Zone_NeedLogin"]);
+            var uid = MuseDashAccountService.RequireGameUid();
             var path = SessionPath("signed-v1:" + uid);
             var session = Read(path);
             if (session is { Token.Length: > 0 } && session.Expires > DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 30)

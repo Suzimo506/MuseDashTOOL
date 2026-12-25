@@ -2,6 +2,7 @@
              xmlns:vm="using:MdModManager.ViewModels" xmlns:i18n="using:MdModManager.Services"
              xmlns:controls="using:MdModManager.Views.Controls"
              xmlns:views="using:MdModManager.Views"
+             xmlns:models="using:MdModManager.Models"
              x:Class="MdModManager.Views.ManagementView" x:DataType="vm:ManagementViewModel">
     <UserControl.Styles>
         <StyleInclude Source="/Views/Controls/UploadFormStyles.axaml"/>
@@ -79,12 +80,68 @@
     <Panel>
     <Panel x:Name="ManagementHost">
     <Grid Classes.switching="{Binding Busy}" IsVisible="{Binding News}" RowDefinitions="Auto,*,Auto" RowSpacing="18" Margin="0,0,10,8" IsEnabled="{Binding !Busy}">
-        <Grid ColumnDefinitions="*,Auto">
-            <StackPanel Spacing="6">
+        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !EditingNews}">
+            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <PathIcon Classes="PageMark"/>
                 <TextBlock Text="{Binding [Manage_news], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold"/>
+                <TextBlock Text="{Binding Posts.Length}" Foreground="{DynamicResource ThemeTextTertiaryBrush}" VerticalAlignment="Center"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                <Button Classes="UploadAction" Command="{Binding SearchCommand}" Content="{Binding [Manage_newsReload], Source={x:Static i18n:I18nService.Instance}}"/>
+                <Button Classes="UploadAction Primary" Command="{Binding OpenNewsEditorCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon Width="14" Height="14" Data="M11 3H13V11H21V13H13V21H11V13H3V11H11Z"/>
+                        <TextBlock Text="{Binding [Manage_newsNew], Source={x:Static i18n:I18nService.Instance}}" Foreground="{Binding $parent[Button].Foreground}"/>
+                    </StackPanel>
+                </Button>
             </StackPanel>
         </Grid>
-        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" IsEnabled="{Binding DraftReady}">
+        <Panel Grid.Row="1" IsVisible="{Binding !EditingNews}">
+            <TextBlock Classes="Sub" Text="{Binding [Manage_newsEmpty], Source={x:Static i18n:I18nService.Instance}}"
+                       IsVisible="{Binding !Posts.Length}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled" controls:ListPosition.ResetOn="{Binding Posts}">
+                <ItemsControl ItemsSource="{Binding Posts}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="models:NewsInfo">
+                            <Border Classes="line">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                                    <Border Width="158" Height="90" Background="{DynamicResource AccentSoftBrush}" CornerRadius="10" ClipToBounds="True">
+                                        <Panel>
+                                            <PathIcon Width="32" Height="32" Foreground="{DynamicResource ThemeAccentBrush}"
+                                                Data="M3 4H21V20H3Z M5 6V18H19V6Z M7 8H17V10H7Z M7 12H15V14H7Z"/>
+                                            <controls:ZoneImage Url="{Binding ImageUrl}" ViewportOnly="True" Stretch="UniformToFill"/>
+                                        </Panel>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <TextBlock FontSize="13" Foreground="{DynamicResource ThemeAccentBrush}" IsVisible="{Binding Notice}"
+                                                       Text="{Binding [Manage_newsNotice], Source={x:Static i18n:I18nService.Instance}}"/>
+                                            <TextBlock FontSize="13" Foreground="{DynamicResource ThemeAccentBrush}" IsVisible="{Binding !Notice}"
+                                                       Text="{Binding [Manage_newsCarousel], Source={x:Static i18n:I18nService.Instance}}"/>
+                                            <TextBlock Classes="Sub" Text="{Binding PublishedAt}"/>
+                                        </StackPanel>
+                                        <TextBlock Classes="Heading" Text="{Binding Title}" MaxLines="1" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Classes="Sub" Text="{Binding Content}" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="10">
+                                        <Button Classes="UploadAction" Content="{Binding [Manage_newsEdit], Source={x:Static i18n:I18nService.Instance}}"
+                                            Command="{Binding $parent[UserControl].((vm:ManagementViewModel)DataContext).OpenNewsEditorCommand}" CommandParameter="{Binding}"/>
+                                        <Button Classes="UploadAction danger" Content="{Binding [Manage_delete], Source={x:Static i18n:I18nService.Instance}}"
+                                            Command="{Binding $parent[UserControl].((vm:ManagementViewModel)DataContext).DeleteNewsCommand}" CommandParameter="{Binding}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Panel>
+        <StackPanel Orientation="Horizontal" Spacing="14" IsVisible="{Binding EditingNews}">
+            <Button Classes="UploadAction" Command="{Binding CancelNewsCommand}" Content="{Binding [Manage_newsBack], Source={x:Static i18n:I18nService.Instance}}"/>
+            <TextBlock FontSize="24" FontWeight="Bold" VerticalAlignment="Center" IsVisible="{Binding NewPost}" Text="{Binding [Manage_newsNew], Source={x:Static i18n:I18nService.Instance}}"/>
+            <TextBlock FontSize="24" FontWeight="Bold" VerticalAlignment="Center" IsVisible="{Binding !NewPost}" Text="{Binding [Manage_newsEditing], Source={x:Static i18n:I18nService.Instance}}"/>
+        </StackPanel>
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" IsVisible="{Binding EditingNews}" controls:ListPosition.ResetOn="{Binding EditingNews}">
             <Grid ColumnDefinitions="11*,9*" ColumnSpacing="18" VerticalAlignment="Top">
                 <Border Classes="UploadPanel">
                     <StackPanel Spacing="12">
@@ -125,8 +182,12 @@
         </ScrollViewer>
         <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="16">
             <TextBlock Text="{Binding Status}" VerticalAlignment="Center"/>
-            <Button Grid.Column="1" Classes="UploadAction Primary" Padding="24,12" IsEnabled="{Binding DraftReady}" Command="{Binding PublishNewsCommand}"
-                    Content="{Binding [Manage_newsPublish], Source={x:Static i18n:I18nService.Instance}}"/>
+            <Panel Grid.Column="1" IsVisible="{Binding EditingNews}">
+                <Button Classes="UploadAction Primary" Padding="24,12" IsVisible="{Binding NewPost}" Command="{Binding PublishNewsCommand}"
+                        Content="{Binding [Manage_newsPublish], Source={x:Static i18n:I18nService.Instance}}"/>
+                <Button Classes="UploadAction Primary" Padding="24,12" IsVisible="{Binding !NewPost}" Command="{Binding PublishNewsCommand}"
+                        Content="{Binding [Manage_newsSave], Source={x:Static i18n:I18nService.Instance}}"/>
+            </Panel>
         </Grid>
     </Grid>
     <Grid IsVisible="{Binding !News}" RowDefinitions="Auto,Auto,Auto,*,Auto" Classes.switching="{Binding SelectCommand.IsRunning}"
@@ -149,8 +210,12 @@
                     </controls:LoadingHint>
                 </Grid>
             </StackPanel>
-                <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Status}" Foreground="{DynamicResource SvgIconBrush}"
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <TextBlock VerticalAlignment="Center" Text="{Binding Status}" Foreground="{DynamicResource SvgIconBrush}"
                            MaxWidth="340" MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Status}"/>
+                <Button Classes="UploadAction" IsVisible="{Binding DownloadReviewCommand.IsRunning}" Command="{Binding DownloadReviewCancelCommand}"
+                        Content="{Binding [Draft_Cancel], Source={x:Static i18n:I18nService.Instance}}"/>
+                </StackPanel>
             </Grid>
             <Grid Grid.Row="1" Margin="0,16,0,12" ColumnDefinitions="*,Auto,Auto">
                 <controls:ListSearchBox IsReadOnly="{Binding Busy}" MaxLength="100" Text="{Binding Query, Mode=TwoWay}" Watermark="{Binding Placeholder}"
@@ -332,12 +397,20 @@
                                         <Image Source="{Binding Row.Cover}" Stretch="Uniform" MaxWidth="420" MaxHeight="220"/>
                                     </Border>
                                     <TextBlock Text="{Binding Row.PackDescription}" FontStyle="Italic" IsVisible="{Binding Row.PackDescription, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                                    <SelectableTextBlock Text="{Binding Row.Detail}" FontSize="13" Foreground="{DynamicResource CardTextSubBrush}" TextWrapping="Wrap"/>
+                                    <SelectableTextBlock IsVisible="{Binding !Row.HasReviewFiles}" Text="{Binding Row.Detail}" FontSize="13" Foreground="{DynamicResource CardTextSubBrush}" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <Button Classes="chartDetails" Grid.ColumnSpan="2"
                                         IsVisible="{Binding $parent[UserControl].((vm:ManagementViewModel)DataContext).CanShowDetails}"
                                         Command="{Binding $parent[UserControl].((vm:ManagementViewModel)DataContext).ShowChartCommand}"
                                         CommandParameter="{Binding Row}" AutomationProperties.Name="{Binding Row.Title}"/>
+                                <ContentControl Grid.Row="1" Grid.ColumnSpan="2" Margin="0,16,0,0" IsVisible="{Binding Row.HasReviewFiles}"
+                                                Content="{Binding Row.ReviewTracks}" HorizontalContentAlignment="Stretch">
+                                    <ContentControl.ContentTemplate>
+                                        <DataTemplate>
+                                            <views:PackReviewFiles DataContext="{Binding $parent[views:ManagementView].((vm:ManagementViewModel)DataContext)}"/>
+                                        </DataTemplate>
+                                    </ContentControl.ContentTemplate>
+                                </ContentControl>
                                 <CheckBox Grid.Column="1" Classes="remember" VerticalAlignment="Center" IsChecked="{Binding Selected, Mode=OneWay}"
                                           IsVisible="{Binding $parent[UserControl].((vm:ManagementViewModel)DataContext).Selecting}"
                                           Command="{Binding $parent[UserControl].((vm:ManagementViewModel)DataContext).ToggleSelectionCommand}"

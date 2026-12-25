@@ -11,6 +11,7 @@
              x:DataType="vm:ModManagerViewModel"
              DragDrop.AllowDrop="True">
     <UserControl.Resources>
+        <StreamGeometry x:Key="ModUpgradeGlyph">M3 3H21 M12 21V8 M5.5 14.5L12 8L18.5 14.5</StreamGeometry>
         <!-- 纯图标按钮主题 (无边距、无背景，强隔离) -->
         <ControlTheme x:Key="RobustPlainIconBtn" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
@@ -152,6 +153,18 @@
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
+        <Style Selector="Button.ModInstall TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+            <Setter Property="Padding" Value="0,3,0,0"/>
+        </Style>
+        <Style Selector="Button.ModInstall Path.Upgrade">
+            <Setter Property="Width" Value="14"/>
+            <Setter Property="Height" Value="14"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Stroke" Value="{DynamicResource ThemeAccentBrush}"/>
+            <Setter Property="Data" Value="{StaticResource ModUpgradeGlyph}"/>
+        </Style>
         <Style Selector="Button.ModInstall.Installed">
             <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource CardTextSubBrush}"/>
@@ -159,6 +172,13 @@
         <Style Selector="Button.ModInstall:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource NavPressedBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}"/>
+        </Style>
+        <Style Selector="Button.ModSwitch:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+        </Style>
+        <Style Selector="Button.ModSwitch:disabled Border.SwitchTrack">
+            <Setter Property="Opacity" Value="0.65"/>
         </Style>
         <Style Selector="Border.SwitchTrack">
             <Setter Property="Background" Value="{DynamicResource ControlBorderBrush}"/>
@@ -422,7 +442,9 @@
                                                                     Click="OnDownloadClick" Tag="{Binding}"
                                                                     ToolTip.Tip="{Binding [Str_186], Source={x:Static i18n:I18nService.Instance}}">
                                                                 <StackPanel Orientation="Horizontal" Spacing="7">
-                                                                    <Path Classes="ActionGlyph" Data="{StaticResource ActionImport}"/>
+                                                                    <Path Classes="ActionGlyph" Data="{StaticResource ActionImport}" VerticalAlignment="Center"
+                                                                          IsVisible="{Binding !DownloadListHasUpdate}"/>
+                                                                    <Path Classes="ActionGlyph Upgrade" IsVisible="{Binding DownloadListHasUpdate}"/>
                                                                     <TextBlock IsVisible="{Binding IsNotLocallyInstalled}" Text="{Binding [Str_171], Source={x:Static i18n:I18nService.Instance}}"/>
                                                                     <TextBlock IsVisible="{Binding DownloadListIsUpToDate}" Text="{Binding [Mod_Redownload], Source={x:Static i18n:I18nService.Instance}}"/>
                                                                     <TextBlock IsVisible="{Binding DownloadListHasUpdate}" Text="{Binding [Mod_Update], Source={x:Static i18n:I18nService.Instance}}"/>
@@ -432,15 +454,21 @@
                                                                     Command="{Binding $parent[UserControl].((vm:ModManagerViewModel)DataContext).UpdateModCommand}"
                                                                     CommandParameter="{Binding}" ToolTip.Tip="{Binding UpdateAvailableText}"
                                                                     AutomationProperties.Name="{Binding UpdateAvailableText}">
-                                                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                                                    <PathIcon Width="14" Height="14" VerticalAlignment="Center" Data="{StaticResource RefreshGlyph}"/>
-                                                                    <TextBlock Text="{Binding [Mod_Update], Source={x:Static i18n:I18nService.Instance}}"/>
-                                                                    <TextBlock Text="{Binding RemoteVersionText}" MaxWidth="88" TextTrimming="CharacterEllipsis"/>
+                                                                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                                                                    <Path Classes="ActionGlyph Upgrade"/>
+                                                                    <TextBlock MaxWidth="138" TextTrimming="CharacterEllipsis">
+                                                                        <TextBlock.Text>
+                                                                            <MultiBinding StringFormat="{}{0} {1}">
+                                                                                <Binding Path="[Mod_Update]" Source="{x:Static i18n:I18nService.Instance}"/>
+                                                                                <Binding Path="RemoteVersionText"/>
+                                                                            </MultiBinding>
+                                                                        </TextBlock.Text>
+                                                                    </TextBlock>
                                                                 </StackPanel>
                                                             </Button>
                                                         </StackPanel>
                                                         <!-- 开关只反映文件操作后的实际状态。 -->
-                                                        <Button Classes="ModAction" IsEnabled="{Binding !IsDownloading}" Width="48"
+                                                        <Button Classes="ModAction ModSwitch" IsEnabled="{Binding !IsDownloading}" Width="48"
                                                                 Command="{Binding $parent[UserControl].((vm:ModManagerViewModel)DataContext).ToggleModCommand}"
                                                                 CommandParameter="{Binding}" ToolTip.Tip="{Binding [Str_188], Source={x:Static i18n:I18nService.Instance}}"
                                                                 AutomationProperties.Name="{Binding [Str_188], Source={x:Static i18n:I18nService.Instance}}">

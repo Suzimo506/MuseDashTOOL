@@ -19,6 +19,9 @@ internal static class Bootstrapper
         _ = ListenForDeepLinkPipeAsync(DeepLinkPipeCts.Token);
     }
 
+    internal static void StartModUpdateListener() =>
+        _ = BetterMdUpdatePipe.ListenAsync(DeepLinkPipeCts.Token);
+
     internal static void StopDeepLinkPipeServer()
     {
         DeepLinkPipeCts.Cancel();

@@ -16,6 +16,7 @@ namespace MdModManager.ViewModels;
 public partial class SettingsViewModel : ObservableObject
 {
     private readonly IConfigService _configService;
+    private readonly IModCatalogService _modCatalog;
     private static readonly SemaphoreSlim CustomChartInstallerLock = new(1, 1);
 
     public bool IsEnglish => _configService.Config.Language == "en-US";
@@ -76,9 +77,11 @@ public partial class SettingsViewModel : ObservableObject
 
     public MelonLoaderViewModel MelonLoaderVm { get; }
 
-    public SettingsViewModel(IConfigService configService, MelonLoaderViewModel melonLoaderVm, INotificationService? notificationService = null)
+    public SettingsViewModel(IConfigService configService, MelonLoaderViewModel melonLoaderVm,
+        IModCatalogService modCatalog, INotificationService? notificationService = null)
     {
         _configService = configService;
+        _modCatalog = modCatalog;
         MelonLoaderVm = melonLoaderVm;
         MelonLoaderVm.OneClickInstallRequested += OnOneClickInstallRequested;
         _notificationService = notificationService ?? CommunityToolkit.Mvvm.DependencyInjection.Ioc.Default.GetService<INotificationService>();
@@ -581,11 +584,20 @@ public partial class SettingsViewModel : ObservableObject
                     notification.ProgressValue=progress;
                 }
                 using var timeout=new CancellationTokenSource(TimeSpan.FromMinutes(20));
-                var release=await ClientDownloads.ManifestAsync(timeout.Token);
-                ClientFile FileFor(string kind) => release.Setup.Single(file=>file.Kind==kind);
-                if (!env.HasRuntime) await DotNetRuntimeInstaller.EnsureInstalledAsync(FileFor("runtime"),Report);
-                if (loader) await InstallComponentAsync(FileFor("melonloader"),gamePath,Report,timeout.Token);
-                if (mod) await InstallComponentAsync(FileFor("bettermd"),gamePath,Report,timeout.Token);
+                if (!env.HasRuntime || loader)
+                {
+                    var release=await ClientDownloads.ManifestAsync(timeout.Token);
+                    ClientFile FileFor(string kind) => release.Setup.Single(file=>file.Kind==kind);
+                    if (!env.HasRuntime) await DotNetRuntimeInstaller.EnsureInstalledAsync(FileFor("runtime"),Report);
+                    if (loader) await InstallLoaderAsync(release,gamePath,Report,timeout.Token);
+                }
+                if (mod)
+                {
+                    Report(I18nService.Instance["BetterMD_Updating"], 0);
+                    await BetterMdUpdate.InstallMissingAsync(path, _modCatalog, () => CheckInstallPath(gamePath),
+                        version => Report($"正在下载 BetterMD {version}…", 0), timeout.Token);
+                    Report("BetterMD 已安装", 100);
+                }
                 if (gamePath != _configService.Config.GamePath) return;
                 var result = await Task.Run(() => CustomChartEnvironment.Inspect(gamePath));
                 if (!result.LoaderReady || !result.HasRuntime || (mod && !result.HasBetterMd))
@@ -631,26 +643,43 @@ public partial class SettingsViewModel : ObservableObject
             throw new InvalidOperationException("请先关闭 Muse Dash，再重试安装。");
     }
 
-    private async Task InstallComponentAsync(ClientFile file,string gamePath,Action<string,double> report,CancellationToken ct)
+    private void CheckInstallPath(string gamePath)
     {
-        string name = file.Kind=="melonloader" ? "MelonLoader" : "BetterMD";
+        if (gamePath!=_configService.Config.GamePath || !new GamePathService().IsValidGamePath(gamePath))
+            throw new InvalidOperationException("游戏目录已变化，请重新安装。");
+        EnsureGameClosed();
+    }
+
+    private async Task InstallLoaderAsync(ClientRelease release,string gamePath,Action<string,double> report,CancellationToken ct)
+    {
+        var files = CustomChartPackage.LoaderFiles(release,CustomChartEnvironment.Inspect(gamePath)).ToArray();
+        if (files.Length==0) return;
         var folder=Directory.CreateTempSubdirectory("MuseDashTOOL-setup-");
-        var archive=Path.Combine(folder.FullName,"component.zip");
+        var archives = new List<(string Path,string Hash)>();
         try
         {
-            await ClientDownloads.DownloadAsync(file,archive,p=>report($"正在下载 {name} {file.Version}… {p:F0}%",p),ct);
-            report($"正在校验并安装 {name}",100);
+            long total = files.Sum(f=>f.Size), done = 0;
+            foreach (var file in files)
+            {
+                var archive = Path.Combine(folder.FullName,$"component-{archives.Count}.zip");
+                archives.Add((archive,file.Hash));
+                await ClientDownloads.DownloadAsync(file,archive,p =>
+                {
+                    var progress=(done*100+p*file.Size)/total;
+                    report($"正在准备 MelonLoader {file.Version}… {progress:F0}%",progress);
+                },ct);
+                done += file.Size;
+            }
+            report("正在校验并安装 MelonLoader",100);
             await Task.Run(() =>
             {
-                if (gamePath!=_configService.Config.GamePath || !new GamePathService().IsValidGamePath(gamePath))
-                    throw new InvalidOperationException("游戏目录已变化，请重新安装。");
-                EnsureGameClosed();
-                CustomChartPackage.Install(archive,gamePath,CustomChartEnvironment.Inspect(gamePath),file.Kind,file.Hash);
+                CheckInstallPath(gamePath);
+                CustomChartPackage.Install(archives,gamePath,CustomChartEnvironment.Inspect(gamePath),"melonloader");
             },ct);
         }
         finally
         {
-            try { File.Delete(archive);folder.Delete(); }
+            try { foreach (var archive in archives) File.Delete(archive.Path); folder.Delete(); }
             catch (Exception ex) { RuntimeLog.Write("SettingsViewModel",ex.Message); }
         }
     }

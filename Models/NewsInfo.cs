@@ -5,6 +5,22 @@ namespace MdModManager.Models;
 // 欢迎页新闻数据
 public class NewsInfo
 {
+    [JsonPropertyName("items")]
+    public NewsInfo[]? Items { get; set; }
+
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = "";
+
+    [JsonPropertyName("notice")]
+    public bool Notice { get; set; }
+
+    [JsonPropertyName("created")]
+    public double? Created { get; set; }
+
+    [JsonIgnore]
+    public string PublishedAt => Created is double time
+        ? DateTimeOffset.FromUnixTimeSeconds((long)time).ToLocalTime().ToString("yyyy-MM-dd HH:mm") : "";
+
     [JsonPropertyName("revision")]
     public int Revision { get; set; } = -1;
 

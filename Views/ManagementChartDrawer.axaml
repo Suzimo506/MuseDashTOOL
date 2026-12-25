@@ -65,8 +65,17 @@
                                                IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                     <Border Height="1" Background="{DynamicResource ShellDividerBrush}"/>
                                     <TextBlock FontWeight="SemiBold" Text="{Binding [Pack_Songs], Source={x:Static svc:I18nService.Instance}}"/>
-                                    <SelectableTextBlock Text="{Binding ReviewList}" TextWrapping="Wrap" LineHeight="24"
-                                                         IsVisible="{Binding ReviewList, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                    <StackPanel DataContext="{Binding $parent[views:ManagementChartDrawer].((vm:ManagementViewModel)DataContext)}"
+                                                x:DataType="vm:ManagementViewModel" IsVisible="{Binding PackReviews}" Spacing="8">
+                                        <SelectableTextBlock Text="{Binding ChartRow.Detail}" TextWrapping="Wrap" LineHeight="24"
+                                                             IsVisible="{Binding !ChartRow.HasReviewFiles}"/>
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Foreground="{DynamicResource SvgIconBrush}"/>
+                                            <Button Grid.Column="1" Classes="UploadAction" IsVisible="{Binding DownloadReviewCommand.IsRunning}"
+                                                    Command="{Binding DownloadReviewCancelCommand}" Content="{Binding [Draft_Cancel], Source={x:Static svc:I18nService.Instance}}"/>
+                                        </Grid>
+                                        <views:PackReviewFiles IsVisible="{Binding ChartRow.HasReviewFiles}"/>
+                                    </StackPanel>
                                     <ItemsControl ItemsSource="{Binding Tracks}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:ManagedPackTrack">

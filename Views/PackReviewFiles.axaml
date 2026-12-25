@@ -1,0 +1,36 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MdModManager.ViewModels" xmlns:svc="using:MdModManager.Services"
+             x:Class="MdModManager.Views.PackReviewFiles" x:DataType="vm:ManagementViewModel">
+    <StackPanel Spacing="6">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,0,0,4">
+            <TextBlock Text="{Binding ReviewPack.ReviewSummary}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" Classes="UploadAction" Command="{Binding DownloadReviewCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <PathIcon Width="15" Height="15" Foreground="{DynamicResource SvgIconBrush}"
+                              Data="M9,1 H11 V11 L15,7 L16.4,8.4 L10,14.8 L3.6,8.4 L5,7 L9,11 Z M2,14 H4 V17 H16 V14 H18 V19 H2 Z"/>
+                    <TextBlock Text="{Binding [Manage_reviewAll], Source={x:Static svc:I18nService.Instance}}" Foreground="{DynamicResource SvgIconBrush}"/>
+                </StackPanel>
+            </Button>
+        </Grid>
+        <ItemsControl ItemsSource="{Binding ReviewPack.ReviewTracks}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ReviewTrack">
+                    <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ShellDividerBrush}" Padding="0,9">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                            <TextBlock Text="{Binding Number, StringFormat='{}{0:00}'}" FontWeight="Bold" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource SvgIconBrush}" MinWidth="22"/>
+                            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                <SelectableTextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <SelectableTextBlock Text="{Binding Info}" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource CardTextSubBrush}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="{Binding FileSize}" Classes="Sub" VerticalAlignment="Center"/>
+                            <Button Grid.Column="3" Classes="UploadAction" MinWidth="76" VerticalAlignment="Center"
+                                    IsEnabled="{Binding Available}" Content="{Binding Label}" CommandParameter="{Binding}"
+                                    Command="{Binding $parent[UserControl].((vm:ManagementViewModel)DataContext).DownloadReviewCommand}"/>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

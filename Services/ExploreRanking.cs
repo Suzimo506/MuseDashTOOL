@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using MdModManager.Models;
@@ -9,24 +10,67 @@ namespace MdModManager.Services;
 
 internal static partial class TimingZoneService
 {
-    private static readonly PublicCache<byte[]> ExploreCache = new(TimeSpan.FromMinutes(5));
+    private sealed record ExplorePayload(byte[] Response, byte[]? Catalog);
+    private static readonly PublicCache<ExplorePayload> ExploreCache = new(TimeSpan.FromMinutes(5));
     private static long _boardExpires;
     private sealed record Index(int Version, List<TimingZoneChart> Charts, long[] Weekly, bool TransfersEnabled,
-        bool CommunityEnabled, long[]? WeeklyLatest = null, long WeeklyNext = 0);
+        bool CommunityEnabled, long[]? WeeklyLatest = null, long WeeklyNext = 0, long[][]? Stats = null);
+
+    // Persist only the ordered public chart metadata. Its exact UTF-8 digest identifies the base.
+    private static async Task<ExplorePayload> DownloadExploreAsync()
+    {
+        var path = Path.Combine(CacheDir, "explore-v2.json");
+        byte[]? prior = null;
+        try
+        {
+            if (new FileInfo(path) is { Exists:true, Length: > 0 and < 33554432 })
+                prior = await File.ReadAllBytesAsync(path).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        var tag = prior == null ? "-" : Convert.ToHexStringLower(SHA256.HashData(prior));
+        using var request = new HttpRequestMessage(HttpMethod.Get, Api + "charts?delivery=cdn-v1&explore=1");
+        request.Headers.AcceptEncoding.ParseAdd("gzip");
+        request.Headers.Add("X-Explore-Base",tag);
+        using var response = await Http.SendAsync(request).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        var bytes = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+        using var raw = new MemoryStream(bytes, writable:false);
+        using Stream stream = bytes is [0x1f,0x8b,..] ? new GZipStream(raw, CompressionMode.Decompress) : raw;
+        using var doc = JsonDocument.Parse(stream);
+        var root = doc.RootElement;
+        if (!root.TryGetProperty("catalog",out var digest)) return new(bytes,null); // legacy server
+        var from = root.GetProperty("base").GetString();
+        if (from != "" && (prior == null || from != tag)) throw new InvalidDataException();
+        if (prior != null && digest.GetString() == tag) return new(bytes,prior);
+        using var previous = from == "" ? null : JsonDocument.Parse(prior!);
+        var cards = previous?.RootElement.EnumerateArray().ToDictionary(c => c.GetProperty("chartUid").GetInt64()) ?? [];
+        foreach (var card in root.GetProperty("charts").EnumerateArray())
+            cards[card.GetProperty("chartUid").GetInt64()] = card;
+        using var buffer = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartArray();
+            foreach (var row in root.GetProperty("stats").EnumerateArray())
+            {
+                if (!cards.Remove(row[0].GetInt64(), out var card)) throw new InvalidDataException();
+                writer.WriteRawValue(card.GetRawText(), skipInputValidation:true);
+            }
+            writer.WriteEndArray();
+        }
+        var catalog = buffer.ToArray();
+        if (Convert.ToHexStringLower(SHA256.HashData(catalog)) != digest.GetString())
+            throw new InvalidDataException("Explore catalog mismatch");
+        CacheWrite(path, catalog);
+        return new(bytes,catalog);
+    }
 
     private static async Task<Index> FetchExploreIndexAsync(CancellationToken ct)
     {
         // 跨期时跳过五分钟的目录缓存，盲盒与探索页仍共用请求
         var expires = Volatile.Read(ref _boardExpires);
         var refresh = expires > 0 && DateTimeOffset.UtcNow.ToUnixTimeSeconds() >= expires;
-        var bytes = await ExploreCache.GetAsync(async () =>
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Get, Api + "charts?delivery=cdn-v1&explore=1");
-            request.Headers.AcceptEncoding.ParseAdd("gzip");
-            using var response = await Http.SendAsync(request).ConfigureAwait(false);
-            response.EnsureSuccessStatusCode();
-            return await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
-        }, ct, refresh);
+        var payload = await ExploreCache.GetAsync(DownloadExploreAsync, ct, refresh);
+        var bytes = payload.Response;
         return await Task.Run(() =>
         {
             using var raw = new MemoryStream(bytes, writable: false);
@@ -34,6 +78,19 @@ internal static partial class TimingZoneService
             var page = JsonSerializer.Deserialize<Index>(stream, JsonSerializerOptions.Web);
             if (page is not { Version: 1, Charts: not null, Weekly: not null })
                 throw new InvalidDataException("Missing explore index");
+            if (payload.Catalog != null)
+            {
+                var charts = JsonSerializer.Deserialize<List<TimingZoneChart>>(payload.Catalog,JsonSerializerOptions.Web);
+                if (charts == null || page.Stats == null || charts.Count != page.Stats.Length) throw new InvalidDataException();
+                for (int i = 0; i < charts.Count; i++)
+                {
+                    var row = page.Stats[i];
+                    if (row.Length != 3 || row[0] != charts[i].Uid) throw new InvalidDataException();
+                    charts[i].DownloadCount = row[1];
+                    charts[i].LikesCount = checked((int)row[2]);
+                }
+                page = page with { Charts = charts, Stats = null };
+            }
             Volatile.Write(ref _boardExpires, page.WeeklyNext);
             return page;
         }, ct);

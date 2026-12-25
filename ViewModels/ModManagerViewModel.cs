@@ -98,6 +98,15 @@ public partial class ModManagerViewModel : ObservableObject
     // 游戏运行时请求删除的 mod 文件路径集合，游戏关闭后执行实际删除
     private readonly HashSet<string> _pendingDeletePaths = new(StringComparer.OrdinalIgnoreCase);
 
+    internal bool UpdatingBetterMd { get; set; }
+    internal bool HasPendingBetterMdChange(string game) =>
+        _pendingDeletePaths.Contains(Path.Combine(game, "Mods", "BetterMD.dll")) ||
+        _allLocalMods.Concat(_allRemoteMods).Any(m => m.IsDownloading &&
+            m.FileName.Equals("BetterMD.dll", StringComparison.OrdinalIgnoreCase));
+
+    private bool UpdatingFromGame(string name) => UpdatingBetterMd &&
+        string.Equals(name, "BetterMD.dll", StringComparison.OrdinalIgnoreCase);
+
     public ModManagerViewModel(
         IModCatalogService catalogService,
         ILocalModService localModService,
@@ -508,6 +517,7 @@ public partial class ModManagerViewModel : ObservableObject
     [RelayCommand]
     private async Task ToggleModAsync(LocalMod mod)
     {
+        if (UpdatingFromGame(mod.FileName)) return;
         if (IsDownloadPage || mod.IsDownloading || string.IsNullOrEmpty(mod.FilePath)) return;
 
         try
@@ -529,6 +539,7 @@ public partial class ModManagerViewModel : ObservableObject
     [RelayCommand]
     private async Task DeleteModAsync(LocalMod mod)
     {
+        if (UpdatingFromGame(mod.FileName)) return;
         if (IsDownloadPage || mod.IsDownloading || string.IsNullOrEmpty(mod.FilePath)) return;
         try
         {
@@ -616,6 +627,7 @@ public partial class ModManagerViewModel : ObservableObject
     /// <param name="sourcePath">源文件路径</param>
     public async Task ImportModFileAsync(string sourcePath)
     {
+        if (UpdatingFromGame(Path.GetFileName(sourcePath))) return;
         try
         {
             var gamePath = _configService.Config.GamePath;
@@ -676,10 +688,9 @@ public partial class ModManagerViewModel : ObservableObject
 
     private async Task PerformDownloadAsync(ModInfo remoteInfo, bool isUpdate = false, LocalMod? localMod = null, bool fromProfile = false)
     {
-        if (!fromProfile) remoteInfo = ResolveLatestRemoteInfo(remoteInfo);
         var fileName = ResolveDownloadFileName(remoteInfo, "Mods");
 
-        if (string.IsNullOrEmpty(fileName)) return;
+        if (string.IsNullOrEmpty(fileName) || UpdatingFromGame(fileName)) return;
 
         if (!IsDotNet6Installed())
         {
@@ -706,21 +717,40 @@ public partial class ModManagerViewModel : ObservableObject
             localMod.IsDownloading = true; // 标记下载状态
         }
 
-        int modDependencyCount = 0;
-        int libDependencyCount = 0;
-
         try
         {
             using var client = HttpHelper.CreateOptimizedClient(TimeSpan.FromSeconds(30));
-            var visitedMods = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { fileName };
-            var visitedLibs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            modDependencyCount = await InstallModDependenciesAsync(remoteInfo, gamePath, gameRunning, client, visitedMods, visitedLibs);
-            libDependencyCount = await InstallLibDependenciesAsync(remoteInfo, gamePath, client, visitedLibs);
-            // 禁用中的 DLL 未被加载，原位更新以免暂存安装时重新启用。
-            bool stageMod = gameRunning && !(isUpdate && localMod?.IsDisabled == true);
-            await DownloadModFileAsync(remoteInfo, fileName, gamePath, stageMod, client, isUpdate, localMod);
-            ShowDownloadSuccess(isUpdate, stageMod, modDependencyCount, libDependencyCount);
+            var catalog = _allRemoteMods.Select(m => m.RemoteInfo).OfType<ModInfo>().ToList();
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    if (remoteInfo.Source == ModInfo.MirrorSource)
+                    {
+                        if (remoteInfo.SHA256.Length != 64) throw new ModCatalogChangedException();
+                        ModDelivery.Reference("Mods/" + fileName, remoteInfo.SHA256);
+                    }
+                    var visitedMods = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { fileName };
+                    var visitedLibs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    int modCount = await InstallModDependenciesAsync(remoteInfo, gamePath, gameRunning, client, visitedMods, visitedLibs, catalog);
+                    int libCount = await InstallLibDependenciesAsync(remoteInfo, gamePath, client, visitedLibs);
+                    bool stageMod = gameRunning && !(isUpdate && localMod?.IsDisabled == true);
+                    await DownloadModFileAsync(remoteInfo, fileName, gamePath, stageMod, client, isUpdate, localMod);
+                    ShowDownloadSuccess(isUpdate, stageMod, modCount, libCount);
+                    break;
+                }
+                catch (ModCatalogChangedException) when (attempt == 0 && !fromProfile && remoteInfo.Source == ModInfo.MirrorSource)
+                {
+                    // 发布新版后旧授权可能已失效。只能重新匹配同名、同作者、同文件的模组。
+                    catalog = await _catalogService.GetModsAsync(requireOnline: true);
+                    var current = catalog.SingleOrDefault(m => m.FileName.Equals(fileName, StringComparison.OrdinalIgnoreCase)
+                        && m.Name == remoteInfo.Name && m.Author == remoteInfo.Author && m.Source == ModInfo.MirrorSource);
+                    if (current == null || current.SHA256 == remoteInfo.SHA256 ||
+                        current.Deprecated == true && remoteInfo.Deprecated != true ||
+                        remoteInfo.SHA256.Length == 64 && !LocalMod.IsNewer(current.Version, remoteInfo.Version)) throw;
+                    remoteInfo = current;
+                }
+            }
             if (fromProfile || IsDownloadPage) _ = RefreshUpdateBadgeAsync();
         }
         catch (Exception ex)
@@ -747,39 +777,26 @@ public partial class ModManagerViewModel : ObservableObject
         }
     }
 
-    private ModInfo ResolveLatestRemoteInfo(ModInfo remoteInfo)
-    {
-        var fileName = ResolveDownloadFileName(remoteInfo, "Mods");
-        var latest = _allRemoteMods
-            .Select(m => m.RemoteInfo)
-            .Where(m => m != null)
-            .Cast<ModInfo>()
-            .FirstOrDefault(r =>
-                r.Name.Equals(remoteInfo.Name, StringComparison.OrdinalIgnoreCase) ||
-                ResolveDownloadFileName(r, "Mods").Equals(fileName, StringComparison.OrdinalIgnoreCase));
-
-        return latest ?? remoteInfo;
-    }
-
     private async Task<int> InstallModDependenciesAsync(
         ModInfo remoteInfo,
         string gamePath,
         bool gameRunning,
         HttpClient client,
         HashSet<string> visitedMods,
-        HashSet<string> visitedLibs)
+        HashSet<string> visitedLibs,
+        IReadOnlyList<ModInfo> catalog)
     {
         int installedCount = 0;
 
         foreach (var dependencyName in remoteInfo.DependentMods.Where(d => !string.IsNullOrWhiteSpace(d)).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            var dependencyInfo = ResolveModDependency(dependencyName);
+            var dependencyInfo = ResolveModDependency(dependencyName, catalog);
             var dependencyFileName = ResolveDownloadFileName(dependencyInfo, "Mods");
             if (string.IsNullOrEmpty(dependencyFileName)) continue;
 
             if (!visitedMods.Add(dependencyFileName)) continue;
 
-            installedCount += await InstallModDependenciesAsync(dependencyInfo, gamePath, gameRunning, client, visitedMods, visitedLibs);
+            installedCount += await InstallModDependenciesAsync(dependencyInfo, gamePath, gameRunning, client, visitedMods, visitedLibs, catalog);
             installedCount += await InstallLibDependenciesAsync(dependencyInfo, gamePath, client, visitedLibs);
 
             if (IsModDependencySatisfied(dependencyInfo, dependencyFileName)) continue;
@@ -824,35 +841,23 @@ public partial class ModManagerViewModel : ObservableObject
         LocalMod? localMod)
     {
         var downloadUrl = BuildDownloadUrl(remoteInfo, fileName, "Mods");
-        long? count = null;
         var targetPath = gameRunning
             ? System.IO.Path.Combine(_stagingService.GetStagingPath(gamePath),
                 isUpdate && localMod != null ? localMod.FileName : fileName)
             : System.IO.Path.Combine(gamePath, "Mods", fileName);
 
         if (isUpdate && localMod != null && !string.IsNullOrEmpty(localMod.FilePath) && !gameRunning)
-        {
-            // 保留自定义文件名和 .disabled 后缀；下载成功后再替换旧版。
             targetPath = localMod.FilePath;
-            var temporaryPath = targetPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try
-            {
-                count = await DownloadFileAsync(client, downloadUrl, temporaryPath);
-                File.Move(temporaryPath, targetPath, overwrite: true);
-            }
-            finally
-            {
-                if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
-            }
-        }
-        else
-        {
-            count = await DownloadFileAsync(client, downloadUrl, targetPath);
-            if (gameRunning) _stagingService.Refresh(gamePath);
-        }
+        var count = await DownloadFileAsync(client, downloadUrl, targetPath);
+        if (gameRunning) _stagingService.Refresh(gamePath);
 
         foreach (var card in _allRemoteMods.Where(m => string.Equals(m.FileName, fileName, StringComparison.OrdinalIgnoreCase)))
         {
+            if (card.RemoteInfo?.SHA256 != remoteInfo.SHA256)
+            {
+                card.RemoteInfo = remoteInfo;
+                card.Version = remoteInfo.Version;
+            }
             if (count.HasValue) card.SetDownloadCount(count.Value);
             card.LocalInstalledVersion = remoteInfo.Version;
             card.IsStaged = gameRunning;
@@ -868,21 +873,13 @@ public partial class ModManagerViewModel : ObservableObject
 
     private static async Task<long?> DownloadFileAsync(HttpClient client, string downloadUrl, string targetPath)
     {
-        long? count = null;
-        var bytes = await ModDelivery.GetAsync(client, downloadUrl, onVerifiedCount: value => count = value);
-        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(targetPath)!);
-        await System.IO.File.WriteAllBytesAsync(targetPath, bytes);
-        return count;
+        return await ModDelivery.InstallAsync(client, downloadUrl, targetPath);
     }
 
-    private ModInfo ResolveModDependency(string dependency)
+    private static ModInfo ResolveModDependency(string dependency, IReadOnlyList<ModInfo> remoteMods)
     {
         var dependencyFileName = EnsureDllFileName(ResolveDependencyFileName(dependency, "Mods"));
         var dependencyName = System.IO.Path.GetFileNameWithoutExtension(dependencyFileName);
-        var remoteMods = _allRemoteMods
-            .Select(m => m.RemoteInfo)
-            .Where(m => m != null)
-            .Cast<ModInfo>();
 
         var match = remoteMods.FirstOrDefault(r =>
             r.Name.Equals(dependency, StringComparison.OrdinalIgnoreCase) ||

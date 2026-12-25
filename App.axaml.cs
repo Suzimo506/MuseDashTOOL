@@ -64,6 +64,7 @@ public partial class App : Application
                 if (!mainWindow.IsVisible) return;
 
                 RuntimeLog.Write("App", "主窗口已打开，开始后台初始化。");
+                Bootstrapper.StartModUpdateListener();
                 TimingUploadPage.StartSharing();
                 usage = new EditorUsage(editor: false);
                 _ = InitializeMainWindowAsync(mainWindow);
