@@ -9,6 +9,11 @@ using System.Text.Json;
 
 namespace MdModManager.Services;
 
+internal sealed class MailRetryException(string message, TimeSpan delay) : InvalidOperationException(message)
+{
+    public int Seconds { get; } = (int)Math.Clamp(Math.Ceiling(delay.TotalSeconds), 1, 86400);
+}
+
 internal static class TimingUploadPage
 {
     private static readonly Lock Gate = new();
@@ -409,8 +414,11 @@ internal static class TimingUploadPage
             if (result.StatusCode != (mdm == null ? HttpStatusCode.OK : HttpStatusCode.Created))
             {
                 using var error = JsonDocument.Parse(data);
-                throw new InvalidOperationException(error.RootElement.TryGetProperty("error", out var message)
-                    ? message.GetString() : $"请求失败（{(int)result.StatusCode}）");
+                var reason = error.RootElement.TryGetProperty("error", out var message)
+                    ? message.GetString() ?? I18nService.Instance["HubX_Error"] : $"请求失败（{(int)result.StatusCode}）";
+                if (route == "mail/send" && result.Headers.RetryAfter?.Delta is { } delay)
+                    throw new MailRetryException(reason, delay);
+                throw new InvalidOperationException(reason);
             }
             if (mdm != null)
             {

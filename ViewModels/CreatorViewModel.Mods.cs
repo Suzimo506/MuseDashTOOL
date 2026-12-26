@@ -60,7 +60,11 @@ public sealed partial class CreatorViewModel
         if (!ModsSelected || _disposed || !Public && session != TimingUploadPage.SessionVersion) return;
         _modSession = session;
         var mods = data.GetProperty("works").Deserialize<ModAsset[]>(JsonSerializerOptions.Web) ?? [];
-        SharedMods = Managing ? mods : mods.Where(m => !m.Withdrawn).ToArray();
+        // An approved mod can still carry a private update or intro review.
+        SharedMods = Managing && !Public ? mods : mods
+            .Where(m => m.Published)
+            .Select(m => m with { Id = null, Revision = null, Reason = null })
+            .ToArray();
     }
 
     private bool OwnsMod(ModAsset item) => !_disposed && Managing && !Public && Login.Ready && ModsSelected &&

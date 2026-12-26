@@ -30,7 +30,7 @@ internal static partial class TimingZoneService
     internal sealed record AssetPage(List<TimingZoneChart> Charts, int Page, int TotalPages, int Total,
         int Published, long Downloads, long Likes, long? Registered, bool CanUploadStandard, Ratings? Ratings,
         int Following = 0, int Followers = 0, long? EditorSeconds = null, string? Profile = null,
-        string? Name = null, string? Portrait = null, long[]? PackUids = null, long AccountUid = 0, string? Banner = null,
+        string? Name = null, string? Portrait = null, long[]? PackUids = null, long? AccountUid = null, string? Banner = null,
         string? Signature = null, ProfileVisibility? Visibility = null);
 
     internal static async Task<AssetPage> AssetsAsync(int page, string query, string sort, CancellationToken ct)

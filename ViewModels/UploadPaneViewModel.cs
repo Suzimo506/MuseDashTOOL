@@ -285,7 +285,13 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SendCommand))]
     private int _seconds;
 
-    public string SendLabel => Seconds > 0 ? $"{Seconds}s" : I18nService.Instance["UploadAuth_Send"];
+    public string SendLabel => Seconds switch
+    {
+        >= 3600 => $"{Seconds / 3600}:{Seconds / 60 % 60:00}:{Seconds % 60:00}",
+        > 60 => $"{Seconds / 60}:{Seconds % 60:00}",
+        > 0 => $"{Seconds}s",
+        _ => I18nService.Instance["UploadAuth_Send"]
+    };
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Ready), nameof(CanPick))]
     private bool _needsBinding;
     [ObservableProperty] private string _gameUid = "";
@@ -435,24 +441,55 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
     [RelayCommand(CanExecute = nameof(CanSend))]
     private Task SendAsync() => RunAsync(async () =>
     {
-        if (!IsVerification) return;
+        if (!IsVerification || !CanSend) return;
         string address = Email.Trim();
         if (!MailAddress.TryCreate(address, out var parsed) || parsed.Address != address)
             throw new InvalidOperationException(I18nService.Instance["UploadAuth_InvalidEmail"]);
-        await CheckPasswordSupportAsync();
-        var data = await TimingUploadPage.MailAsync("send", new { email = address }, _lifetime.Token);
-        _ticket = data.GetProperty("ticket").GetString();
-        Code = "";
-        AccountStatus = I18nService.Instance["UploadAuth_Sent"];
-        _ = CountdownAsync();
-    });
-
-    private async Task CountdownAsync()
-    {
+        var delay = 10;
         try
         {
-            for (Seconds = 60; Seconds > 0; Seconds--)
-                await Task.Delay(1000, _lifetime.Token);
+            await CheckPasswordSupportAsync();
+            var data = await TimingUploadPage.MailAsync("send", new { email = address }, _lifetime.Token);
+            delay = 60;
+            if (_disposed || !IsVerification || !string.Equals(Email.Trim(), address, StringComparison.OrdinalIgnoreCase))
+                return;
+            var reused = data.TryGetProperty("reused", out var retry) && retry.ValueKind == JsonValueKind.True;
+            var validFor = data.TryGetProperty("expiresIn", out var ttl) && ttl.TryGetInt32(out var seconds)
+                ? Math.Clamp(seconds, 1, 300) : 300;
+            _ticket = data.GetProperty("ticket").GetString();
+            if (!reused) Code = "";
+            var resources = I18nService.Instance;
+            var hint = parsed.Host.Equals("qq.com", StringComparison.OrdinalIgnoreCase)
+                ? "UploadAuth_CheckQQ" : "UploadAuth_CheckSpam";
+            AccountStatus = string.Format(resources[reused ? "UploadAuth_Resent" : "UploadAuth_Sent"],
+                DateTime.Now.AddSeconds(validFor).ToString("HH:mm:ss")) + "\n" + resources[hint];
+        }
+        catch (MailRetryException ex)
+        {
+            delay = ex.Seconds;
+            throw;
+        }
+        finally
+        {
+            if (!_disposed) _ = CountdownAsync(delay, address);
+        }
+    });
+
+    private async Task CountdownAsync(int delay, string address)
+    {
+        var started = Environment.TickCount64;
+        var ct = _lifetime.Token;
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                // A long quota wait for one address must not lock out a different mailbox.
+                var wait = delay > 60 && !string.Equals(Email.Trim(), address, StringComparison.OrdinalIgnoreCase)
+                    ? 10 : delay;
+                Seconds = (int)Math.Max(0, wait - (Environment.TickCount64 - started) / 1000);
+                if (Seconds == 0) return;
+                await Task.Delay(1000, ct);
+            }
         }
         catch (OperationCanceledException) { }
     }

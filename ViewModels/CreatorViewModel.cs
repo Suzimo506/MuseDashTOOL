@@ -432,17 +432,18 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
         Portrait = result.Profile is { Length: 32 } profile ? new AvatarRef(profile, 0, result.Portrait) : null;
         Banner = Portrait != null && result.Banner is { Length: > 0 } version
             ? new ProfileBanner(Portrait.ChartId, version) { IsOwner = !Public } : null;
-        AccountUidText = result.AccountUid > 0 ? $"UID {result.AccountUid}" : "";
+        bool hasUid = result.AccountUid is >= 0;
+        AccountUidText = hasUid ? $"UID {result.AccountUid}" : "";
         Signature = result.Signature ?? "";
         _packIds = result.PackUids ?? [];
         _editorSeconds = result.EditorSeconds ?? 0;
         ApplyVisibility(Public
-            ? new TimingZoneService.ProfileVisibility(result.EditorSeconds.HasValue, result.AccountUid > 0)
+            ? new TimingZoneService.ProfileVisibility(result.EditorSeconds.HasValue, hasUid)
             : result.Visibility);
         if (!Public && result.Visibility == null)
         {
             // Older servers show usage only to the owner and expose the account number.
-            UidShared = result.AccountUid > 0;
+            UidShared = hasUid;
             VisibilityError = L("VisibilityUnavailable");
         }
         OnPropertyChanged(nameof(EditorTime));

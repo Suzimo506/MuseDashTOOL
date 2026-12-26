@@ -30,9 +30,9 @@ public sealed partial class CreatorViewModel
     [ObservableProperty, NotifyPropertyChangedFor(nameof(PackHistoryLabel), nameof(HasPackHistory),
         nameof(PackApplications), nameof(HasReviewPages), nameof(ReviewPageLabel), nameof(ReviewPrev), nameof(ReviewNext), nameof(HasPublishedPacks))]
     private PackReviewPage? _reviewPage;
-    public bool HasPackHistory => ReviewPage?.Reviews.Length > 0;
+    public bool HasPackHistory => PackApplications.Length > 0;
     public bool HasPublishedPacks => ReviewPage?.PackUids.Length > 0;
-    public PackApplication[] PackApplications => ReviewPage?.Reviews ?? [];
+    public PackApplication[] PackApplications => Managing && !Public ? ReviewPage?.Reviews ?? [] : [];
     public string PackHistoryLabel => ReviewPage is { Pending: > 0 } page
         ? string.Format(PackText("WaitingCount"),page.Pending) : PackText("History");
     public bool HasReviewPages => ReviewPage?.Pages > 1;
