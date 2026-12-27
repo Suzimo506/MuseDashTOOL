@@ -440,12 +440,29 @@ internal static partial class TimingZoneService
         return page;
     }
 
+    internal sealed record RevisionBoard(int Slot, string Difficulty, string ChartHash, CommunityScore[] Scores, bool ScoresPending);
+    private sealed record RevisionPage(int Revision, RevisionBoard[] Boards);
+
+    internal static async Task<RevisionBoard[]> FetchRevisionAsync(string current, int revision, CancellationToken ct, bool refresh)
+    {
+        var url = $"{Api}charts?ranking={Uri.EscapeDataString(current)}&revision={revision}";
+        var data = (await PublicListAsync(ZoneList.Community,url,"boards",ct,refresh))
+            .Deserialize<RevisionPage>(JsonSerializerOptions.Web);
+        if (data?.Revision != revision || data.Boards is not { Length: <= 5 } boards ||
+            boards.Any(b => b is not { Slot: >= 1 and <= 5, ChartHash.Length: 32, Scores: not null } ||
+                !b.ChartHash.All(char.IsAsciiHexDigit) || string.IsNullOrWhiteSpace(b.Difficulty)) ||
+            boards.DistinctBy(b => b.Slot).Count() != boards.Length)
+            throw new InvalidDataException(I18nService.Instance["Zone_BadData"]);
+        return boards;
+    }
+
     private static DateTimeOffset _avatarBackoff;
 
     private static async Task<byte[]?> FetchAvatarAsync(AvatarRef avatar, string name, CancellationToken ct)
     {
         if (DateTimeOffset.UtcNow < _avatarBackoff) return null;
         var uri = $"{Api}cover/{Uri.EscapeDataString(avatar.ChartId)}?slot={avatar.Slot}&avatar={name}";
+        if (avatar.RankRevision > 0) uri += $"&revision={avatar.RankRevision}";
         using var response = await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct);
         if (response.StatusCode == HttpStatusCode.TooManyRequests)
             _avatarBackoff = DateTimeOffset.UtcNow + (response.Headers.RetryAfter?.Delta ?? TimeSpan.FromMinutes(1));

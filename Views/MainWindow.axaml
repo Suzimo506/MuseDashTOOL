@@ -183,6 +183,7 @@
         </Style>
         <Style Selector="Button.Section">
             <Setter Property="Height" Value="38"/>
+            <Setter Property="ClipToBounds" Value="False"/>
             <Setter Property="Padding" Value="18,0"/>
             <Setter Property="FontSize" Value="15"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -191,14 +192,18 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Border Name="Tab" CornerRadius="11" Background="{TemplateBinding Background}">
-                        <Border.Transitions>
-                            <Transitions><BrushTransition Property="Background" Duration="0:0:0.16"/></Transitions>
-                        </Border.Transitions>
+                    <Panel ClipToBounds="False">
+                        <Border CornerRadius="11" Background="{TemplateBinding Background}">
+                            <Border.Transitions>
+                                <Transitions><BrushTransition Property="Background" Duration="0:0:0.16"/></Transitions>
+                            </Border.Transitions>
+                        </Border>
+                        <Border Name="Highlight" CornerRadius="11" Background="{DynamicResource SvgIconBrush}"
+                                IsHitTestVisible="False"/>
                         <ContentPresenter Content="{TemplateBinding Content}" Padding="{TemplateBinding Padding}"
                                           Foreground="{TemplateBinding Foreground}"
                                           HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
-                    </Border>
+                    </Panel>
                 </ControlTemplate>
             </Setter>
         </Style>
@@ -207,8 +212,11 @@
             <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
         </Style>
         <Style Selector="Button.Section.active">
-            <Setter Property="Background" Value="{DynamicResource SvgIconBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource SvgIconContrastBrush}"/>
+        </Style>
+        <Style Selector="Button.Section:not(.active) /template/ Border#Highlight">
+            <Setter Property="IsVisible" Value="False"/>
         </Style>
         <Style Selector="Button.Section PathIcon">
             <Setter Property="Width" Value="17"/>
@@ -262,7 +270,7 @@
                             </Viewbox>
                         </StackPanel>
                     </Button>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="18,0,0,0" Spacing="6">
+                    <StackPanel x:Name="SectionTabs" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="18,0,0,0" Spacing="6">
                         <Button Classes="Section" Classes.active="{Binding IsHomeSection}" Command="{Binding NavigateHomeCommand}"
                                 AutomationProperties.Name="{Binding [Nav_Home], Source={x:Static i18n:I18nService.Instance}}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -746,9 +754,7 @@
                     <!-- 缩放和换页位移分别作用于两层，避免覆盖字体缩放。 -->
                     <Grid>
                         <Grid IsVisible="{Binding !#ProfileHost.IsVisible}">
-                            <ContentControl Name="PageHost" IsVisible="{Binding !Social.Open}" ClipToBounds="False" Margin="3,4,4,4" Content="{Binding CurrentPage}">
-                                <ContentControl.RenderTransform><TranslateTransform/></ContentControl.RenderTransform>
-                            </ContentControl>
+                            <ContentControl Name="PageHost" IsVisible="{Binding !Social.Open}" ClipToBounds="False" Margin="3,4,4,4" Content="{Binding CurrentPage}"/>
                             <views:SocialPanel DataContext="{Binding Social}" Margin="3,4,4,4"/>
                         </Grid>
                         <ContentControl x:Name="ProfileHost" IsVisible="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
@@ -758,6 +764,8 @@
             </Border>
         </Grid>
 
+        <!-- Empty visual for priming the compositor without moving any visible content. -->
+        <Border x:Name="MotionPrimer" Width="1" Height="1" IsHitTestVisible="False"/>
         <views:NoticePanel x:Name="NoticeHost" IsVisible="False"/>
 
         <!-- 全局通知气泡：叠加在最上层 -->

@@ -244,25 +244,17 @@
                                     <Image Source="{Binding ScenePreview}" Stretch="UniformToFill"/>
                                 </Border>
                             </Grid>
-                            <Grid ColumnDefinitions="*,114" ColumnSpacing="12">
-                                <StackPanel Grid.Column="0" Spacing="4">
-                                    <TextBlock Classes="minor" Text="{Binding [Draft_Title], Source={x:Static i18n:I18nService.Instance}}"/>
-                                    <TextBox Text="{Binding Title}" IsReadOnly="{Binding !Editing}" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" Spacing="4">
-                                    <TextBlock Classes="minor" Text="BPM"/>
-                                    <TextBox Text="{Binding Bpm}" IsReadOnly="{Binding !Editing}"/>
-                                </StackPanel>
+                            <Grid ColumnDefinitions="*,114" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4">
+                                <TextBlock Classes="minor" VerticalAlignment="Center" Text="{Binding [Draft_Title], Source={x:Static i18n:I18nService.Instance}}"/>
+                                <TextBlock Grid.Column="1" Classes="minor" VerticalAlignment="Center" Text="BPM"/>
+                                <TextBox Grid.Row="1" Text="{Binding Title}" IsReadOnly="{Binding !Editing}" VerticalContentAlignment="Center"/>
+                                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Bpm}" IsReadOnly="{Binding !Editing}" VerticalContentAlignment="Center"/>
                             </Grid>
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                                <StackPanel Grid.Column="0" Spacing="4">
-                                    <TextBlock Classes="minor" Text="{Binding [Draft_Artist], Source={x:Static i18n:I18nService.Instance}}"/>
-                                    <TextBox Text="{Binding Artist}" IsReadOnly="{Binding !Editing}" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" Spacing="4">
-                                    <TextBlock Classes="minor" Text="{Binding [Draft_Charter], Source={x:Static i18n:I18nService.Instance}}"/>
-                                    <TextBox Text="{Binding Charter}" IsReadOnly="{Binding !Editing}" />
-                                </StackPanel>
+                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4">
+                                <TextBlock Classes="minor" VerticalAlignment="Center" Text="{Binding [Draft_Artist], Source={x:Static i18n:I18nService.Instance}}"/>
+                                <TextBlock Grid.Column="1" Classes="minor" VerticalAlignment="Center" Text="{Binding [Draft_Charter], Source={x:Static i18n:I18nService.Instance}}"/>
+                                <TextBox Grid.Row="1" Text="{Binding Artist}" IsReadOnly="{Binding !Editing}" VerticalContentAlignment="Center"/>
+                                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Charter}" IsReadOnly="{Binding !Editing}" VerticalContentAlignment="Center"/>
                             </Grid>
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding Editing}">
                                 <StackPanel Spacing="4">

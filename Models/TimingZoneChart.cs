@@ -7,6 +7,7 @@ public sealed record AvatarRef(string ChartId, int Slot, string? Name)
 {
     internal LobbyAvatarSource? Lobby { get; init; }
     internal bool LocalOnly { get; init; }
+    internal int RankRevision { get; init; }
 }
 
 // 使用公共下载队列所需的基础字段，专区信息仅由专区接口提供。

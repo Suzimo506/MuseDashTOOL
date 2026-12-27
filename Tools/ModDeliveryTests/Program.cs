@@ -53,6 +53,56 @@ await Test("retry interrupted stream", n=> n==1?new(HttpStatusCode.OK){Content=n
 await Test("retry once", _=> throw new HttpRequestException(),2,"Mods_FileNetwork");
 await Test("do not retry stale link", _=> FileResponse(503),1,"Mods_FileStatus",true);
 
+async Task TestGrant(string mode,int expectedGrants,int expectedFiles,string? failure=null)
+{
+    int grants=0,files=0;
+    var serverDate=DateTimeOffset.FromUnixTimeSeconds(1800000000);
+    HttpClient Create() => new(new Handler(r =>
+    {
+        if (r.RequestUri!.Host=="zone.invalid")
+        {
+            grants++;
+            if (mode=="denied") return FileResponse(403);
+            if (mode=="limited") return FileResponse(429);
+            if (mode=="clock")
+            {
+                if (grants==1)
+                {
+                    var rejected=FileResponse(401);
+                    rejected.Headers.Date=serverDate;
+                    return rejected;
+                }
+                if (r.Headers.GetValues("X-Zone-Sign").Single()!=serverDate.ToUnixTimeSeconds().ToString())
+                    throw new Exception("missing corrected signature time");
+            }
+            var url=$"https://mdt-mods-1448412421.cos.ap-chengdu.myqcloud.com/mods/{hash}.dll?t={grants}";
+            return new(HttpStatusCode.OK) { Content=System.Net.Http.Json.JsonContent.Create(new {
+                sha256=hash,size=content.Length,url,downloadCount=grants
+            }) };
+        }
+        files++;
+        if (r.Headers.Contains("X-Zone-Sign") || r.RequestUri.Query!=$"?t={grants}") throw new Exception("wrong grant");
+        if (mode=="expired" && files==1 || mode=="persistent") return FileResponse(403);
+        if (mode=="timeout" && grants==1) throw new TaskCanceledException();
+        return FileResponse();
+    }));
+    try
+    {
+        var result=await ModDelivery.TransferAsync(hash,content.Length,null,Create,_=>{},default);
+        Check(failure==null && result.Bytes.SequenceEqual(content) && grants==expectedGrants && files==expectedFiles, mode);
+    }
+    catch (ModTransfers.Cooldown e)
+    {
+        Check(failure==e.Message && grants==expectedGrants && files==expectedFiles,mode);
+    }
+}
+await TestGrant("expired",2,2);
+await TestGrant("persistent",2,2,"Mods_FileDenied");
+await TestGrant("timeout",2,3);
+await TestGrant("clock",2,1);
+await TestGrant("denied",1,0,"Mods_GrantDenied");
+await TestGrant("limited",1,0,"Mods_GrantLimited");
+
 var whole = new byte[200000];
 Random.Shared.NextBytes(whole);
 var digest = Convert.ToHexStringLower(SHA256.HashData(whole));
@@ -144,11 +194,15 @@ namespace MdModManager.Services
 {
     static class TimingZoneService
     {
-        public static string Website => throw new NotSupportedException();
+        public static string Website => "https://zone.invalid/";
         public static string CacheDir => throw new NotSupportedException();
         public static string CacheWrite(string path,byte[] bytes)=>throw new NotSupportedException();
     }
-    static class TimingDevice { public static void Sign(HttpRequestMessage m,string route)=>throw new NotSupportedException(); }
+    static class TimingDevice
+    {
+        public static void Sign(HttpRequestMessage m,string route,DateTimeOffset? serverTime=null)
+            => m.Headers.Add("X-Zone-Sign",serverTime?.ToUnixTimeSeconds().ToString() ?? "local");
+    }
     static class RuntimeLog { public static void Write(string source,string message,string op,int status=0){} }
     sealed class I18nService
     {

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -49,17 +48,12 @@ public partial class DraftsView : UserControl
     {
         if (sender is not Button { Tag: DraftCard card } || TopLevel.GetTopLevel(this) is not { } top ||
             DataContext is not DraftsViewModel vm) return;
-        const string editor = "MDT.ChartEditor.exe";
-        string pathCache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MdModManager", "chart-editor.path");
+        const string editor = ChartEditorLauncher.Executable;
         try
         {
-            var path = File.Exists(pathCache) ? await File.ReadAllTextAsync(pathCache) : null;
-            if (!File.Exists(path) || !Path.GetFileName(path).Equals(editor, StringComparison.OrdinalIgnoreCase))
-                path = Path.Combine(AppContext.BaseDirectory, editor);
-
-            bool selected = !File.Exists(path);
-            if (selected)
+            var path = ChartEditorLauncher.Find();
+            bool selected = path == null;
+            if (path == null)
             {
                 var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
                 {
@@ -69,19 +63,8 @@ public partial class DraftsView : UserControl
                 path = files.FirstOrDefault()?.TryGetLocalPath();
                 if (path == null) return;
             }
-            if (!File.Exists(card.Project.Manifest) || !Path.GetFileName(path).Equals(editor, StringComparison.OrdinalIgnoreCase))
-                throw new FileNotFoundException();
-
-            using var process = Process.Start(new ProcessStartInfo(path)
-            {
-                UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(path)!,
-                ArgumentList = { card.Project.Manifest }
-            });
-            if (selected)
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(pathCache)!);
-                await File.WriteAllTextAsync(pathCache, path);
-            }
+            ChartEditorLauncher.Open(path, card.Project.Manifest);
+            if (selected) await ChartEditorLauncher.RememberAsync(path);
         }
         catch (Exception ex)
         {

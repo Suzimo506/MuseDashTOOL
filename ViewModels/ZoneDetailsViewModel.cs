@@ -22,7 +22,14 @@ internal sealed partial class ZoneDetailsViewModel : ObservableObject, IAsyncDis
     private static string L(string key) => I18nService.Instance["Detail_" + key];
     public TimingZoneChart Chart { get; }
     public ZoneLevel[] Levels { get; }
-    public bool HasLevels => Levels.Length > 0;
+    // Discussion and all actions stay on the published chart. Only rankings follow the selector.
+    public string[] RankVersions { get; }
+    public bool HasVersions => RankVersions.Length > 1;
+    [ObservableProperty] private int _versionIndex;
+    [ObservableProperty] private ZoneLevel[] _rankLevels = [];
+    private CancellationTokenSource? _historyLoad;
+    private TimingZoneService.RevisionBoard[]? _history;
+    private int _preferredSlot;
     public bool HasDescription => !string.IsNullOrWhiteSpace(Chart.Description);
     public bool HasRhythmInfo => !string.IsNullOrWhiteSpace(Chart.Bpm) || Chart.DisplayFeatures.HasTalk || Chart.DisplayFeatures.HasVideo;
     public ChartTag[] Tags { get; }
@@ -47,8 +54,15 @@ internal sealed partial class ZoneDetailsViewModel : ObservableObject, IAsyncDis
     {
         Chart = chart;
         Tags = ChartTags.For(chart);
-        var sheets = chart.Sheets.Where(s => s.Slot is >= 1 and <= 5 && s.HasDifficulty).OrderBy(s => s.Slot).ToArray();
-        Levels = sheets.Select(s =>
+        RankVersions = Enumerable.Range(1,chart.IsLobby ? 1 : Math.Max(1,chart.Revision))
+            .Reverse().Select(n => $"v{n}").ToArray();
+        Levels = RankLevels = BuildLevels(chart.Sheets);
+    }
+
+    private static ZoneLevel[] BuildLevels(IEnumerable<MdmcSheet> source)
+    {
+        var sheets = source.Where(s => s.Slot is >= 1 and <= 5 && s.HasDifficulty).OrderBy(s => s.Slot).ToArray();
+        return sheets.Select(s =>
         {
             var caption = Caption(s);
             if (sheets.Any(other => other != s && Caption(other) == caption))
@@ -85,10 +99,66 @@ internal sealed partial class ZoneDetailsViewModel : ObservableObject, IAsyncDis
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSend))] private string _draft = "";
     partial void OnDraftChanged(string value) => SendStatus = "";
 
-    partial void OnLevelChanged(ZoneLevel? value) => ShowRanking();
+    partial void OnLevelChanged(ZoneLevel? value)
+    {
+        if (value != null) _preferredSlot = value.Sheet.Slot;
+        ShowRanking();
+    }
+
+    partial void OnVersionIndexChanged(int value)
+    {
+        if (value >= 0 && value < RankVersions.Length) _ = SwitchVersionAsync();
+    }
+
+    private async Task SwitchVersionAsync(bool refresh = false)
+    {
+        if (_life.IsCancellationRequested) return;
+        _historyLoad?.Cancel();
+        _historyLoad = null;
+        _history = null;
+        int slot = _preferredSlot;
+        void SelectLevels(ZoneLevel[] levels)
+        {
+            RankLevels = levels;
+            Level = levels.FirstOrDefault(l => l.Sheet.Slot == slot) ?? levels.FirstOrDefault(l => l.HasCommunity)
+                ?? levels.FirstOrDefault();
+            ShowRanking();
+        }
+        if (VersionIndex == 0)
+        {
+            SelectLevels(Levels);
+            return;
+        }
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(_life.Token);
+        _historyLoad = request;
+        RankLevels = [];
+        Level = null;
+        ShowRanking();
+        try
+        {
+            var boards = await TimingZoneService.FetchRevisionAsync(Chart.Id,Chart.Revision-VersionIndex,request.Token,refresh);
+            if (request.IsCancellationRequested) return;
+            _history = boards;
+            SelectLevels(BuildLevels(boards.Select(b => new MdmcSheet {
+                Slot = b.Slot, Difficulty = b.Difficulty, ChartHash = b.ChartHash
+            })));
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception ex) { RuntimeLog.Write("ChartVersion",ex.GetType().Name); }
+        finally
+        {
+            if (_historyLoad == request)
+            {
+                _historyLoad = null;
+                if (!_life.IsCancellationRequested) ShowRanking();
+            }
+        }
+    }
 
     [RelayCommand]
-    private Task RefreshAsync() => LoadCommunityAsync(refresh:true);
+    private Task RefreshAsync() => VersionIndex > 0
+        ? Task.WhenAll(LoadCommunityAsync(refresh:true), SwitchVersionAsync(refresh:true))
+        : LoadCommunityAsync(refresh:true);
 
     [RelayCommand]
     private void CancelReply() => ReplyTo = null;
@@ -137,17 +207,30 @@ internal sealed partial class ZoneDetailsViewModel : ObservableObject, IAsyncDis
     private void ShowRanking()
     {
         Scores = [];
-        if (Level is not { HasCommunity: true } level) RankStatus = L("Missing");
-        else if (!Chart.CommunityEnabled) RankStatus = L("Unavailable");
-        else if (!_pages.TryGetValue(level.Sheet.ChartHash!, out var page))
-            RankStatus = L(_load == null ? "Offline" : "Loading");
-        else
+        if (!Chart.CommunityEnabled) { RankStatus = L("Unavailable"); return; }
+        if (VersionIndex > 0 && _history == null)
         {
-            Scores = page.Scores.Select((r, i) => new RankLine(i + 1, r.PlayerName,
-                r.Score.ToString("N0"), $"{r.Accuracy / 100.0:F2}%",
-                new AvatarRef(Chart.Id, level.Sheet.Slot, r.Avatar))).ToArray();
-            RankStatus = page.ScoresPending ? L("Offline") : Scores.Length == 0 ? L("NoRank") : "";
+            RankStatus = L(_historyLoad != null ? "Loading" : "Offline");
+            return;
         }
+        if (Level is not { HasCommunity: true } level) { RankStatus = L("Missing"); return; }
+        int slot = level.Sheet.Slot;
+        void Display(TimingZoneService.CommunityScore[] scores, bool pending, int revision)
+        {
+            Scores = scores.Select((r, i) => new RankLine(i + 1, r.PlayerName,
+                r.Score.ToString("N0"), $"{r.Accuracy / 100.0:F2}%",
+                new AvatarRef(Chart.Id, slot, r.Avatar) { RankRevision = revision })).ToArray();
+            RankStatus = pending ? L("Offline") : Scores.Length == 0 ? L("NoRank") : "";
+        }
+        if (VersionIndex > 0)
+        {
+            var board = _history?.FirstOrDefault(b => b.Slot == slot && b.ChartHash == level.Sheet.ChartHash);
+            if (board != null) Display(board.Scores,board.ScoresPending,Chart.Revision-VersionIndex);
+            else RankStatus = L("Missing");
+        }
+        else if (_pages.TryGetValue(level.Sheet.ChartHash!, out var page))
+            Display(page.Scores,page.ScoresPending,0);
+        else RankStatus = L(_load == null ? "Offline" : "Loading");
     }
 
     private async Task LoadCommunityAsync(bool refresh = false)

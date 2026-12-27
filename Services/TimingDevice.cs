@@ -46,12 +46,12 @@ internal static class TimingDevice
         catch (Exception ex) { RuntimeLog.Write("GameCharts", ex.GetType().Name); }
     }
 
-    public static void Sign(HttpRequestMessage request, string path, byte[]? json = null, string grant = "")
+    public static void Sign(HttpRequestMessage request, string path, byte[]? json = null, string grant = "", DateTimeOffset? serverTime = null)
     {
         using var key = OpenKey();
         using var signer = new ECDsaCng(key);
         var q = signer.ExportParameters(false).Q;
-        var stamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+        var stamp = (serverTime ?? DateTimeOffset.UtcNow).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
         var nonce = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
         var length = (request.Content?.Headers.ContentLength ?? 0).ToString(CultureInfo.InvariantCulture);
         var message = string.Join("\n", "mdt-zone-v1", request.Method.Method, "/api/" + path, stamp, nonce,

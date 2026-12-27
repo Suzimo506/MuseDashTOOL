@@ -107,6 +107,27 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
 
     public bool NotIsBatchMode => !IsBatchMode;
 
+    [ObservableProperty]
+    private bool _hasChartEditor;
+
+    [RelayCommand]
+    private void OpenInMdt(ChartInfo chart)
+    {
+        if (IsBatchMode) return;
+        var editor = ChartEditorLauncher.Find();
+        HasChartEditor = editor != null;
+        if (editor == null) return;
+        try
+        {
+            ChartEditorLauncher.Open(editor, chart.FilePath);
+        }
+        catch (Exception ex)
+        {
+            RuntimeLog.Write("ChartEditor", ex.Message);
+            StatusMessage = I18nService.Instance["Charts_MdtFailed"];
+        }
+    }
+
     // 当前选中数量
     [ObservableProperty, NotifyPropertyChangedFor(nameof(SelectionLabel))]
     private int _selectedCount;
@@ -480,8 +501,10 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
             existingChart.CleanupCoverResources();
 
         var targetPage = requestedPage.GetValueOrDefault(1);
+        var hasEditor = ChartEditorLauncher.Find() != null;
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
+            HasChartEditor = hasEditor;
             GoBackToToolbox();
             DuplicateGroups = [];
             _allCharts.Clear();

@@ -153,20 +153,29 @@ internal static class ModDelivery
         if (await PackageCache.ReadAsync("mod",sha,item.Size,ct).ConfigureAwait(false) is { } cached)
             return new(cached,null);
         var partial = await PackageCache.ReadAsync("resume",sha,item.Size,ct).ConfigureAwait(false);
-        // 授权与文件请求使用同一组新连接，避免沿用切换网络前的连接。
-        using var http = ModTransfers.CreateClient();
+        var result = await TransferAsync(sha,item.Size,partial,ModTransfers.CreateClient,
+            saved => PackageCache.Save("resume",sha,saved),ct).ConfigureAwait(false);
+        PackageCache.Save("mod",sha,result.Bytes);
+        return result;
+    }
+
+    internal static async Task<ModTransfers.Result> TransferAsync(string sha,int size,byte[]? partial,
+        Func<HttpClient> createClient,Action<byte[]> checkpoint,CancellationToken ct)
+    {
+        var item = new Item(sha,size);
         long? count = null;
         for (int attempt=0; ; attempt++)
         {
             try
             {
+                ct.ThrowIfCancellationRequested();
+                using var http = createClient();
                 var offset = partial?.Length ?? 0;
                 var started = Stopwatch.GetTimestamp();
                 var grant = await AuthorizeAsync(http,item,offset,ct).ConfigureAwait(false);
                 count ??= grant.DownloadCount;
                 var bytes = await FetchAsync(http,new Uri(grant.Url),item.Size,sha,started,ct,partial,
-                    saved => { partial = saved; PackageCache.Save("resume",sha,saved); }).ConfigureAwait(false);
-                PackageCache.Save("mod",sha,bytes);
+                    saved => { partial = saved; checkpoint(saved); }, canRenew: attempt==0).ConfigureAwait(false);
                 return new(bytes,count);
             }
             catch (Interrupted) when (attempt==0 && !ct.IsCancellationRequested)
@@ -178,15 +187,21 @@ internal static class ModDelivery
         }
     }
 
-    private static async Task<Grant> AuthorizeAsync(HttpClient http, Item item, int offset, CancellationToken ct)
+    private static async Task<Grant> AuthorizeAsync(HttpClient http, Item item, int offset, CancellationToken ct, DateTimeOffset? serverTime = null)
     {
         var sha = item.Sha256;
         var route = "download/mods/" + sha;
         using var request = new HttpRequestMessage(HttpMethod.Get, Api + route);
         request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true, NoStore = true };
         if (offset>0) request.Headers.Range = new RangeHeaderValue(offset,item.Size-1);
-        TimingDevice.Sign(request, route);
-        var grant = await RequestGrantAsync(http, request, ct);
+        TimingDevice.Sign(request, route, serverTime: serverTime);
+        Grant? grant;
+        try { grant = await RequestGrantAsync(http, request, ct, serverTime == null); }
+        catch (ClockSkew skew)
+        {
+            // 仅用本次 HTTPS 授权响应的时间重新签名一次，不修改本机时钟或其他请求。
+            return await AuthorizeAsync(http,item,offset,ct,skew.ServerTime).ConfigureAwait(false);
+        }
         if (grant?.Sha256 != sha || grant.Size != item.Size || grant.Offset != offset ||
             !Uri.TryCreate(grant.Url, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
             !uri.IsDefaultPort || uri.UserInfo.Length != 0 || uri.Fragment.Length != 0 ||
@@ -198,7 +213,7 @@ internal static class ModDelivery
     internal sealed class Interrupted : Exception;
 
     internal static async Task<byte[]> FetchAsync(HttpClient http, Uri uri, int size, string sha, long started,
-        CancellationToken ct, byte[]? partial = null, Action<byte[]>? checkpoint = null)
+        CancellationToken ct, byte[]? partial = null, Action<byte[]>? checkpoint = null, bool canRenew = false)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromMinutes(3));
@@ -206,7 +221,7 @@ internal static class ModDelivery
         {
             for (int attempt = 0; ; attempt++)
             {
-                // 原授权只有 20 秒，重试不能重新申请链接、修改签名范围或跳过校验。
+                // 短暂断连先在原授权内重试，超时或 COS 拒绝时最多重新授权一次。
                 using var direct = new HttpRequestMessage(HttpMethod.Get, uri);
                 direct.Headers.Range = new RangeHeaderValue(partial?.Length ?? 0, size - 1);
                 direct.Headers.AcceptEncoding.ParseAdd("identity");
@@ -214,9 +229,12 @@ internal static class ModDelivery
                 try
                 {
                     using var headers = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
-                    headers.CancelAfter(TimeSpan.FromSeconds(9));
+                    headers.CancelAfter(TimeSpan.FromSeconds(25));
                     using var file = await http.SendAsync(direct, HttpCompletionOption.ResponseHeadersRead, headers.Token);
                     headers.CancelAfter(Timeout.InfiniteTimeSpan);
+                    if (canRenew && file.Headers.RetryAfter == null &&
+                        file.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.RequestTimeout or HttpStatusCode.GatewayTimeout)
+                        throw new Interrupted();
                     if (attempt == 0 && file.StatusCode is (HttpStatusCode.RequestTimeout or HttpStatusCode.BadGateway
                         or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout) &&
                         file.Headers.RetryAfter == null && Stopwatch.GetElapsedTime(started).TotalSeconds < 15)
@@ -232,16 +250,25 @@ internal static class ModDelivery
                 }
             }
         }
+        catch (OperationCanceledException) when (canRenew && !ct.IsCancellationRequested) { throw new Interrupted(); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Invalid("Mods_FileTimeout"); }
         catch (HttpRequestException) { throw Invalid("Mods_FileNetwork"); }
         catch (IOException) { throw Invalid("Mods_FileIncomplete"); }
     }
 
-    private static async Task<Grant?> RequestGrantAsync(HttpClient http, HttpRequestMessage request, CancellationToken ct)
+    private sealed class ClockSkew(DateTimeOffset time) : Exception
+    {
+        public DateTimeOffset ServerTime => time;
+    }
+
+    private static async Task<Grant?> RequestGrantAsync(HttpClient http, HttpRequestMessage request, CancellationToken ct, bool checkClock)
     {
         try
         {
             using var result = await http.SendAsync(request, ct);
+            if (checkClock && result.StatusCode == HttpStatusCode.Unauthorized && result.Headers.Date is { } date &&
+                (date - DateTimeOffset.UtcNow).Duration() > TimeSpan.FromMinutes(2))
+                throw new ClockSkew(date);
             if (result.StatusCode == HttpStatusCode.TooManyRequests)
             {
                 var seconds = (int)Math.Clamp(result.Headers.RetryAfter?.Delta?.TotalSeconds ?? 60, 1, 300);

@@ -209,11 +209,21 @@
             <Border Classes="section">
                 <Grid RowDefinitions="Auto,*" RowSpacing="8">
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" MinHeight="34">
-                        <TextBlock Classes="heading" Text="{Binding [Detail_Rank], Source={x:Static i18n:I18nService.Instance}}"/>
-                        <ListBox Grid.Column="1" IsVisible="{Binding HasLevels}" HorizontalAlignment="Right" ItemsSource="{Binding Levels}" SelectedItem="{Binding Level, Mode=TwoWay}" SelectionMode="Single,AlwaysSelected"
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="10">
+                            <TextBlock Classes="heading" Text="{Binding [Detail_Rank], Source={x:Static i18n:I18nService.Instance}}"/>
+                            <ComboBox x:Name="RankVersion" IsVisible="{Binding HasVersions}" ItemsSource="{Binding RankVersions}"
+                                      SelectedIndex="{Binding VersionIndex, Mode=TwoWay}" MinWidth="72" MinHeight="30" Height="30"
+                                      Padding="12,0,4,0" CornerRadius="9" FontSize="13" FontWeight="SemiBold"
+                                      VerticalContentAlignment="Center" VerticalAlignment="Center" Cursor="Hand"
+                                      Foreground="{DynamicResource SvgIconBrush}" Background="{DynamicResource AccentSoftBrush}"
+                                      BorderBrush="{DynamicResource ShellOutlineBrush}" MaxDropDownHeight="240"
+                                      ToolTip.Tip="{Binding [Detail_RankVersion], Source={x:Static i18n:I18nService.Instance}}"
+                                      AutomationProperties.Name="{Binding [Detail_RankVersion], Source={x:Static i18n:I18nService.Instance}}"/>
+                        </StackPanel>
+                        <ListBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding RankLevels}" SelectedItem="{Binding Level, Mode=TwoWay}" SelectionMode="Single,AlwaysSelected"
                                  Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                  ScrollViewer.VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="{Binding [Zone_Level], Source={x:Static i18n:I18nService.Instance}}">
-                            <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                            <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Right"/></ItemsPanelTemplate></ListBox.ItemsPanel>
                             <ListBox.Styles>
                                 <Style Selector="ListBoxItem">
                                     <Setter Property="Cursor" Value="Hand"/>

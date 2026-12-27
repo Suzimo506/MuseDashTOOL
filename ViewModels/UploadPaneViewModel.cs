@@ -461,8 +461,12 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
             var resources = I18nService.Instance;
             var hint = parsed.Host.Equals("qq.com", StringComparison.OrdinalIgnoreCase)
                 ? "UploadAuth_CheckQQ" : "UploadAuth_CheckSpam";
-            AccountStatus = string.Format(resources[reused ? "UploadAuth_Resent" : "UploadAuth_Sent"],
-                DateTime.Now.AddSeconds(validFor).ToString("HH:mm:ss")) + "\n" + resources[hint];
+            var expiry = DateTime.Now.AddSeconds(validFor).ToString("HH:mm:ss");
+            AccountStatus = string.Format(resources[reused ? "UploadAuth_Resent" : "UploadAuth_Sent"], expiry)
+                + "\n" + resources[hint];
+            if (_ticket is { Length: 43 } ticket && data.TryGetProperty("deliveryCheck", out var check)
+                && check.ValueKind == JsonValueKind.True)
+                _ = CheckDeliveryAsync(ticket, AccountStatus, expiry, resources[hint], _lifetime.Token);
         }
         catch (MailRetryException ex)
         {
@@ -474,6 +478,37 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
             if (!_disposed) _ = CountdownAsync(delay, address);
         }
     });
+
+    private async Task CheckDeliveryAsync(string ticket, string initial, string expiry, string hint, CancellationToken ct)
+    {
+        bool Waiting() => !_disposed && !Busy && IsVerification && _ticket == ticket
+            && AccountStatus == initial && Code.Length == 0;
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(10), ct);
+            if (!Waiting()) return;
+            var payload = JsonSerializer.SerializeToUtf8Bytes(new { action = "delivery", deliveryTicket = ticket });
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(7));
+            using var response = await TimingZoneService.MailAsync("mail/verify", payload, "", timeout.Token);
+            if (!response.IsSuccessStatusCode || !Waiting()) return;
+            using var result = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(timeout.Token));
+            if (!Waiting() || !result.RootElement.TryGetProperty("delivery", out var status)) return;
+            var resources = I18nService.Instance;
+            AccountStatus = status.GetString() switch
+            {
+                "delivered" => string.Format(resources["UploadAuth_Accepted"], expiry) + "\n" + hint,
+                "invalid" => resources["UploadAuth_NoMailbox"],
+                "rejected" => resources["UploadAuth_Rejected"],
+                "delayed" => string.Format(resources["UploadAuth_Delayed"], expiry),
+                _ => initial
+            };
+        }
+        catch (Exception)
+        {
+            // The optional delivery check must never invalidate a pending code or interrupt sign-in.
+        }
+    }
 
     private async Task CountdownAsync(int delay, string address)
     {

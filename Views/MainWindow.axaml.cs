@@ -2,8 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Media;
-using Avalonia.Styling;
-using System.Threading;
+using Avalonia.Threading;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.DependencyInjection;
@@ -21,8 +20,13 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        NavigationMotion.Track(SectionTabs);
         Opened += (_, _) =>
         {
+            RequestAnimationFrame(_ => Dispatcher.UIThread.Post(() =>
+            {
+                if (IsVisible && SponsorMotion.MotionEnabled) NavigationMotion.Prime(MotionPrimer);
+            }, DispatcherPriority.Background));
             if (DataContext is not MainWindowViewModel vm) return;
             vm.StartBadgeUpdates();
             Activated += ResumeNotifications;
@@ -57,7 +61,7 @@ public partial class MainWindow : Window
             if (e.Property == ContentControl.ContentProperty || e.Property == IsVisibleProperty)
                 UpdateLaunchPosition(IsLoaded);
             if (e.Property == ContentControl.ContentProperty && IsVisible && SponsorMotion.MotionEnabled)
-                AnimatePage();
+                NavigationMotion.EnterPage(PageHost);
         };
     }
 
@@ -138,36 +142,6 @@ public partial class MainWindow : Window
                 "https://github.com/Suzimo506/MuseDashTOOL") { UseShellExecute = true });
         }
         catch (Exception ex) { RuntimeLog.Write("Star", ex.Message); }
-    }
-
-    private CancellationTokenSource? _pageAnimation;
-
-    private async void AnimatePage()
-    {
-        _pageAnimation?.Cancel();
-        using var run = new CancellationTokenSource();
-        _pageAnimation = run;
-        var animation = new Animation
-        {
-            Duration = TimeSpan.FromMilliseconds(230),
-            Easing = new CubicEaseOut(),
-            Children =
-            {
-                new KeyFrame
-                {
-                    Cue = new Cue(0),
-                    Setters = { new Setter(OpacityProperty, 0.48d), new Setter(TranslateTransform.YProperty, 8d) }
-                },
-                new KeyFrame
-                {
-                    Cue = new Cue(1),
-                    Setters = { new Setter(OpacityProperty, 1d), new Setter(TranslateTransform.YProperty, 0d) }
-                }
-            }
-        };
-        try { await animation.RunAsync(PageHost, run.Token); }
-        catch (OperationCanceledException) when (run.IsCancellationRequested) { }
-        finally { if (_pageAnimation == run) _pageAnimation = null; }
     }
 
     private async void OnSelectGamePathClick(object? sender, RoutedEventArgs e)

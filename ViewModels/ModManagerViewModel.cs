@@ -421,9 +421,10 @@ public partial class ModManagerViewModel : ObservableObject
     }
 
     internal static IOrderedEnumerable<LocalMod> RankDownloads(IEnumerable<LocalMod> mods) =>
-        mods.OrderByDescending(m => string.Equals(m.FileName, "BetterMD.dll", StringComparison.OrdinalIgnoreCase))
+        mods.OrderBy(m => m.IsDeprecated)
+            .ThenByDescending(m => string.Equals(m.FileName, "BetterMD.dll", StringComparison.OrdinalIgnoreCase))
             .ThenByDescending(m => m.RemoteInfo?.DownloadCount ?? -1)
-            .ThenBy(m => m.IsIncompatible ? 2 : m.IsDeprecated ? 1 : 0);
+            .ThenBy(m => m.IsIncompatible);
 
     [RelayCommand]
     private void RefreshList()

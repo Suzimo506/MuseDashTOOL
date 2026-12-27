@@ -63,6 +63,9 @@
         <Style Selector="Button.IconBtn:pressed">
             <Setter Property="Opacity" Value="0.65"/>
         </Style>
+        <Style Selector="StackPanel.chartActions.newDownload">
+            <Setter Property="Margin" Value="0,16,0,0"/>
+        </Style>
 
         <Style Selector="StackPanel.listActions Button.manage">
             <Setter Property="Height" Value="42"/>
@@ -340,8 +343,18 @@
                                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                                                 <controls:DifficultyStrip Grid.Row="4" Theme="{StaticResource DifficultyRow}" Labels="{Binding Difficulties}"/>
                                             </Grid>
-                                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="6"
+                                            <StackPanel Grid.Column="2" Classes="chartActions" Classes.newDownload="{Binding IsNewDownload}"
+                                                        VerticalAlignment="Center" Spacing="4"
                                                         IsVisible="{Binding $parent[UserControl].((vm:ChartManagerViewModel)DataContext).NotIsBatchMode}">
+                                                    <Button Classes="IconBtn" Width="33" Padding="4" HorizontalAlignment="Center"
+                                                            IsVisible="{Binding $parent[UserControl].((vm:ChartManagerViewModel)DataContext).HasChartEditor}"
+                                                            Command="{Binding $parent[UserControl].((vm:ChartManagerViewModel)DataContext).OpenInMdtCommand}"
+                                                            CommandParameter="{Binding}"
+                                                            AutomationProperties.Name="{Binding [Charts_OpenInMdt], Source={x:Static i18n:I18nService.Instance}}"
+                                                            ToolTip.Tip="{Binding [Charts_OpenInMdt], Source={x:Static i18n:I18nService.Instance}}">
+                                                        <Image Source="/Assets/MDT-Chart-Editor-icon.png" Width="22" Height="22"
+                                                               RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                                    </Button>
                                                     <Button
                                                             Classes="IconBtn"
                                                             HorizontalAlignment="Center"

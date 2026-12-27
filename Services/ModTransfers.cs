@@ -1,6 +1,3 @@
-using System.Net;
-using System.Net.Sockets;
-
 namespace MdModManager.Services;
 
 internal sealed class ModCatalogChangedException() : IOException(I18nService.Instance["Mod_Unavailable"]);
@@ -81,37 +78,10 @@ internal sealed class ModTransfers
 
     internal static HttpClient CreateClient()
     {
-        IPAddress? local = null;
+        // 授权和 COS 请求各自按系统路由选择网卡、地址族和代理。
         var handler = new SocketsHttpHandler
         {
-            AllowAutoRedirect = false, UseCookies = false, ConnectTimeout = TimeSpan.FromSeconds(7),
-            ConnectCallback = async (context, ct) =>
-            {
-                // 保留系统代理和系统 TLS 验证。直连时尽量让 COS 走签发链接时的网卡和地址族。
-                var endpoint = context.DnsEndPoint;
-                bool direct = endpoint.Host.Equals(context.InitialRequestMessage.RequestUri?.Host, StringComparison.OrdinalIgnoreCase);
-                if (direct && local != null)
-                {
-                    var bound = new Socket(local.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-                    try
-                    {
-                        bound.Bind(new IPEndPoint(local, 0));
-                        await bound.ConnectAsync(endpoint, ct);
-                        return new NetworkStream(bound, ownsSocket: true);
-                    }
-                    catch (SocketException) { bound.Dispose(); }
-                    catch { bound.Dispose(); throw; }
-                }
-                var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-                try
-                {
-                    await socket.ConnectAsync(endpoint, ct);
-                    if (direct && socket.LocalEndPoint is IPEndPoint source)
-                        local = source.Address.IsIPv4MappedToIPv6 ? source.Address.MapToIPv4() : source.Address;
-                    return new NetworkStream(socket, ownsSocket: true);
-                }
-                catch { socket.Dispose(); throw; }
-            }
+            AllowAutoRedirect = false, UseCookies = false, ConnectTimeout = TimeSpan.FromSeconds(15)
         };
         return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30), MaxResponseContentBufferSize = 2 * 1024 * 1024 };
     }
