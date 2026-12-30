@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../Services/ModMigration.cs;../../Models/ModPredecessor.cs" />
     <Compile Include="../../Services/ModDelivery.cs;../../Services/ModTransfers.cs;../../Services/PackageCache.cs;../../Services/DiskCache.cs;../../Services/CacheLocation.cs" />
   </ItemGroup>
 </Project>

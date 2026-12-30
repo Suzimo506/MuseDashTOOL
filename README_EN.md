@@ -12,12 +12,6 @@
 [![downloads](https://img.shields.io/github/downloads/Suzimo506/MuseDashTOOL/total?color=4EC94E&label=downloads)](https://github.com/Suzimo506/MuseDashTOOL/releases)
 [![license](https://img.shields.io/badge/license-GPL--3.0-bd93f9)](LICENSE)
 
----
-
-### 🎨 Preview
-
-![Main Preview](Assets/Preview.png)
-
 </div>
 
 ## ✨ Key Features

@@ -264,6 +264,32 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
         ApplyRatings(ratings.Deserialize<TimingZoneService.Ratings>(JsonSerializerOptions.Web));
     });
     public string SortLabel => I18nService.Instance[_sort switch { 1 => "Zone_Downloads", 2 => "Detail_Likes", _ => "Zone_Time" }];
+    public string[] ProfileSorts { get; } = [L("Latest"), L("TopLikes"), L("TopDownloads")];
+    public string[] ModSorts { get; } = [L("Latest"), L("TopDownloads")];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ChartFilterLabel))]
+    private ZoneFilter _chartFilter = ZoneFilter.Empty;
+    public string ChartFilterLabel => I18nService.Instance[ChartFilter.Active ? "Zone_Filtered" : "Zone_Filter"];
+    internal Task ApplyChartFilterAsync(ZoneFilter filter) => RunAsync(async () =>
+    {
+        if (!ChartsSelected || Managing) return;
+        var previous = (ChartFilter, _query);
+        ChartFilter = filter;
+        _query = Search.Trim();
+        try { await ReadPageAsync(1); }
+        catch { (ChartFilter, _query) = previous; throw; }
+    });
+    public int ChartSort
+    {
+        get => _sort switch { 1 => 2, 2 => 1, _ => 0 };
+        set
+        {
+            if (value is < 0 or > 2 || value == ChartSort || Busy || Managing || !ChartsSelected) return;
+            _sort = value switch { 1 => 2, 2 => 1, _ => 0 };
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SortLabel));
+            _ = LoadAsync(1);
+        }
+    }
     public int Page => _page;
     public int TotalPages => _pages;
     public bool HasPages => _pages > 1 && ChartsSelected;
@@ -272,12 +298,56 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
     public bool ChartsSelected => Category == "Chart";
     public bool ModsSelected => Category == "Mod";
     public bool ReplaysSelected => Category == "Replay";
+    public string CategoryCount => Category switch
+    {
+        "Pack" => _profilePacks.Length.ToString("N0"),
+        "Mod" => SharedMods.Length.ToString("N0"),
+        "Replay" => SharedReplays?.Published ?? "—",
+        _ => Published
+    };
+    public string CategoryDownloads => Category switch
+    {
+        "Pack" => _profilePacks.Sum(p => p.DownloadCount).ToString("N0"),
+        "Mod" => SharedMods.Sum(m => m.DownloadCount).ToString("N0"),
+        "Replay" => SharedReplays?.Downloads ?? "—",
+        _ => Downloads
+    };
+    public string? CategoryLikes => ChartsSelected ? Likes :
+        PacksSelected ? _profilePacks.Sum(p => p.LikesCount).ToString("N0") : null;
+    private void UpdateCategoryStats()
+    {
+        OnPropertyChanged(nameof(CategoryCount));
+        OnPropertyChanged(nameof(CategoryDownloads));
+        OnPropertyChanged(nameof(CategoryLikes));
+    }
+    partial void OnSharedReplaysChanged(ReplayHubViewModel? oldValue, ReplayHubViewModel? newValue)
+    {
+        if (oldValue != null) oldValue.PropertyChanged -= ReplayStatsChanged;
+        if (newValue != null) newValue.PropertyChanged += ReplayStatsChanged;
+    }
+    private void ReplayStatsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ReplayHubViewModel.Published) or nameof(ReplayHubViewModel.Downloads))
+            UpdateCategoryStats();
+    }
     [ObservableProperty] private ReplayHubViewModel? _sharedReplays;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(EditingTracks), nameof(IsOwnerProfile), nameof(PublicWorks), nameof(OwnerWorks), nameof(VisibleMods), nameof(NoModMatches))] private bool _managing;
     partial void OnManagingChanged(bool value)
     {
         if (SharedReplays != null) SharedReplays.Managing = value && !Public;
-        if (value) { Interests = null; StopPreview(); return; }
+        PackQuery = ModQuery = "";
+        if (value)
+        {
+            Interests = null;
+            StopPreview();
+            if (ChartFilter.Active)
+            {
+                ChartFilter = ZoneFilter.Empty;
+                _page = 1;
+                if (Busy) _resetList = true;
+            }
+            return;
+        }
         Category = "Chart";
         Search = "";
         if (_query.Length == 0 && _sort == 0) return;
@@ -332,6 +402,7 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
             BannerNotice = BannerError = "";
             Signature = "";
             Status = Search = _query = Registered = "";
+            ChartFilter = ZoneFilter.Empty;
             Published = Downloads = Likes = "—";
             _loaded = false;
             _editorSeconds = 0;
@@ -358,8 +429,9 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
         SharedReplays = ReplaysSelected ? new ReplayHubViewModel
             { Standalone = false, Mine = !Public, Author = _profile ?? _anchor?.Id, Managing = this.Managing && !Public } : null;
         CloseModEditor();
-        ModQuery = "";
+        PackQuery = ModQuery = "";
         SharedMods = [];
+        UpdateCategoryStats();
         if (PacksSelected) _ = RunAsync(() => ReadPacksAsync());
         if (ModsSelected) _ = RunAsync(ReadModsAsync);
     }
@@ -419,9 +491,10 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
     private async Task ReadPageAsync(int page)
     {
         int session = TimingUploadPage.SessionVersion;
+        var sort = _sort switch { 1 => "downloads", 2 => "likes", _ => "newest" };
         var result = Public
-            ? await TimingZoneService.AuthorAsync(_profile ?? _anchor!.Id, page, _life.Token, _profile != null)
-            : await TimingZoneService.AssetsAsync(page, _query, _sort switch { 1 => "downloads", 2 => "likes", _ => "newest" }, _life.Token);
+            ? await TimingZoneService.AuthorAsync(_profile ?? _anchor!.Id, page, _life.Token, _profile != null, _query, sort, ChartFilter)
+            : await TimingZoneService.AssetsAsync(page, _query, sort, _life.Token, ChartFilter);
         if (_disposed || ShowLogin) return;
         if (!Public && session != TimingUploadPage.SessionVersion)
         {
@@ -459,7 +532,7 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
         Registered = result.Registered is > 0 ? string.Format(L("Registered"), DateTimeOffset.FromUnixTimeSeconds(result.Registered.Value).ToLocalTime()) : "";
         StopPreview();
         Works = result.Charts;
-        Status = Works.Count != 0 ? "" : L(_query.Length > 0 ? "NoMatch" : "Empty");
+        Status = Works.Count != 0 ? "" : L(_query.Length > 0 || ChartFilter.Active ? "NoMatch" : "Empty");
         OnPropertyChanged(string.Empty);
         if (PacksSelected && !Dirty && TrackEditor == null)
         {
@@ -503,24 +576,32 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
     });
 
     [RelayCommand]
-    private Task DeleteReturnAsync(string? returnId) => RunAsync(async () =>
+    private Task DeleteReturnAsync(string? returnId) => ChangeApplicationAsync(returnId, cancel: false);
+
+    [RelayCommand]
+    private Task CancelReviewAsync(string? reviewId) => ChangeApplicationAsync(reviewId, cancel: true);
+
+    private Task ChangeApplicationAsync(string? recordId, bool cancel) => RunAsync(async () =>
     {
-        if (string.IsNullOrEmpty(returnId) ||
+        if (string.IsNullOrEmpty(recordId) ||
             (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow is not MainWindow window) return;
         var session = TimingUploadPage.SessionVersion;
-        var mod = SharedMods.FirstOrDefault(m => m.RejectedRecord == returnId);
-        var pack = PackApplications.FirstOrDefault(p => p.Returned && p.ReturnId == returnId);
+        var mod = SharedMods.FirstOrDefault(m => (cancel ? m.PendingRecord : m.RejectedRecord) == recordId);
+        var pack = PackApplications.FirstOrDefault(p => cancel ? p.Pending && p.ReviewId == recordId : p.Returned && p.ReturnId == recordId);
         bool Valid() => !_disposed && Managing && !Public && Login.Ready && session == TimingUploadPage.SessionVersion &&
             (mod != null ? ModsSelected && _modSession == session && ModEditor == null && SharedMods.Contains(mod)
                          : pack != null && PacksSelected && ShowPackHistory && _reviewSession == session && PackApplications.Contains(pack));
         if (!Valid()) return;
         var title = mod == null ? pack!.Title : $"{mod.Title} · v{mod.Revision?.Version ?? mod.Version}";
-        if (!await window.ShowConfirmMessageBoxAsync(string.Format(L("ConfirmDeleteReturn"), title)) || !Valid()) return;
-        var result = await TimingZoneService.CommunityAsync(new { assets = "deleteReturn", returnId }, _life.Token);
-        if (!result.TryGetProperty("deleted", out var deleted) || !deleted.GetBoolean())
+        if (!await window.ShowConfirmMessageBoxAsync(string.Format(L(cancel ? "ConfirmCancelReview" : "ConfirmDeleteReturn"), title)) || !Valid()) return;
+        object payload = cancel ? new { assets = "cancelReview", reviewId = recordId }
+                                : new { assets = "deleteReturn", returnId = recordId };
+        var result = await TimingZoneService.CommunityAsync(payload, _life.Token);
+        if (!result.TryGetProperty(cancel ? "cancelled" : "deleted", out var done) || !done.GetBoolean())
             throw new InvalidDataException(I18nService.Instance["HubX_Error"]);
         ZoneListCache.Clear(mod != null ? ZoneList.Mods : ZoneList.Packs);
         if (!Valid()) return;
+        if (cancel) Ioc.Default.GetRequiredService<INotificationService>().ShowSuccess(L("ReviewCancelled"));
         if (mod != null) await ReadModsAsync();
         else await ReadPacksAsync(ActivePack?.Uid, ReviewPage?.Page ?? 1, refresh: true);
     });

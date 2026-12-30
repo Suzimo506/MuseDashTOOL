@@ -10,7 +10,8 @@ internal static partial class TimingZoneService
     internal sealed record PackInfo(long PackUid, string Title, string? Description, string? Series,
         int ChartCount, long Size, string? CoverId = null, string? Artwork = null, string? SeriesArtwork = null,
         string? Maintainer = null, string[]? Covers = null, string? Version = null,
-        string? MaintainerProfile = null, string? MaintainerAvatar = null, long DownloadCount = 0);
+        string? MaintainerProfile = null, string? MaintainerAvatar = null, long DownloadCount = 0,
+        long LikesCount = 0, long PublishedAt = 0, long UploadedAt = 0);
 
     internal static Task<byte[]> PreparePackCoverAsync(Stream source, double maxWidth = 960, double maxHeight = 720) =>
         Task.Run(() =>
@@ -46,26 +47,40 @@ internal static partial class TimingZoneService
         return matches.EnumerateArray().ToDictionary(m => m.GetProperty("id").GetString()!);
     }
 
-    internal static async Task<int> SubmitPackAsync(string title,string description,byte[] image,
+    internal static async Task<(int Reused, bool Published)> SubmitPackAsync(string title,string description,byte[] image,
         List<object> imports,int session,CancellationToken ct)
     {
         var grant = TimingUploadPage.DownloadGrant;
         if (grant.Length != 43 || session != TimingUploadPage.SessionVersion)
             throw new InvalidOperationException(I18nService.Instance["Social_Login"]);
         var payload = JsonSerializer.SerializeToUtf8Bytes(new { packUid=0,title,description,image,imports });
-        grant += ":pack:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(payload));
-        using var body = new System.Net.Http.ByteArrayContent(payload);
-        body.Headers.ContentType = new("application/json");
-        using var response = await UploadAsync(Http,body,grant,ct);
-        var data = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken:ct);
-        if (response.IsSuccessStatusCode && data.TryGetProperty("pending",out var value)
-            && value.ValueKind == JsonValueKind.True)
+        var remaining = imports.Count;
+        while (true)
         {
+            if (session != TimingUploadPage.SessionVersion)
+                throw new InvalidOperationException(I18nService.Instance["Social_Login"]);
+            var proof = grant + ":pack:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(payload));
+            using var body = new System.Net.Http.ByteArrayContent(payload);
+            body.Headers.ContentType = new("application/json");
+            using var response = await UploadAsync(Http,body,proof,ct);
+            var data = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken:ct);
+            if (response.IsSuccessStatusCode && data.TryGetProperty("published",out var live) && live.GetBoolean())
+            {
+                InvalidatePackCatalog();
+                return (data.GetProperty("reused").GetInt32(), true);
+            }
+            if (!response.IsSuccessStatusCode || !data.TryGetProperty("pending",out var value) || !value.GetBoolean())
+                throw new InvalidOperationException(data.TryGetProperty("error",out var error) ? error.GetString()
+                    : I18nService.Instance["Pack_SaveFailed"]);
             ZoneListCache.Clear(ZoneList.Packs);
-            return data.TryGetProperty("reused",out var count) ? count.GetInt32() : 0;
+            if (!data.TryGetProperty("remaining",out var left))
+                return (data.TryGetProperty("reused",out var count) ? count.GetInt32() : 0, false);
+            if (!left.TryGetInt32(out var next) || next <= 0 || next >= remaining ||
+                data.GetProperty("id").GetString() is not { Length: 64 } ticket || !ticket.All(char.IsAsciiHexDigit))
+                throw new InvalidDataException(I18nService.Instance["Pack_SaveFailed"]);
+            remaining = next;
+            payload = JsonSerializer.SerializeToUtf8Bytes(new { continuePack = ticket });
         }
-        throw new InvalidOperationException(data.TryGetProperty("error",out var error) ? error.GetString()
-            : I18nService.Instance["Pack_SaveFailed"]);
     }
 
     internal static async Task<bool> SavePackAsync(long uid, string? version, long[] tracks, byte[]? image,

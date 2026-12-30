@@ -34,6 +34,7 @@ internal sealed partial class ZoneDetailsViewModel : ObservableObject, IAsyncDis
     public bool HasRhythmInfo => !string.IsNullOrWhiteSpace(Chart.Bpm) || Chart.DisplayFeatures.HasTalk || Chart.DisplayFeatures.HasVideo;
     public ChartTag[] Tags { get; }
     public bool HasUploader => !string.IsNullOrWhiteSpace(Chart.Uploader);
+    public bool HasUploadTime => !Chart.IsLobby && Chart.UploadedAt.HasValue;
     [ObservableProperty] private AvatarRef? _uploaderPortrait;
     public string UploaderInitial => !HasUploader ? "" :
         System.Globalization.StringInfo.GetNextTextElement(Chart.Uploader.Trim());

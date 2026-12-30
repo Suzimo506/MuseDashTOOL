@@ -144,7 +144,11 @@ public sealed class ModUpdateService : IModUpdateService
             var visitedLibs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             await InstallModDependenciesAsync(remoteInfo, gamePath, remoteMods, localMods, client, visitedMods, visitedLibs, cancellationToken);
             await InstallLibDependenciesAsync(remoteInfo, gamePath, client, visitedLibs, cancellationToken);
-            await DownloadModFileAsync(remoteInfo, fileName, localMod.FilePath, client, cancellationToken);
+            if (remoteInfo.PreviousFiles.Length != 0)
+                await ModMigration.InstallAsync(client, BuildDownloadUrl(remoteInfo, fileName, "Mods"), gamePath,
+                    fileName, remoteInfo.SHA256, remoteInfo.PreviousFiles, localMod.FilePath, cancellationToken);
+            else
+                await DownloadModFileAsync(remoteInfo, fileName, localMod.FilePath, client, cancellationToken);
         }
     }
 
@@ -218,6 +222,12 @@ public sealed class ModUpdateService : IModUpdateService
         CancellationToken cancellationToken)
     {
         var downloadUrl = BuildDownloadUrl(remoteInfo, fileName, "Mods");
+        if (remoteInfo.PreviousFiles.Length != 0)
+        {
+            await ModMigration.InstallAsync(client, downloadUrl, gamePath, fileName, remoteInfo.SHA256,
+                remoteInfo.PreviousFiles, null, cancellationToken);
+            return;
+        }
         var targetPath = System.IO.Path.Combine(gamePath, "Mods", fileName);
         await DownloadFileAsync(client, downloadUrl, targetPath, cancellationToken);
     }

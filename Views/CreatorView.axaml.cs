@@ -11,6 +11,19 @@ namespace MdModManager.Views;
 public partial class CreatorView : UserControl
 {
     public event Action? Back;
+    private async void ChartFilters(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not CreatorViewModel { ChartsSelected: true, Busy: false } vm ||
+            TopLevel.GetTopLevel(this) is not Window owner) return;
+        var filter = await new ZoneFilterDialog(vm.ChartFilter).ShowDialog<ZoneFilter?>(owner);
+        if (filter != null && IsLoaded && DataContext == vm) await vm.ApplyChartFilterAsync(filter);
+    }
+    private async void ReplayFilters(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not CreatorViewModel { SharedReplays: { } vm } || TopLevel.GetTopLevel(this) is not Window owner) return;
+        var filter = await new ReplayFilterDialog(vm.Filter).ShowDialog<ReplayFilter?>(owner);
+        if (filter != null && IsLoaded && (DataContext as CreatorViewModel)?.SharedReplays == vm) vm.Filter = filter;
+    }
     private CreatorViewModel? _current;
     public CreatorView()
     {

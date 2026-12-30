@@ -30,10 +30,12 @@
             <Setter Property="HorizontalAlignment" Value="Left"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
-                <ControlTemplate><ContentPresenter Content="{TemplateBinding Content}"/></ControlTemplate>
+                <ControlTemplate><ContentPresenter Content="{TemplateBinding Content}" Background="{TemplateBinding Background}" CornerRadius="8"/></ControlTemplate>
             </Setter>
         </Style>
         <Style Selector="Button.link:pointerover TextBlock"><Setter Property="TextDecorations" Value="Underline"/></Style>
+        <Style Selector="Button.report:pointerover"><Setter Property="Background" Value="#19F05267"/></Style>
+        <Style Selector="Button.report:pressed"><Setter Property="Background" Value="#2AF05267"/></Style>
     </UserControl.Styles>
     <Grid ColumnDefinitions="92,1.27*,*,1.89*" ColumnSpacing="15" MinHeight="92">
         <Panel Width="92" Height="92">
@@ -54,13 +56,15 @@
                 <TextBlock Text="{Binding DifficultyLabel}" Foreground="{DynamicResource SvgIconBrush}" FontSize="13" FontWeight="Bold" FontFamily="Segoe UI"/>
                 <TextBlock Grid.Column="1" Classes="note" Text="{Binding Composer}"/>
             </Grid>
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7" ToolTip.Tip="{Binding FileDetails}">
+            <TextBlock Classes="note" FontStyle="Italic" Text="{Binding Description}" IsVisible="{Binding ShowDescription}"
+                       TextWrapping="Wrap" MaxLines="2" LineHeight="18" ToolTip.Tip="{Binding Description}"/>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7" ToolTip.Tip="{Binding FileDetails}" IsVisible="{Binding !CloudReplay}">
                 <TextBlock Classes="note" Text="{Binding RecordedMinute}" FontFamily="Segoe UI"/>
                 <TextBlock Grid.Column="1" Classes="note" Text="{Binding SizeText, StringFormat='·  {0}'}" FontFamily="Segoe UI"/>
             </Grid>
         </StackPanel>
-        <StackPanel Grid.Column="2" Spacing="9" VerticalAlignment="Center" IsVisible="{Binding IsValid}">
-            <Grid ColumnDefinitions="48,*" ColumnSpacing="8">
+        <StackPanel Grid.Column="2" Spacing="5" VerticalAlignment="Center" IsVisible="{Binding IsValid}">
+            <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="8">
                 <Panel Width="48" Height="44" ToolTip.Tip="{Binding Character}" AutomationProperties.Name="{Binding Character}">
                     <Border Width="40" Height="40" ClipToBounds="True" CornerRadius="20" VerticalAlignment="Top"
                             HorizontalAlignment="Left" Background="{DynamicResource AccentSoftBrush}">
@@ -77,7 +81,15 @@
                     </Border>
                 </Panel>
                 <TextBlock Grid.Column="1" Text="{Binding Player}" ToolTip.Tip="{Binding Player}" FontSize="15" FontWeight="SemiBold"/>
+                <Button Grid.Column="2" Classes="link report" Width="32" Height="32" VerticalAlignment="Center"
+                        IsVisible="{Binding CanReport}" Click="ReportReplay"
+                        ToolTip.Tip="{Binding [Report_Replay], Source={x:Static i18n:I18nService.Instance}}"
+                        AutomationProperties.Name="{Binding [Report_Replay], Source={x:Static i18n:I18nService.Instance}}">
+                    <Path Data="M3 22V3M3 4Q7 1 12 4T21 4V15Q17 18 12 15T3 15" Width="16" Height="16"
+                          StrokeThickness="1.6" Stroke="{DynamicResource SoftDangerBrush}" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Button>
             </Grid>
+            <controls:UploadStamp Timestamp="{Binding UploadedAt}" HorizontalAlignment="Left"/>
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7" IsVisible="{Binding HasUploader}">
                 <TextBlock Classes="note" Text="{Binding [Zone_Uploader], Source={x:Static i18n:I18nService.Instance}}"/>
                 <Button Grid.Column="1" Classes="link" AutomationProperties.Name="{Binding Uploader}" IsEnabled="{Binding HasProfile}" Click="OpenUploader" ToolTip.Tip="{Binding Uploader}">

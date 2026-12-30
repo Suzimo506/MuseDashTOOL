@@ -17,12 +17,12 @@
                 <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
                         <TextBlock Classes="Heading" IsVisible="{Binding Packs}" Text="{Binding [Manage_packInfo], Source={x:Static svc:I18nService.Instance}}"/>
-                        <TextBlock Classes="Heading" IsVisible="{Binding Replays}" Text="{Binding [Manage_replayInfo], Source={x:Static svc:I18nService.Instance}}"/>
+                        <TextBlock Classes="Heading" IsVisible="{Binding ReplayDrawer}" Text="{Binding [Manage_replayInfo], Source={x:Static svc:I18nService.Instance}}"/>
                         <TextBlock Classes="Heading" Text="{Binding [Zone_Info], Source={x:Static svc:I18nService.Instance}}">
                             <TextBlock.IsVisible>
                                 <MultiBinding Converter="{x:Static BoolConverters.And}">
                                     <Binding Path="!Packs"/>
-                                    <Binding Path="!Replays"/>
+                                    <Binding Path="!ReplayDrawer"/>
                                 </MultiBinding>
                             </TextBlock.IsVisible>
                         </TextBlock>
@@ -50,6 +50,8 @@
                                 <StackPanel Spacing="16" Margin="0,0,10,0">
                                     <StackPanel Spacing="6">
                                         <TextBlock Text="{Binding Replay.Title}" FontSize="23" FontWeight="Bold" TextWrapping="Wrap"/>
+                                        <SelectableTextBlock Text="{Binding Replay.Description}" FontStyle="Italic" TextWrapping="Wrap"
+                                            IsVisible="{Binding Replay.Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                         <TextBlock Classes="Sub" Text="{Binding Song}" TextWrapping="Wrap"
                                                    IsVisible="{Binding Song, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                         <Grid ColumnDefinitions="*,Auto">

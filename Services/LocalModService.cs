@@ -140,9 +140,18 @@ public class LocalModService : ILocalModService
     private static ModInfo? FindRemoteMatch(
         string localName, string localAuthor, string localFilePath, List<ModInfo> remoteMods)
     {
+        // Historical names are reserved. Do not let a loose title match claim a different DLL.
+        var dll = ModMigration.DllName(localFilePath);
+        foreach (var remote in remoteMods.Where(r => r.PreviousFiles.Length > 0))
+        {
+            if (!remote.FileName.Equals(dll, StringComparison.OrdinalIgnoreCase) &&
+                !remote.PreviousFiles.Any(p => p.FileName.Equals(dll, StringComparison.OrdinalIgnoreCase))) continue;
+            return ModMigration.Matches(localFilePath, remote.FileName, remote.SHA256, remote.PreviousFiles)
+                ? remote : null;
+        }
         // 1) 精确名字匹配（不区分大小写）
         var exactMatch = remoteMods.FirstOrDefault(r =>
-            r.Name.Equals(localName, StringComparison.OrdinalIgnoreCase));
+            r.PreviousFiles.Length == 0 && r.Name.Equals(localName, StringComparison.OrdinalIgnoreCase));
         if (exactMatch != null) return exactMatch;
 
         // 2) 模糊文件名匹配，附加作者词语重叠校验
@@ -152,6 +161,7 @@ public class LocalModService : ILocalModService
 
         foreach (var r in remoteMods)
         {
+            if (r.PreviousFiles.Length != 0) continue;
             var remoteNameNorm = Normalize(r.Name);
             var remoteFileNorm = Normalize(Path.GetFileNameWithoutExtension(r.FileName));
 
@@ -224,7 +234,9 @@ public class LocalModService : ILocalModService
             // 先匹配原始模组名和程序集名，不能拿本地化后的显示名或路径做模糊匹配。
             mod.ConflictsWithBetterMd = BetterMdConflictService.Matches(conflicts, mod.Name)
                 || BetterMdConflictService.Matches(conflicts, module.Assembly?.Name?.ToString());
-            if (LegacyChartSource.Matches(mod.Name)) mod.Name = LegacyChartSource.DisplayName;
+            if (LegacyChartSource.MatchesMod(mod.Name) || LegacyChartSource.MatchesMod(module.Assembly?.Name?.ToString())
+                || LegacyChartSource.MatchesMod(mod.FileName))
+                mod.Name = LegacyChartSource.DisplayName;
             return mod;
         }
         catch (Exception ex)

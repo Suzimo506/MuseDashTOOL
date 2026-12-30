@@ -147,7 +147,7 @@ internal static class CommunityFiles
         return uri;
     }
 
-    internal static async Task<bool> SubmitAsync(byte[] bytes, string id, CancellationToken ct,
+    internal static async Task<(bool Created, bool Published)> SubmitAsync(byte[] bytes, string id, CancellationToken ct,
         string? filename = null, string? version = null, string? description = null, string? previous = null,
         string changes = "", string? repository = null)
     {
@@ -160,7 +160,7 @@ internal static class CommunityFiles
         };
         var result = filename == null ? await TimingZoneService.CommunityAsync(start, ct)
             : await TimingZoneService.StartModAsync(start, ct);
-        if (result.TryGetProperty("duplicate", out var duplicate) && duplicate.GetBoolean()) return false;
+        if (result.TryGetProperty("duplicate", out var duplicate) && duplicate.GetBoolean()) return (false, false);
         var ticket = result.GetProperty("ticket").GetString();
         if (ticket is not { Length: 32 } || !ticket.All(char.IsAsciiHexDigit)) throw new InvalidDataException();
         var uri = Endpoint(result, ReplayHost, $"/replays/staging/{ticket}.mdrp");
@@ -171,7 +171,8 @@ internal static class CommunityFiles
         if (grant != TimingUploadPage.DownloadGrant) throw new InvalidOperationException(I18nService.Instance["HubX_Login"]);
         var completed = await TimingZoneService.CommunityAsync(new { replay = "finish", ticket }, ct);
         ZoneListCache.Clear(ZoneList.Mods,ZoneList.Replays);
-        return completed.GetProperty("created").GetBoolean();
+        return (completed.GetProperty("created").GetBoolean(),
+            completed.TryGetProperty("published", out var published) && published.GetBoolean());
     }
 
     internal static async Task<byte[]> DownloadAsync(string id, bool review, CancellationToken ct, Action<long>? onReplayGrant = null)

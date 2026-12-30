@@ -34,6 +34,8 @@ public sealed partial class ReplayHubViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private string _status = "";
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RemoveCommand))] private IReadOnlyList<ReplayInfo> _entries = [];
     [ObservableProperty] private string _summary = "";
+    [ObservableProperty] private string _published = "—";
+    [ObservableProperty] private string _downloads = "—";
     [ObservableProperty] private bool _isEmpty;
     public string EmptyLabel => L(_appliedSearch.Length == 0 && !Filter.Active ? "Empty" : "NoResults");
     public string[] Options { get; } = [L("Recent"), L("Accuracy"), L("Score")];
@@ -70,6 +72,8 @@ public sealed partial class ReplayHubViewModel : ViewModelBase, IDisposable
         _page = result.Page;
         _pages = result.Pages;
         Summary = string.Format(L("Count"), result.Total);
+        Published = result.Published?.ToString("N0") ?? "—";
+        Downloads = result.Downloads?.ToString("N0") ?? "—";
         OnPropertyChanged(nameof(Page));
         OnPropertyChanged(nameof(TotalPages));
         IsEmpty = Entries.Count == 0;
@@ -131,6 +135,23 @@ public sealed partial class ReplayHubViewModel : ViewModelBase, IDisposable
     });
 
     private bool CanRemove(ReplayInfo? entry) => CanManage && entry is { CanWithdraw: true } && Entries.Contains(entry);
+
+    [RelayCommand]
+    private Task EditIntroAsync(ReplayInfo entry) => RunAsync(async ct =>
+    {
+        if (!CanRemove(entry) || entry.PublicReplayId == null ||
+            (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow
+                is not MainWindow window) return;
+        var session = TimingUploadPage.SessionVersion;
+        var description = await InputDialog.ShowDialogAsync(window, L("Intro"), entry.Title, entry.Description,
+            maxLength: 30, watermark: L("IntroHint"), confirmLabel: I18nService.Instance["Draft_Save"]);
+        if (description == null || description == entry.Description || !CanRemove(entry) ||
+            session != TimingUploadPage.SessionVersion) return;
+        var result = await TimingZoneService.CommunityAsync(new { replay = "editReplayIntro", id = entry.PublicReplayId, description }, ct);
+        ZoneListCache.Clear(ZoneList.Replays);
+        if (result.GetProperty("description").GetString() != description) throw new InvalidOperationException(L("Error"));
+        if (CanRemove(entry) && session == TimingUploadPage.SessionVersion) await LoadAsync(_page, ct);
+    });
 
     [RelayCommand(CanExecute = nameof(CanRemove))]
     private Task RemoveAsync(ReplayInfo entry) => RunAsync(async ct =>

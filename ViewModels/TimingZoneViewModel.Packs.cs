@@ -29,6 +29,7 @@ public sealed partial class ZonePackCard : ObservableObject
         Size = items.Sum(i => i.Size);
         TrackCount = items.Sum(i => i.ChartCount);
         DownloadCount = items.Sum(i => i.DownloadCount);
+        UploadedAt = items.Max(i => i.UploadedAt);
         Editions = items.Count > 1 ? items.Select(i => new ZonePackCard([i])).ToList() : [];
     }
 
@@ -54,6 +55,7 @@ public sealed partial class ZonePackCard : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(DownloadCountText))]
     private long _downloadCount;
     public string DownloadCountText => DownloadCount.ToString("N0");
+    [ObservableProperty] private long _uploadedAt;
     public IList<ZonePackCard> Editions { get; }
     public bool IsSeries => Editions.Count > 0;
     public string SeriesLabel => IsSeries ? string.Format(I18nService.Instance["Zone_PackSeries"], Editions.Count) : "";
@@ -87,13 +89,17 @@ public sealed partial class TimingZoneViewModel
                 {
                     card.Description = item.Description?.Trim() ?? "";
                     card.DownloadCount = item.DownloadCount;
+                    card.UploadedAt = item.UploadedAt;
                 }
                 card.Maintainer = item.Maintainer ?? "";
                 card.Portrait = item.MaintainerProfile is { Length: 32 } profile && profile.All(char.IsAsciiHexDigit)
                     ? new AvatarRef(profile, 0, item.MaintainerAvatar) : null;
             }
             foreach (var series in catalog.Where(p => p.IsSeries))
+            {
                 series.DownloadCount = series.Editions.Sum(e => e.DownloadCount);
+                series.UploadedAt = series.Editions.Max(e => e.UploadedAt);
+            }
             if (PackSortIndex == 1 && !PackLoading && !PackFailed && SelectedPack == null) FilterPacks();
         }
         catch (Exception) { /* Offline: keep the artwork and retry on the next tick. */ }

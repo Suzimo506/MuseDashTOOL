@@ -10,6 +10,17 @@ internal static class LegacyChartSource
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(name.ToUpperInvariant()))) ==
         "98356599667806A301D136523F8FDFFA7B696B7E79766511E81B36CB8AD3F7F6";
 
+    public static bool MatchesMod(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return false;
+        var stem = name.Trim();
+        if (stem.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase)) stem = stem[..^9];
+        if (stem.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)) stem = stem[..^4];
+        return Matches(stem);
+    }
+
+    public static string DisplayModName(string name) => MatchesMod(name) ? DisplayName : name;
+
     public static string? FindFolder(string gamePath)
     {
         const string suffix = "_Charts";

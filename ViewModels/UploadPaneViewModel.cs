@@ -56,10 +56,14 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
     private bool _isMod;
     public bool IsChart => !IsReplay && !IsMod && !IsPack;
     public ModAsset? UpdateTarget { get; init; }
-    internal Func<bool,Task>? EndUpdate { get; init; }
+    internal string? RetryName { get; init; }
+    private string? ExpectedModName => UpdateTarget?.Name ?? RetryName;
+    public bool EditingMod => ExpectedModName != null;
+    internal Func<bool,bool,Task>? EndUpdate { get; init; }
     public bool UpdatingMod => UpdateTarget != null;
-    public string UploadHeading => I18nService.Instance[EditingDraft ? "Pack_EditTrack" : AddingTrack ? "Pack_Upload" : UpdatingMod ? "Mod_RevisionTitle" : "UploadAuth_Center"];
-    public string ModHeading => UpdateTarget?.Name ?? I18nService.Instance["Mod_Heading"];
+    public string UploadHeading => I18nService.Instance[EditingDraft ? "Pack_EditTrack" : AddingTrack ? "Pack_Upload" :
+        UpdatingMod ? "Mod_RevisionTitle" : RetryName != null ? "Mod_Resubmit" : "UploadAuth_Center"];
+    public string ModHeading => ExpectedModName is { } name ? LegacyChartSource.DisplayModName(name) : I18nService.Instance["Mod_Heading"];
     public string ModFileHint => UpdateTarget is { } item
         ? string.Format(I18nService.Instance["Mod_UpdateHint"], item.DisplayVersion)
         : I18nService.Instance["Mod_Spec"];
@@ -72,16 +76,17 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
     private readonly int _initialSession = TimingUploadPage.SessionVersion;
 
     [RelayCommand]
-    private Task CancelModUpdateAsync() => Busy || EndUpdate == null ? Task.CompletedTask : EndUpdate(false);
+    private Task CancelModUpdateAsync() => Busy || EndUpdate == null ? Task.CompletedTask : EndUpdate(false,false);
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ModDisplayName))] private string _modName = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ModDisplayName),nameof(ModFileLabel))] private string _modName = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSubmitMod), nameof(VersionInvalid), nameof(VersionError))] private string _modVersion = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSubmitMod), nameof(DescriptionCount), nameof(Intro))] private string _modDescription = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSubmitMod), nameof(RepositoryInvalid))]
     private string _repository = "";
     public bool RepositoryInvalid => !string.IsNullOrWhiteSpace(Repository) && ModRepository.Normalize(Repository) == null;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSubmitMod), nameof(ModSize))] private bool _modSelected;
-    public string ModDisplayName => UpdateTarget?.Title ?? (ModName.Length == 0 ? I18nService.Instance["Mod_Example"] : Path.GetFileNameWithoutExtension(ModName));
+    public string ModFileLabel => LegacyChartSource.DisplayModName(ModName);
+    public string ModDisplayName => ModName.Length == 0 ? UpdateTarget?.Title ?? I18nService.Instance["Mod_Example"] : Path.GetFileNameWithoutExtension(ModFileLabel);
     public string ModSize => $"{(_mod?.Length ?? 0) / 1048576d:F2} MB";
     private bool KeepingIntro => UpdateTarget != null && ModDescription == UpdateTarget.Description;
     public int IntroLimit => Math.Max(160, UpdateTarget?.Description?.Length ?? 0);
@@ -153,16 +158,17 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
         if (!ValidMod || _mod is not { } bytes) return;
         var id = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
         AccountStatus = I18nService.Instance["HubX_Uploading"];
-        if (UpdatingMod && TimingUploadPage.SessionVersion != _initialSession)
+        if (EditingMod && TimingUploadPage.SessionVersion != _initialSession)
             throw new InvalidOperationException(I18nService.Instance["HubX_Login"]);
-        var created = await CommunityFiles.SubmitAsync(bytes, id, _lifetime.Token, ModName, _detectedVersion,
+        var (created,published) = await CommunityFiles.SubmitAsync(bytes, id, _lifetime.Token, ModName, _detectedVersion,
             KeepingIntro ? null : Intro, UpdateTarget?.Id, UpdatingMod ? ModChanges.ReplaceLineEndings("\n").Trim() : "",
             ModRepository.Normalize(Repository) ?? (UpdateTarget?.GitHubUrl != null ? "" : null));
         if (_disposed || _mod != bytes) return;
         if (!created) throw new InvalidOperationException(I18nService.Instance["Mod_Duplicate"]);
-        if (EndUpdate != null) { await EndUpdate(true); return; }
+        if (published) Ioc.Default.GetService<IModCatalogService>()?.Invalidate();
+        if (EndUpdate != null) { await EndUpdate(true,published); return; }
         ClearMod();
-        AccountStatus = I18nService.Instance["Mod_Submitted"];
+        AccountStatus = I18nService.Instance[published ? "Mod_PublishedDirectly" : "Mod_Submitted"];
     });
 
     private ReplaySelection? _selection;
@@ -188,8 +194,10 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
         _ = LoadRecentAsync();
     }
 
+    [ObservableProperty] private string _replayDescription = "";
     private void ClearReplay()
     {
+        ReplayDescription = "";
         _selection = null;
         ReplayStatus = "";
         ReplaySaved = false;
@@ -206,7 +214,8 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
         try
         {
             ReplayStatus = I18nService.Instance["HubX_Uploading"];
-            var created = await CommunityFiles.SubmitAsync(selected.Content, selected.Id, _lifetime.Token);
+            var (created,_) = await CommunityFiles.SubmitAsync(selected.Content, selected.Id, _lifetime.Token,
+                description: ReplayDescription.Trim());
             if (_disposed || !Ready || _selection != selected) return;
             ReplaySaved = true;
             ReplayStatus = I18nService.Instance[created ? "HubX_Saved" : "HubX_Duplicate"];
@@ -663,8 +672,8 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
             AccountStatus = "";
             if (path == null || !path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException(I18nService.Instance["Mod_Choose"]);
-            if (UpdateTarget != null && !string.Equals(Path.GetFileName(path), UpdateTarget.Name, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException(string.Format(I18nService.Instance["Mod_NameMismatch"],UpdateTarget.Name));
+            if (RetryName is { } name && !string.Equals(Path.GetFileName(path), name, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException(string.Format(I18nService.Instance["Mod_NameMismatch"], name));
             var current = TimingUploadPage.SessionVersion;
             await using var dll = File.OpenRead(path);
             if (dll.Length is <= 0 or > 33554432) throw new InvalidDataException(I18nService.Instance["Mod_Choose"]);
@@ -673,10 +682,21 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
             var detected = await Task.Run(() => ModVersionReader.Read(content), _lifetime.Token);
             if (_disposed || !Ready || current != TimingUploadPage.SessionVersion) return;
             if (detected == null) throw new InvalidDataException(I18nService.Instance["Mod_NoVersion"]);
+            var filename = Path.GetFileNameWithoutExtension(path) + ".dll";
+            if (UpdateTarget is { } target && !filename.Equals(target.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                if (!target.CanRename)
+                    throw new InvalidDataException(string.Format(I18nService.Instance["Mod_NameMismatch"], target.Name));
+                if ((Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow
+                    is not Views.MainWindow window || !await window.ShowConfirmMessageBoxAsync(
+                        string.Format(I18nService.Instance["Mod_ConfirmRename"], target.Name, filename))
+                    || _disposed || !Ready || current != TimingUploadPage.SessionVersion) return;
+            }
+            else filename = ExpectedModName ?? filename;
             _detectedVersion = detected;
             ModVersion = detected;
             _mod = content;
-            ModName = UpdateTarget?.Name ?? Path.GetFileNameWithoutExtension(path) + ".dll";
+            ModName = filename;
             ModSelected = true;
             return;
         }

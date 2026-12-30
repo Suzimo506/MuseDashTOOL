@@ -89,9 +89,12 @@ public sealed partial record ManagementRow(string Id, string Title, string Detai
     long PackId = 0, bool SeriesCover = false, LoginStatus? Login = null, string[]? Roles = null,
     string? Source = null, uint CommentId = 0, int Slot = 0, string? Body = null,
     string? BanVersion = null, long BanUntil = 0, long BanNow = 0, string[]? BanKinds = null, uint? ParentId = null,
-    ReviewTrack[]? ReviewTracks = null, string? ModSummary = null, string? ModIntro = null, string? ModChanges = null, string? ModOriginal = null)
+    ReviewTrack[]? ReviewTracks = null, string? ModSummary = null, string? ModIntro = null, string? ModChanges = null, string? ModOriginal = null, bool ModRename = false)
 {
+    public string[]? Exemptions { get; init; }
     public bool IntroOnly => ModOriginal != null;
+    public string OriginalLabel => I18nService.Instance[ModRename ? "Mod_OldName" : "Mod_OldIntro"];
+    public string ProposedLabel => I18nService.Instance[ModRename ? "Mod_NewName" : "Mod_NewIntro"];
     public bool HasModReview => ModSummary != null;
     public bool ShowDetail => !HasReviewFiles && !HasModReview;
     public bool HasReviewFiles => ReviewTracks is { Length: > 0 };
@@ -99,8 +102,10 @@ public sealed partial record ManagementRow(string Id, string Title, string Detai
         string.Format(I18nService.Instance["Zone_TrackCount"], ReviewTracks!.Length) +
         $"  ·  {ReviewTracks.Sum(t => t.Size) / 1048576d:0.##} MiB";
     public bool IsComment => Source == "comment" && CommentId > 0;
+    public bool IsReplayReport => Source == "replay";
+    public bool ShowReportedText => IsComment || IsReplayReport && !string.IsNullOrEmpty(Body);
     public bool HasReportChart => !IsComment || Id.Length == 64;
-    public string ReportSource => ManagementViewModel.L(!IsComment ? "reportChart" : ParentId switch
+    public string ReportSource => ManagementViewModel.L(IsReplayReport ? "reportReplay" : !IsComment ? "reportChart" : ParentId switch
     {
         0 => "reportRoot", > 0 => "reportReply", _ => "reportComment"
     });
@@ -122,7 +127,8 @@ public sealed partial record ManagementRow(string Id, string Title, string Detai
 public sealed record ManagementAction(string Key, ManagementRow Row)
 {
     public string Label => ManagementViewModel.L(Key);
-    public bool Danger => Key is "hideComment" or "packHide" or "packDelete" or "replayDelete" or "delete" or "ban" or "reject" or "packReject" or "deprecate" or "grantSuper" or "revokeAdmin" or "revokeReviewer";
+    public bool Danger => Key is "hideReplay" or "hideComment" or "packHide" or "packDelete" or "replayDelete" or "delete" or "ban" or "reject" or "packReject" or "deprecate" or "grantSuper" or "revokeAdmin" or "revokeReviewer"
+        or "revokeModExempt" or "revokePackExempt";
     public bool Primary => Key is "review" or "approve" or "restore" or "packRestore" or "packApprove";
 }
 public sealed partial class ManagementEntry(ManagementRow row, ManagementAction[] actions) : ObservableObject
@@ -227,13 +233,15 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
 
     private string[] Actions(ManagementRow row) => Group switch
     {
+        "reports" when row.IsReplayReport => ["dismissReplay","hideReplay"],
         "reports" when row.IsComment => ["dismissComment","hideComment"],
         "reports" => row.State == "open" ? ["dismiss","hide","delete"] : ["dismiss","delete"],
         "packReviews" => ["packReject","packApprove"],
         "reviews" when row.IntroOnly => ["reject","approve"],
         "reviews" => ["review","reject","approve"],
         "gameBans" when CanModerate && row.IsGameBan => ["gameUnban"],
-        "users" when row.Roles?.Contains("super") == true => [],
+        "users" when row.Id == "0" => [],
+        "users" when row.Roles?.Contains("super") == true => Super && row.Exemptions != null ? ["permissions"] : [],
         "users" when row.State == "banned" => ["unban"],
         "users" when row.State == "admin" => Super ? ["permissions"] : [],
         "users" => Super ? ["permissions","ban"] : ["ban"],
@@ -527,14 +535,17 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
             await LoadAsync(Page,ct);
             return;
         }
-        var warn = action.Key switch { "approve" => L(row.IntroOnly ? "verifyIntro" : "verify"), "delete" => L("permanent"),
+        var warn = action.Key switch { "approve" => L(row.ModRename ? "verifyRename" : row.IntroOnly ? "verifyIntro" : "verify"), "delete" => L("permanent"),
             "replayDelete" => L("replayDeleteWarning"),
             "packHide" => L("packHideWarning"), "packDelete" => L("packDeleteWarning"),
+            "grantModExempt" => L("modExemptWarning"),
+            "grantPackExempt" => L("packExemptWarning"),
+            "revokeModExempt" or "revokePackExempt" => L("revokeExemptWarning"),
             "grantSuper" => L("superWarning"), _ => "" };
         if (action.Key == "hideComment")
             warn = L(row.ParentId > 0 ? "removeReplyWarning" : "removeCommentWarning");
         var target = row.IsComment ? $"{row.Title} · {row.ReportSource} #{row.CommentId}\n{row.Body}" :
-            Replays ? $"{row.Title}\n{row.Detail}" : Users ? $"{row.Title} · UID {row.Id}" : row.Title;
+            Replays || row.IsReplayReport ? $"{row.Title}\n{row.Detail}" : Users ? $"{row.Title} · UID {row.Id}" : row.Title;
         if (action.Key is not ("deprecate" or "unDeprecate") &&
             !await window.ShowConfirmMessageBoxAsync($"{action.Label} · {target}？\n{warn}")) return;
         CheckSession();
@@ -551,7 +562,7 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
             ZoneListCache.Clear(ZoneList.Mods);
             CommunityToolkit.Mvvm.DependencyInjection.Ioc.Default.GetService<IModCatalogService>()?.Invalidate();
         }
-        if (action.Key == "replayDelete") ZoneListCache.Clear(ZoneList.Replays);
+        if (action.Key is "replayDelete" or "hideReplay") ZoneListCache.Clear(ZoneList.Replays);
         if (action.Key == "hideComment") ZoneListCache.Clear(ZoneList.Community);
         CheckSession();
         while (action.Key == "packApprove" && result.TryGetProperty("remaining",out var remaining)
@@ -576,11 +587,19 @@ public sealed partial class ManagementViewModel : ViewModelBase, IDisposable
     {
         var row = entry.Row;
         RoleTarget = row;
-        RoleActions = [
-            new(row.Roles?.Contains("reviewer") == true ? "revokeReviewer" : "grantReviewer", row),
-            new(row.Roles?.Contains("admin") == true ? "revokeAdmin" : "grantAdmin", row),
-            new("grantSuper", row)
-        ];
+        var actions = new List<ManagementAction>();
+        if (Super && row.Roles?.Contains("super") != true)
+        {
+            actions.Add(new(row.Roles?.Contains("reviewer") == true ? "revokeReviewer" : "grantReviewer", row));
+            actions.Add(new(row.Roles?.Contains("admin") == true ? "revokeAdmin" : "grantAdmin", row));
+            actions.Add(new("grantSuper", row));
+        }
+        if (Super && row.Exemptions is { } grants)
+        {
+            actions.Add(new(grants.Contains("mod") ? "revokeModExempt" : "grantModExempt", row));
+            actions.Add(new(grants.Contains("pack") ? "revokePackExempt" : "grantPackExempt", row));
+        }
+        RoleActions = actions.ToArray();
         entry.RolesOpen = true;
     }
 

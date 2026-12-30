@@ -141,8 +141,12 @@
                                FontSize="14" FontStyle="Italic" Foreground="{DynamicResource CardTextSubBrush}"/>
                 </StackPanel>
                 <Border Grid.Column="2" Background="{DynamicResource ShellDividerBrush}" Margin="0,4"/>
-                <Grid Grid.Column="3" RowDefinitions="Auto,Auto,Auto" VerticalAlignment="Center">
-                    <Grid ColumnDefinitions="Auto,*,Auto,1.05*,Auto" ColumnSpacing="8">
+                <Grid Grid.Column="3" RowDefinitions="Auto,Auto,Auto,Auto" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,9" IsVisible="{Binding HasUploadTime}">
+                        <TextBlock Classes="sub" Text="{Binding [Zone_Time], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <TextBlock Classes="sub" Text="{Binding Chart.UploadedText}" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+                    </StackPanel>
+                    <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,1.05*,Auto" ColumnSpacing="8">
                         <TextBlock Grid.ColumnSpan="2" IsVisible="{Binding !HasUploader}" VerticalAlignment="Center"
                                    FontSize="12" Foreground="{DynamicResource ThemeTextTertiaryBrush}"
                                    Text="{Binding [Mod_NetworkSource], Source={x:Static i18n:I18nService.Instance}}"/>
@@ -194,7 +198,7 @@
                             <ContentControl Content="{Binding Chart.DownloadFeedback}" ContentTemplate="{StaticResource DownloadAction}"/>
                         </Button>
                     </Grid>
-                    <ItemsControl Grid.Row="1" Margin="0,9,0,0" Classes="tagList" ItemsSource="{Binding Tags}" IsVisible="{Binding !!Tags.Length}">
+                    <ItemsControl Grid.Row="2" Margin="0,9,0,0" Classes="tagList" ItemsSource="{Binding Tags}" IsVisible="{Binding !!Tags.Length}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="models:ChartTag">
                                 <Button Classes="chartTag detail"
@@ -202,7 +206,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock Grid.Row="2" Classes="sub" Text="{Binding TransferError}" ToolTip.Tip="{Binding TransferError}" IsVisible="{Binding TransferError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <TextBlock Grid.Row="3" Classes="sub" Text="{Binding TransferError}" ToolTip.Tip="{Binding TransferError}" IsVisible="{Binding TransferError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                 </Grid>
             </Grid>
         </Border>

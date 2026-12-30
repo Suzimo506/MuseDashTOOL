@@ -33,6 +33,7 @@ internal sealed record ReplayCardInfo(int FormatVersion, string InputEncoding, D
     string PlayerName, ReplayChartInfo? Chart)
 {
     public bool Cleared { get; init; } = true;
+    public string Description { get; init; } = "";
 }
 
 internal sealed record ReplayChartInfo(string Title, string Composer, string Charter, string Level, string Bpm, float DurationSeconds)
@@ -62,6 +63,7 @@ public sealed class ReplayInfo : ObservableObject
     internal ReplayCardInfo? Card { get; init; }
     public bool CanWithdraw { get; init; }
     public string Uploader { get; init; } = "";
+    public long UploadedAt { get; init; }
     public string? UploaderProfile { get; init; }
     public AvatarRef? UploaderPortrait { get; init; }
     public bool HasUploader => Uploader.Length > 0;
@@ -82,6 +84,10 @@ public sealed class ReplayInfo : ObservableObject
     public string? OfficialUid => Card is { } card && card.Chart?.IsCustom != true &&
         ChartSelectionRules.IsRecommendableOfficialUid(card.ChartUid) ? card.ChartUid : null;
     internal string? PublicReplayId { get; init; }
+    public bool CloudReplay => PublicReplayId != null;
+    public string Description => Card?.Description ?? "";
+    public bool ShowDescription => CloudReplay && !string.IsNullOrWhiteSpace(Description);
+    public bool CanReport => CloudReplay && !CanWithdraw;
     public string Title => string.IsNullOrWhiteSpace(Card?.Chart?.Title) ? Path.GetFileNameWithoutExtension(FilePath) : Card.Chart.Title;
     public string Player => string.IsNullOrWhiteSpace(Card?.PlayerName) ? L("Replay_UnknownPlayer") : Card.PlayerName;
     public string Recorded => Card?.RecordedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ?? "";

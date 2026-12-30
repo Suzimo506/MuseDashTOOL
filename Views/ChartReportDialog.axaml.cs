@@ -17,6 +17,21 @@ public partial class ChartReportDialog : Window
     }
 
     private string _id = "";
+    private bool _replay;
+
+    internal static Task ShowReplayAsync(Window owner, MdModManager.Models.ReplayInfo replay)
+    {
+        var dialog = new ChartReportDialog
+        {
+            Title = I18nService.Instance["Report_Replay"], _id = replay.PublicReplayId!, _replay = true
+        };
+        dialog.ChartName.Text = $"{replay.Title} · {replay.Player}\n{replay.Description}".TrimEnd();
+        dialog.Reasons.Children.Clear();
+        foreach (var key in new[] { "Report_Intro", "Report_Other" })
+            dialog.Reasons.Children.Add(new RadioButton { GroupName = "reason", Content = I18nService.Instance[key],
+                IsEnabled = key != "Report_Intro" || replay.ShowDescription });
+        return dialog.ShowDialog(owner);
+    }
     private uint _commentId;
     private int _slot;
     private string? _hash;
@@ -41,8 +56,10 @@ public partial class ChartReportDialog : Window
         try
         {
             var details = Details.Text ?? "";
+            if (_replay && reason == 1 && string.IsNullOrWhiteSpace(details))
+                throw new InvalidOperationException(I18nService.Instance["Report_Hint"]);
             object request = _commentId == 0
-                ? new { manage = "report", id = _id, reason, details }
+                ? new { manage = _replay ? "reportReplay" : "report", id = _id, reason, details }
                 : new { manage = "reportComment", id = _id, slot = _slot, hash = _hash, commentId = _commentId, reason, details };
             await TimingZoneService.CommunityAsync(request, CancellationToken.None);
             Feedback.Text = I18nService.Instance["Report_Sent"];

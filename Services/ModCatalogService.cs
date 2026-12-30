@@ -63,7 +63,8 @@ public class ModCatalogService : IModCatalogService
             if (!verified && !TryParseCatalog(StaticJsonData, out list))
                 return new List<ModInfo>();
 
-            var mods = list!.Where(e => !LegacyChartSource.Matches(e.Name)).Select(e => new ModInfo
+            var mods = list!.Where(e => !LegacyChartSource.MatchesMod(e.Name)
+                && !LegacyChartSource.MatchesMod(e.FileName ?? e.FileNameSnake)).Select(e => new ModInfo
             {
                 Name = e.Name ?? "",
                 Version = e.CurrentVersion ?? "",
@@ -73,6 +74,7 @@ public class ModCatalogService : IModCatalogService
                     ? new AvatarRef(profile, 0, ReadOptionalString(e.ExtraFields, "uploaderPortrait")) : null,
                 UploaderProfile = ReadOptionalString(e.ExtraFields, "uploaderProfile")
                     ?? ReadOptionalString(e.ExtraFields, "uploaderChart"),
+                PreviousFiles = e.PreviousFiles ?? [],
                 FileName = !string.IsNullOrWhiteSpace(e.FileName)
                     ? e.FileName
                     : !string.IsNullOrWhiteSpace(e.FileNameSnake)
@@ -82,6 +84,7 @@ public class ModCatalogService : IModCatalogService
                 DownloadCount = e.DownloadCount,
                 FirstPublished = e.FirstPublished,
                 LastUpdated = e.LastUpdated,
+                UploadedAt = e.UploadedAt,
                 Deprecated = verified ? e.Deprecated : null,
                 DeprecationReason = verified && e.Deprecated == true ? e.DeprecationReason : null,
                 HomePage = ResolveHomePage(e),
@@ -159,12 +162,14 @@ public class ModCatalogService : IModCatalogService
         [JsonPropertyName("game_version")] public string? GameVersion { get; set; }
         [JsonPropertyName("current_version")] public string? CurrentVersion { get; set; }
         [JsonPropertyName("description")] public string? Description { get; set; }
+        [JsonPropertyName("previousFiles")] public ModPredecessor[]? PreviousFiles { get; set; }
         [JsonPropertyName("fileName")] public string? FileName { get; set; }
         [JsonPropertyName("file_name")] public string? FileNameSnake { get; set; }
         [JsonPropertyName("sha256")] public string? Sha256 { get; set; }
         [JsonPropertyName("downloadCount")] public long? DownloadCount { get; set; }
         [JsonPropertyName("firstPublished")] public long? FirstPublished { get; set; }
         [JsonPropertyName("lastUpdated")] public long? LastUpdated { get; set; }
+        [JsonPropertyName("uploadedAt")] public long UploadedAt { get; set; }
         [JsonPropertyName("repository")] public string? Repository { get; set; }
         [JsonPropertyName("deprecated")] public bool? Deprecated { get; set; }
         [JsonPropertyName("deprecationReason")] public string? DeprecationReason { get; set; }

@@ -1,5 +1,6 @@
 using System;
 using Avalonia;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -205,14 +206,12 @@ public class MarqueeText : UserControl
         _textBlock2.IsVisible = true;
 
         var move = visual.Compositor.CreateVector3DKeyFrameAnimation();
-        // 先让读者看清开头，也避免滚动和卡片刚出现时的动效争抢画面。
-        const double pause = 1.2;
-        move.Duration = TimeSpan.FromSeconds(pause + distance / Speed);
+        // 一轮正好移动一个副本的间距，首尾同速衔接。
+        move.Duration = TimeSpan.FromSeconds(distance / Speed);
         move.IterationBehavior = AnimationIterationBehavior.Forever;
         move.StopBehavior = AnimationStopBehavior.SetToInitialValue;
         move.InsertKeyFrame(0, default);
-        move.InsertKeyFrame((float)(pause / move.Duration.TotalSeconds), default);
-        move.InsertKeyFrame(1, new Vector3D(-distance, 0, 0));
+        move.InsertKeyFrame(1, new Vector3D(-distance, 0, 0), new LinearEasing());
         visual.StartAnimation(nameof(visual.Offset), move);
     }
 

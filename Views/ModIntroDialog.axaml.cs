@@ -17,14 +17,27 @@ public partial class ModIntroDialog : Window
         Opened += (_, _) => Intro.Focus();
     }
 
-    internal ModIntroDialog(ModAsset item, Func<string, Task> send) : this()
+    private readonly bool _rename;
+    internal ModIntroDialog(ModAsset item, Func<string, Task> send, bool rename = false) : this()
     {
         _send = send;
-        _original = item.Description?.Trim() ?? "";
+        _rename = rename;
+        _original = rename ? item.Title : item.Description?.Trim() ?? "";
         Subject.Text = item.Title;
         Version.Text = item.DisplayVersion;
-        var draft = item.Revision?.DraftIntro ?? _original;
-        Intro.MaxLength = Math.Max(160, draft.Length);
+        var draft = rename ? System.IO.Path.GetFileNameWithoutExtension(item.Revision?.DraftName) ?? _original
+                           : item.Revision?.DraftIntro ?? _original;
+        if (rename)
+        {
+            Title = I18nService.Instance["Mod_Rename"];
+            FieldLabel.Text = I18nService.Instance["Mod_NewName"];
+            Avalonia.Automation.AutomationProperties.SetName(Intro, FieldLabel.Text);
+            Hint.Text = I18nService.Instance["Mod_RenameHelp"];
+            Intro.Height = 44;
+            Intro.TextWrapping = Avalonia.Media.TextWrapping.NoWrap;
+            Opened += (_, _) => Intro.SelectAll();
+        }
+        Intro.MaxLength = Math.Max(rename ? 76 : 160, draft.Length);
         Intro.Text = draft;
         ValidateIntro();
     }
@@ -32,8 +45,13 @@ public partial class ModIntroDialog : Window
     private void ValidateIntro()
     {
         var text = Intro.Text ?? "";
-        Counter.Text = $"{text.Length} / 160";
-        Submit.IsEnabled = text.Length <= 160 && !string.IsNullOrWhiteSpace(text) && text.Trim() != _original;
+        int limit = _rename ? 76 : 160;
+        Counter.Text = $"{text.Length} / {limit}";
+        Submit.IsEnabled = text.Length <= limit && !string.IsNullOrWhiteSpace(text) &&
+            (_rename ? !text.Trim().Equals(_original, StringComparison.OrdinalIgnoreCase)
+                       && !text.Trim().EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
+                       && System.Text.RegularExpressions.Regex.IsMatch(text.Trim(), @"\A[\w-][\w. +\-]*\z")
+                     : text.Trim() != _original);
         Feedback.IsVisible = false;
     }
 

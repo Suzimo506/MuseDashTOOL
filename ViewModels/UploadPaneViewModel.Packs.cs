@@ -67,7 +67,7 @@ public sealed partial class UploadPaneViewModel
     private Action<TimingZoneChart?, string?>? EndTrack { get; init; }
     public string? TargetPack { get; init; }
     public bool AddingTrack => EndTrack != null;
-    public bool StandaloneUpload => !AddingTrack && !UpdatingMod;
+    public bool StandaloneUpload => !AddingTrack && !EditingMod;
 
     private string? _initialTrack;
 
@@ -264,7 +264,8 @@ public sealed partial class UploadPaneViewModel
         }
         AccountStatus = PackString("Finalizing");
         int reused;
-        try { reused = await TimingZoneService.SubmitPackAsync(title,intro,cover,imports,session,ct); }
+        bool published;
+        try { (reused,published) = await TimingZoneService.SubmitPackAsync(title,intro,cover,imports,session,ct); }
         catch (InvalidOperationException)
         {
             foreach (var track in tracks) track.StagedId = null;
@@ -272,6 +273,6 @@ public sealed partial class UploadPaneViewModel
         }
         if (_disposed || session != TimingUploadPage.SessionVersion) return;
         ClearPackDraft();
-        AccountStatus = string.Format(PackString("Pending"),tracks.Length,reused,tracks.Length-reused);
+        AccountStatus = string.Format(PackString(published ? "PublishedDirectly" : "Pending"),tracks.Length,reused,tracks.Length-reused);
     });
 }

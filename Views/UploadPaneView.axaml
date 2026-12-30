@@ -97,7 +97,7 @@
             <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12" Margin="0,0,0,18">
                 <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                     <PathIcon Classes="PageMark" IsVisible="{Binding StandaloneUpload}"/>
-                    <Button Classes="UploadAction" IsVisible="{Binding UpdatingMod}" Command="{Binding CancelModUpdateCommand}" IsEnabled="{Binding !Busy}"
+                    <Button Classes="UploadAction" IsVisible="{Binding EditingMod}" Command="{Binding CancelModUpdateCommand}" IsEnabled="{Binding !Busy}"
                             Content="{Binding [Detail_Back], Source={x:Static i18n:I18nService.Instance}}"/>
                     <Button Classes="UploadAction" IsVisible="{Binding AddingTrack}" Command="{Binding BackToPackCommand}" IsEnabled="{Binding !Busy}"
                             Content="{Binding [Detail_Back], Source={x:Static i18n:I18nService.Instance}}"/>
@@ -164,7 +164,7 @@
                             <StackPanel IsVisible="{Binding IsMod}" Spacing="8">
                                 <TextBlock IsVisible="{Binding !ModSelected}" Classes="hero" Text="{Binding ModHeading}"/>
                                 <TextBlock IsVisible="{Binding !ModSelected}" Classes="spec" Text="{Binding ModFileHint}"/>
-                                <TextBlock IsVisible="{Binding ModSelected}" Classes="hero" Text="{Binding ModName}" ToolTip.Tip="{Binding ModName}"/>
+                                <TextBlock IsVisible="{Binding ModSelected}" Classes="hero" Text="{Binding ModFileLabel}" ToolTip.Tip="{Binding ModFileLabel}"/>
                                 <TextBlock IsVisible="{Binding ModSelected}" Classes="spec" Text="{Binding ModSize}" FontFamily="Segoe UI"/>
                             </StackPanel>
                             <Button Classes="UploadAction Primary" Click="Choose" HorizontalAlignment="Left" IsEnabled="{Binding CanPick}" Margin="0,8,0,0">
@@ -294,7 +294,7 @@
                     <TextBlock Grid.Row="2" Text="{Binding ReplayStatus}" Foreground="{DynamicResource SvgIconBrush}" IsVisible="{Binding ReplayStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                 </Grid>
             </Grid>
-            <Grid Grid.Row="2" IsVisible="{Binding HasReplay}" RowDefinitions="194,*,Auto,Auto" RowSpacing="18">
+            <Grid Grid.Row="2" IsVisible="{Binding HasReplay}" RowDefinitions="176,*,Auto,Auto" RowSpacing="14">
                 <Border CornerRadius="18" ClipToBounds="True" Background="#201B32">
                     <Panel>
                         <Image Source="/Assets/Scenes/7.png" Stretch="UniformToFill"/>
@@ -392,10 +392,15 @@
                         </Grid>
                     </Grid>
                 </Border>
-                <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="4,0">
-                    <PathIcon Data="{DynamicResource NavReplay}" Width="18" Height="18" Foreground="{DynamicResource SvgIconBrush}"/>
-                    <TextBlock Classes="Sub" Text="{Binding Replay.FilePath}" Grid.Column="1" MaxLines="1" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Grid.Column="2" Classes="Sub" FontFamily="Segoe UI" Text="{Binding Replay.SizeText}"/>
+                <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16" Margin="4,0">
+                    <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding [HubX_Intro], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <TextBox Grid.Column="1" Text="{Binding ReplayDescription, Mode=TwoWay}" MaxLength="30" MinHeight="44"
+                             Padding="14,8" CornerRadius="10" VerticalContentAlignment="Center"
+                             IsReadOnly="{Binding !CanSaveReplay}" Background="{DynamicResource ControlBgBrush}"
+                             AutomationProperties.Name="{Binding [HubX_Intro], Source={x:Static i18n:I18nService.Instance}}"
+                             Watermark="{Binding [HubX_IntroHint], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <TextBlock Grid.Column="2" Classes="Sub" MinWidth="44" VerticalAlignment="Center" TextAlignment="Right"
+                               FontFamily="Segoe UI" Text="{Binding ReplayDescription.Length, StringFormat='{}{0}/30'}"/>
                 </Grid>
                 <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="16">
                     <StackPanel Spacing="5" VerticalAlignment="Center">

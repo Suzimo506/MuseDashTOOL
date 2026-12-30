@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Security.Cryptography;
 using MdModManager.Services;
+using MdModManager.Models;
 
 // Offline: use the real transfer/verification code, never sign requests or spend a download grant.
 byte[] content = "test mod"u8.ToArray();
@@ -19,6 +20,52 @@ void Check(bool ok, string name)
     if (!ok) throw new Exception(name);
     Console.WriteLine("PASS " + name);
 }
+
+var sandbox = Directory.CreateTempSubdirectory("mdt-mod-rename-");
+try
+{
+    var folder = sandbox.CreateSubdirectory("Mods").FullName;
+    var oldPath = Path.Combine(folder, "First.dll.disabled");
+    var temp = Path.Combine(folder, "download.tmp");
+    var target = Path.Combine(folder, "Final.dll");
+    byte[] original = "old version"u8.ToArray();
+    var oldHash = Convert.ToHexStringLower(SHA256.HashData(original));
+    ModPredecessor[] history = [new("Second.dll", oldHash, "Second"), new("First.dll", oldHash, "First")];
+    File.WriteAllBytes(oldPath, original);
+    File.WriteAllBytes(temp, original);
+    Check(ModMigration.Matches(oldPath,"Final.dll",hash,history), "verified disabled predecessor across two renames");
+    ModMigration.Commit(folder,"Final.dll",oldHash,history,null,temp,false);
+    Check(File.Exists(oldPath) && !File.Exists(target), "standalone rename does not move a file");
+    void Refuse(string label, string? updating, bool game = false)
+    {
+        var before = File.ReadAllBytes(oldPath);
+        try { ModMigration.Commit(folder,"Final.dll",hash,history,updating,temp,game); }
+        catch (Exception e) when (e is IOException or InvalidDataException)
+        {
+            Check(File.ReadAllBytes(oldPath).SequenceEqual(before) && !File.Exists(target+".disabled"), label);
+            return;
+        }
+        throw new Exception(label);
+    }
+    Refuse("invalid download leaves previous version",oldPath);
+    File.WriteAllBytes(temp, content);
+    Refuse("plain download cannot replace a predecessor",null);
+    Refuse("game started during download",oldPath,true);
+    File.WriteAllBytes(oldPath,[1]);
+    Check(!ModMigration.Matches(oldPath,"Final.dll",hash,history),"unknown namesake is not an update candidate");
+    Refuse("old file changed after scan",oldPath);
+    File.WriteAllBytes(oldPath,original);
+    File.WriteAllBytes(target,[2]);
+    Refuse("destination collision",oldPath);
+    File.Delete(target);
+    using (File.Open(oldPath,FileMode.Open,FileAccess.Read,FileShare.Read))
+        if (OperatingSystem.IsWindows()) Refuse("locked original rolls back new file",oldPath);
+    File.WriteAllBytes(temp,content);
+    ModMigration.Commit(folder,"Final.dll",hash,history,oldPath,temp,false);
+    Check(!File.Exists(oldPath) && File.ReadAllBytes(target+".disabled").SequenceEqual(content),
+        "verified update removes only the old file and stays disabled");
+}
+finally { sandbox.Delete(true); }
 
 using (var oldCatalog = System.Text.Json.JsonDocument.Parse("""{"version":1}"""))
 using (var catalog = System.Text.Json.JsonDocument.Parse(

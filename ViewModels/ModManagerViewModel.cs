@@ -330,6 +330,11 @@ public partial class ModManagerViewModel : ObservableObject
             _allRemoteMods = remoteMods.Select(r =>
             {
                 bool isInstalled = installed.TryGetValue(r.FileName, out var localMod) && IsModMatch(localMod, r);
+                if (r.PreviousFiles.Length != 0)
+                {
+                    localMod = installed.Values.FirstOrDefault(m => m.RemoteInfo == r);
+                    isInstalled = localMod != null;
+                }
                 bool isIncompatible = !string.IsNullOrEmpty(_gameVersion)
                     && r.GameVersion != "*"
                     && r.GameVersion != _gameVersion;
@@ -460,6 +465,10 @@ public partial class ModManagerViewModel : ObservableObject
             var enableFuzzy = _configService.Config.EnableFuzzySearch;
             sourceList = sourceList.Where(m =>
                 SearchHelper.IsMatch(m.Name, SearchText, enableFuzzy) ||
+                (m.RemoteInfo is { PreviousFiles.Length: > 0 } remote &&
+                    (SearchHelper.IsMatch(remote.Name, SearchText, enableFuzzy) ||
+                     remote.PreviousFiles.Any(p => SearchHelper.IsMatch(p.Name, SearchText, enableFuzzy)
+                        || SearchHelper.IsMatch(p.FileName, SearchText, enableFuzzy)))) ||
                 SearchHelper.IsMatch(m.Author, SearchText, enableFuzzy) ||
                 m.MatchesDescription(SearchText, enableFuzzy) ||
                 (IsDownloadPage && m.RemoteInfo?.Uploader is { } name && SearchHelper.IsMatch(name, SearchText, enableFuzzy))
@@ -619,7 +628,7 @@ public partial class ModManagerViewModel : ObservableObject
     public async Task DownloadModAsync(LocalMod mod)
     {
         if (mod.RemoteInfo == null || mod.IsDownloading) return;
-        await PerformDownloadAsync(mod.RemoteInfo, isUpdate: false, localMod: mod);
+        await PerformDownloadAsync(mod.RemoteInfo, isUpdate: mod.DownloadListHasUpdate && mod.RemoteInfo.PreviousFiles.Length != 0, localMod: mod);
     }
 
     [RelayCommand]
@@ -868,6 +877,20 @@ public partial class ModManagerViewModel : ObservableObject
         LocalMod? localMod)
     {
         var downloadUrl = BuildDownloadUrl(remoteInfo, fileName, "Mods");
+        if (remoteInfo.PreviousFiles.Length != 0)
+        {
+            if (gameRunning) throw new IOException(I18nService.Instance["Mod_RenameClose"]);
+            if (isUpdate && string.IsNullOrEmpty(localMod?.FilePath))
+                localMod = _allLocalMods.FirstOrDefault(m => m.CanUpdate && m.RemoteInfo == remoteInfo)
+                    ?? throw new IOException(I18nService.Instance["Mod_RenameConflict"]);
+            var downloads = await ModMigration.InstallAsync(client, downloadUrl, gamePath, fileName, remoteInfo.SHA256,
+                remoteInfo.PreviousFiles, isUpdate ? localMod?.FilePath : null);
+            await LoadModsAsync(false, default);
+            if (downloads.HasValue)
+                _allRemoteMods.FirstOrDefault(m => m.RemoteInfo?.SHA256 == remoteInfo.SHA256)?.SetDownloadCount(downloads.Value);
+            RefreshList();
+            return;
+        }
         var targetPath = gameRunning
             ? System.IO.Path.Combine(_stagingService.GetStagingPath(gamePath),
                 isUpdate && localMod != null ? localMod.FileName : fileName)

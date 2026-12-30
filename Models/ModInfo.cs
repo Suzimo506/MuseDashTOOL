@@ -47,6 +47,9 @@ public class ModInfo
     [JsonPropertyName("fileName")]
     public string FileName { get; set; } = "";
 
+    [JsonPropertyName("previousFiles")]
+    public ModPredecessor[] PreviousFiles { get; set; } = [];
+
     // Gitee 没有 downloadLink 字段，通过 FileName 拼接，保留字段兼容老格式
     [JsonPropertyName("downloadLink")]
     public string DownloadLink { get; set; } = "";
@@ -84,6 +87,9 @@ public class ModInfo
 
     [JsonPropertyName("lastUpdated")]
     public long? LastUpdated { get; set; }
+
+    [JsonPropertyName("uploadedAt")]
+    public long UploadedAt { get; set; }
 
     [JsonPropertyName("deprecated")]
     public bool? Deprecated { get; set; }

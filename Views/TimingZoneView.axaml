@@ -171,6 +171,7 @@
                                                 <TextBlock Text="{Binding SizeLabel}" Classes="DetailLabel" Foreground="#EBE1EB" VerticalAlignment="Center"/>
                                             </StackPanel>
                                             </Viewbox>
+                                            <controls:UploadStamp Timestamp="{Binding UploadedAt}" HorizontalAlignment="Left" Foreground="#EBE1EB"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="10">
                                             <PathIcon Data="M1 2L3 0L11 8L3 16L1 14L7 8Z" Width="8" Height="14"
@@ -204,6 +205,7 @@
                     <Border Background="Transparent" Padding="16,6,6,6">
                     <StackPanel Orientation="Horizontal" Spacing="12">
                       <StackPanel VerticalAlignment="Center" Spacing="5">
+                        <controls:UploadStamp Timestamp="{Binding CurrentPack.UploadedAt}" HorizontalAlignment="Right" Foreground="#EBE1EB"/>
                         <TextBlock Text="{Binding [Pack_Maintainer], Source={x:Static i18n:I18nService.Instance}}" Foreground="#DFCBD6" FontSize="12" HorizontalAlignment="Right"/>
                         <TextBlock Classes="maintainerName" Text="{Binding CurrentPack.Maintainer}" FontWeight="Bold" Foreground="#FFFFF9" FontSize="17" HorizontalAlignment="Right"/>
                         <TextBlock IsVisible="{Binding PackViewOnly}" Text="{Binding [Zone_ViewOnly], Source={x:Static i18n:I18nService.Instance}}" Classes="DetailLabel" Foreground="#EBE1EB" MaxWidth="170" TextWrapping="Wrap"/>

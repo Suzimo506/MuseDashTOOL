@@ -37,14 +37,14 @@ public sealed record SocialNotice(string Kind, string Name, string Title, string
     public bool IsSingleLine => IsFollow || IsRole;
     public string Heading => Kind == "reviewApproved" ? SocialViewModel.L("approved_" + Resource)
         : Kind == "reviewReturn" ? SocialViewModel.L("returned_" + Resource)
-        : Kind == "reportResult" ? SocialViewModel.L(CommentId > 0 ? "commentResult" : "chartResult") + $"  #{Report}"
+        : Kind == "reportResult" ? SocialViewModel.L(Resource == "replay" ? "replayResult" : CommentId > 0 ? "commentResult" : "chartResult") + $"  #{Report}"
         : IsFollow ? string.Format(SocialViewModel.L("NewFollower"), Name)
         : IsRole ? string.Format(SocialViewModel.L(Kind), I18nService.Instance["Manage_" + Role])
         : Name;
     public AvatarRef? Face => Profile is { Length: 32 } ? new AvatarRef(Profile, 0, Portrait) : null;
     public string Summary => IsSingleLine ? ""
         : Kind is "reviewReturn" or "reviewApproved" ? Title
-        : Kind == "reportResult" ? SocialViewModel.L("result_" + Outcome) + "  ·  " + Title +
+        : Kind == "reportResult" ? SocialViewModel.L(Resource == "replay" && Outcome == "hide" ? "result_hideReplay" : "result_" + Outcome) + "  ·  " + Title +
             (CommentId > 0 ? $"  ·  #{CommentId}" : "")
         : SocialViewModel.L(Kind == "transfer" ? "transfer_" + Resource : Kind) + "  " + Title;
     public bool CanOpen => Unread || (IsFollow ? Profile is { Length: 32 } : Chart is { Length: 64 });

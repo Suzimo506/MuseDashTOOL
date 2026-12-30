@@ -16,7 +16,7 @@
     <RootNamespace>MdModManager</RootNamespace>
     <AssemblyName>MuseDashTOOL</AssemblyName>
     <ApplicationIcon>Assets\MuseDashTOOL.ico</ApplicationIcon>
-    <Version>1.6.10</Version>
+    <Version>1.7.0</Version>
     <AssemblyVersion>$(Version)</AssemblyVersion>
     <FileVersion>$(Version)</FileVersion>
     <PublishSingleFile>true</PublishSingleFile>
@@ -38,7 +38,7 @@
   <ItemGroup>
     <AssemblyMetadata Include="TimingZoneUrl" Value="$(TimingZoneUrl)" Condition="'$(TimingZoneUrl)' != ''" />
     <AvaloniaResource Include="Assets\**\*.png;Assets\**\*.jpg;Assets\**\*.jpeg;Assets\**\*.webp;Assets\**\*.ico;Assets\**\*.svg;Assets\**\*.ttf;Assets\**\*.otf;Assets\**\*LICENSE.txt;Assets\Locales\*.json"
-                      Exclude="Assets\Preview.png;Assets\Embedded\**" />
+                      Exclude="Assets\Preview*.png;Assets\Embedded\**" />
     <EmbeddedResource Include="Assets\classdata.tpk" />
     
     <!-- 嵌入核心资源，实现单文件独立运行 -->

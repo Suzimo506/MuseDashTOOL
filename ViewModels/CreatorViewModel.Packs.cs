@@ -9,7 +9,7 @@ using System.Text.Json;
 
 namespace MdModManager.ViewModels;
 
-public sealed record PackApplication(string Title, long PackUid, string Status, long Submitted, long? Decided, int Tracks, string? Reason, string? ReturnId = null)
+public sealed record PackApplication(string Title, long PackUid, string Status, long Submitted, long? Decided, int Tracks, string? Reason, string? ReturnId = null, string? ReviewId = null)
 {
     private static string Text(string key) => I18nService.Instance["Pack_" + key];
     private static string Date(long value) => DateTimeOffset.FromUnixTimeSeconds(value).ToLocalTime().ToString("yyyy-MM-dd HH:mm");
@@ -51,6 +51,18 @@ public sealed partial class CreatorViewModel
     private UploadPaneViewModel? _trackEditor;
     private static string PackText(string key) => I18nService.Instance["Pack_" + key];
     public bool PacksSelected => Category == "Pack";
+    [ObservableProperty] private string _packQuery = "";
+    [ObservableProperty] private int _packSort;
+    private TimingZoneService.PackInfo[] _profilePacks = [];
+    partial void OnPackSortChanged(int value)
+    {
+        if (value >= 0 && !Managing && PacksSelected && !Busy) FilterPacks();
+    }
+    [RelayCommand] private void FilterPacks()
+    {
+        if (Managing || !PacksSelected || Busy) return;
+        ShowPacks(null, false);
+    }
     [ObservableProperty] private IReadOnlyList<ZonePackCard> _maintained = [];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPack), nameof(HasSeries))]
     private ZonePackCard? _activePack;
@@ -84,6 +96,7 @@ public sealed partial class CreatorViewModel
         LoadingTracks = TracksFailed = false;
         CloseTrackEditor();
         Maintained = [];
+        _profilePacks = [];
         ActivePack = null;
         _original = [];
         ResetPack();
@@ -107,10 +120,34 @@ public sealed partial class CreatorViewModel
         if (!refresh && !Public && _packIds.Any(id => !entries.Any(p => p.PackUid == id)))
             entries = await TimingZoneService.FetchPacksAsync(_life.Token,refresh:true);
         if (_disposed || !PacksSelected || (!Public && session != TimingUploadPage.SessionVersion)) return;
-        Maintained = entries.Where(p => _packIds.Contains(p.PackUid)).Select(p => new ZonePackCard([p])).ToList();
+        _profilePacks = entries.Where(p => _packIds.Contains(p.PackUid)).ToArray();
+        UpdateCategoryStats();
+        ShowPacks(selected,refresh);
+    }
+
+    private void ShowPacks(long? selected, bool refresh)
+    {
+        IEnumerable<TimingZoneService.PackInfo> entries = _profilePacks;
+        var query = PackQuery.Trim();
+        if (!Managing)
+        {
+            if (query.Length != 0)
+                entries = entries.Where(p => Helpers.SearchHelper.IsMatch($"{p.Title} {p.Series} {p.Description} #{p.PackUid}",query,true));
+            entries = entries.OrderByDescending(p => PackSort switch {
+                1 => p.LikesCount, 2 => p.DownloadCount, _ => p.UploadedAt
+            }).ThenByDescending(p => p.UploadedAt).ThenByDescending(p => p.PackUid);
+        }
+        Status = "";
+        Maintained = entries.Select(p => new ZonePackCard([p])).ToList();
         var first = Maintained.FirstOrDefault(p => p.Uid == selected) ?? Maintained.FirstOrDefault();
         if (first != null) _ = SelectPackAsync(first,refresh);
         else if (HasPackHistory) ShowPackHistory = true;
+        else if (!Managing && query.Length != 0)
+        {
+            _tracksRequest?.Cancel();
+            ActivePack = null;
+            Status = L("NoMatch");
+        }
         else { ClearPacks(); Status = PackText("Empty"); }
     }
 

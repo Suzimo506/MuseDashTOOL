@@ -5,7 +5,7 @@ using MdModManager.Models;
 namespace MdModManager.Services;
 
 internal sealed record ReplaySelection(ReplayInfo Info, byte[] Content, string Id);
-internal sealed record ReplayIndex(IReadOnlyList<ReplayInfo> Entries, int Page, int Pages, int Total);
+internal sealed record ReplayIndex(IReadOnlyList<ReplayInfo> Entries, int Page, int Pages, int Total, int? Published, long? Downloads);
 internal static class ReplayHubService
 {
     private const int MaxFileSize = 50 * 1024 * 1024;
@@ -144,7 +144,7 @@ internal static class ReplayHubService
         }
     }
 
-    private sealed record Row(string Id, long Size, ReplayCardInfo Card, bool Mine, string Uploader, string? Profile, string? UploaderPortrait, long DownloadCount = 0);
+    private sealed record Row(string Id, long Size, ReplayCardInfo Card, bool Mine, string Uploader, string? Profile, string? UploaderPortrait, long DownloadCount = 0, long UploadedAt = 0);
 
     internal static async Task<ReplayIndex> ListAsync(int page, string q, int sort, ReplayFilter filter, string? author, bool mine, CancellationToken ct)
     {
@@ -153,11 +153,13 @@ internal static class ReplayHubService
         var entries = rows.Select(row => new ReplayInfo
         {
             FilePath = row.Id + ".mdrp", PublicReplayId = row.Id, FileSize = row.Size, Card = row.Card, DownloadCount = row.DownloadCount,
-            CanWithdraw = mine && row.Mine, Uploader = row.Uploader, UploaderProfile = row.Profile,
+            CanWithdraw = mine && row.Mine, Uploader = row.Uploader, UploaderProfile = row.Profile, UploadedAt = row.UploadedAt,
             UploaderPortrait = row.Profile is { Length: 32 } ? new AvatarRef(row.Profile, 0, row.UploaderPortrait) : null
         }).ToArray();
         return new ReplayIndex(entries, json.GetProperty("page").GetInt32(), json.GetProperty("pages").GetInt32(),
-            json.GetProperty("total").GetInt32());
+            json.GetProperty("total").GetInt32(),
+            json.TryGetProperty("published", out var count) ? count.GetInt32() : null,
+            json.TryGetProperty("downloads", out var downloads) ? downloads.GetInt64() : null);
     }
 
     internal static async Task<bool> DownloadAsync(ReplayInfo entry, string gamePath, CancellationToken cancellation)

@@ -2,6 +2,9 @@
     xmlns:vm="using:MdModManager.ViewModels" xmlns:models="using:MdModManager.Models"
     xmlns:i18n="using:MdModManager.Services" xmlns:controls="using:MdModManager.Views.Controls"
     x:Class="MdModManager.Views.CreatorPacksView" x:DataType="vm:CreatorViewModel">
+    <UserControl.Resources>
+        <StreamGeometry x:Key="PackDownloads">F0 M6 21 A6 6 0 0 1 5 9 A7.5 7.5 0 0 1 19.5 10 A5.5 5.5 0 0 1 18.5 21 Z M11 8 H13 V14 H16.5 L12 18.5 L7.5 14 H11 Z</StreamGeometry>
+    </UserControl.Resources>
     <UserControl.Styles>
         <StyleInclude Source="/Views/Controls/UploadFormStyles.axaml"/>
         <Style Selector="Button.pick">
@@ -98,7 +101,7 @@
             </Setter>
         </Style>
     </UserControl.Styles>
-    <Grid RowDefinitions="Auto,*" Margin="0,10,0,2">
+    <Grid RowDefinitions="Auto,*" Margin="0,0,0,2">
         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,0,0,12" IsVisible="{Binding HasPackHistory}">
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button Classes="UploadAction" Classes.Primary="{Binding !ShowPackHistory}" IsEnabled="{Binding HasPublishedPacks}"
@@ -126,9 +129,14 @@
                         <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource ShellOutlineBrush}"
                                 BorderThickness="1" CornerRadius="14" Padding="18,15" Margin="0,0,0,10">
                             <StackPanel Spacing="8">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
                                     <TextBlock Classes="Heading" VerticalAlignment="Center" Text="{Binding Title}" TextTrimming="CharacterEllipsis"
                                                ToolTip.Tip="{Binding Title}" MaxLines="1"/>
+                                    <Button Grid.Column="2" Classes="UploadAction tab" MinHeight="32" Padding="10,5" FontSize="13"
+                                            IsVisible="{Binding ReviewId, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                            Content="{Binding [Assets_CancelReview], Source={x:Static i18n:I18nService.Instance}}"
+                                            Command="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).CancelReviewCommand}"
+                                            CommandParameter="{Binding ReviewId}"/>
                                     <Border Grid.Column="1" CornerRadius="8" Padding="10,5" Background="{DynamicResource AccentSoftBrush}">
                                         <StackPanel Orientation="Horizontal" Spacing="7">
                                             <Ellipse Width="7" Height="7" Classes.waiting="{Binding Pending}" Classes.returned="{Binding Returned}">
@@ -173,7 +181,7 @@
                 <TextBlock Text="{Binding [Pack_My], Source={x:Static i18n:I18nService.Instance}}" FontWeight="Bold" FontSize="16"/>
                 <TextBlock Text="{Binding Maintained.Count}" Foreground="{DynamicResource SvgIconBrush}" FontWeight="Bold"/>
             </StackPanel>
-            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="False">
+            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="False" controls:ListPosition.ResetOn="{Binding Maintained}">
                 <ItemsControl ItemsSource="{Binding Maintained}" Margin="0,0,2,0">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:ZonePackCard">
@@ -188,7 +196,15 @@
                                         <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Title}" Foreground="White" FontSize="14" FontWeight="Bold"
                                                        MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="{Binding TrackLabel}" Foreground="{DynamicResource ThemeAccentBrush}" FontSize="12"/>
+                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                                <TextBlock Text="{Binding TrackLabel}" Foreground="{DynamicResource ThemeAccentBrush}" FontSize="12"/>
+                                                <Viewbox Grid.Column="1" HorizontalAlignment="Right" StretchDirection="DownOnly">
+                                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                                        <PathIcon Data="{StaticResource PackDownloads}" Width="13" Height="13" Foreground="#86CDF5" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding DownloadCountText}" FontFamily="Segoe UI" FontSize="12" FontWeight="SemiBold" Foreground="White"/>
+                                                    </StackPanel>
+                                                </Viewbox>
+                                            </Grid>
                                         </StackPanel>
                                     </Grid>
                                     <Border Classes="tile"/>
@@ -214,6 +230,7 @@
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
                             <TextBlock Text="{Binding ActivePack.Title}" Foreground="White" FontSize="18" FontWeight="Bold"
                                        TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+                            <controls:UploadStamp Timestamp="{Binding ActivePack.UploadedAt}" HorizontalAlignment="Left" Foreground="#EBE1EB"/>
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Border Width="25" Height="25" CornerRadius="13" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}"
                                         BorderBrush="{DynamicResource AccentBorderBrush}" BorderThickness="1">
@@ -233,6 +250,15 @@
                                 <TextBlock VerticalAlignment="Center" Text="{Binding [Pack_Maintainer], Source={x:Static i18n:I18nService.Instance}}" Foreground="#EADFEA" FontSize="13"/>
                                 <TextBlock VerticalAlignment="Center" Text="{Binding ActivePack.Maintainer}" Foreground="{DynamicResource ThemeAccentBrush}" FontSize="13" FontWeight="Bold"/>
                             </StackPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="3" Margin="0,0,12,0"
+                                    IsVisible="{Binding !Managing}" ToolTip.Tip="{Binding [Zone_Count], Source={x:Static i18n:I18nService.Instance}}">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+                                <PathIcon Data="{StaticResource PackDownloads}" Width="15" Height="15" Foreground="#86CDF5" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding [Zone_Downloads], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" Foreground="#EBE1EB"/>
+                            </StackPanel>
+                            <TextBlock Text="{Binding ActivePack.DownloadCountText}" HorizontalAlignment="Right"
+                                       FontFamily="Segoe UI" FontWeight="Bold" FontSize="20" Foreground="White"/>
                         </StackPanel>
                         <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="3" IsVisible="{Binding Managing}">
                             <Button Classes="UploadAction" Click="ChooseArt" HorizontalAlignment="Stretch" Content="{Binding [Pack_Art], Source={x:Static i18n:I18nService.Instance}}"/>

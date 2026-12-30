@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.TextInput;
 using Avalonia.Interactivity;
 using System.Windows.Input;
 
@@ -9,7 +10,19 @@ namespace MdModManager.Views.Controls;
 /// <summary>SubmitCommand also runs on clear. Live filters already react to clearing Text.</summary>
 public partial class ListSearchBox : UserControl
 {
-    public ListSearchBox() => InitializeComponent();
+    public ListSearchBox()
+    {
+        InitializeComponent();
+        Input.PropertyChanged += (_, e) =>
+        {
+            // 加载期间点进只读框时，Avalonia 不会绑定输入法。恢复编辑后焦点没变，需要主动重新查询。
+            if (e.Property == TextBox.IsReadOnlyProperty && !Input.IsReadOnly && Input.IsFocused)
+                Input.RaiseEvent(new TextInputMethodClientRequeryRequestedEventArgs
+                {
+                    RoutedEvent = InputMethod.TextInputMethodClientRequeryRequestedEvent
+                });
+        };
+    }
 
     public static readonly StyledProperty<string?> TextProperty = TextBox.TextProperty.AddOwner<ListSearchBox>();
     public string? Text { get => GetValue(TextProperty); set => SetValue(TextProperty, value); }

@@ -33,9 +33,9 @@ internal static partial class TimingZoneService
         string? Name = null, string? Portrait = null, long[]? PackUids = null, long? AccountUid = null, string? Banner = null,
         string? Signature = null, ProfileVisibility? Visibility = null);
 
-    internal static async Task<AssetPage> AssetsAsync(int page, string query, string sort, CancellationToken ct)
+    internal static async Task<AssetPage> AssetsAsync(int page, string query, string sort, CancellationToken ct, ZoneFilter filter)
     {
-        var payload = new { assets = "list", page, query, sort };
+        var payload = new { assets = "list", page, query, sort, filter = filter.Query };
         var data = await ZoneListCache.ReadAsync(ZoneList.Assets,JsonSerializer.Serialize(payload),"charts",
             token => TimingUploadPage.ReadAssetsAsync(payload,token),ct);
         var result = data.Deserialize<AssetPage>(JsonSerializerOptions.Web);
@@ -45,9 +45,11 @@ internal static partial class TimingZoneService
         return result;
     }
 
-    internal static async Task<AssetPage> AuthorAsync(string anchor, int page, CancellationToken ct, bool profile = false)
+    internal static async Task<AssetPage> AuthorAsync(string anchor, int page, CancellationToken ct, bool profile = false,
+        string query = "", string sort = "newest", ZoneFilter? filter = null)
     {
         var url = $"{Api}charts?delivery=cdn-v1&page={page}&{(profile ? "profile" : "author")}={Uri.EscapeDataString(anchor)}";
+        url += $"&sort={sort}&q={Uri.EscapeDataString(query)}{filter?.Query}";
         var data = (await PublicListAsync(ZoneList.Authors,url,"charts",ct)).Deserialize<AssetPage>(JsonSerializerOptions.Web);
         if (data is not { Charts: not null, Page: > 0, TotalPages: > 0 } || profile && data.Profile != anchor)
             throw new InvalidDataException(I18nService.Instance["Assets_NotReady"]);

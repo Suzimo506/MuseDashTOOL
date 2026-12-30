@@ -12,14 +12,6 @@
 [![downloads](https://img.shields.io/github/downloads/Suzimo506/MuseDashTOOL/total?color=4EC94E&label=downloads)](https://github.com/Suzimo506/MuseDashTOOL/releases)
 [![license](https://img.shields.io/badge/license-GPL--3.0-bd93f9)](LICENSE)
 
----
-
-### 🎨 界面预览
-
-<!-- 这里可以放你的截图 -->
-![主界面预览](Assets/Preview.png)
-![主界面预览2](Assets/Preview2.png)
-
 </div>
 
 ## ✨ 核心特性

@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="using:MdModManager.Services" x:Class="MdModManager.Views.Controls.UploadStamp"
+             x:Name="Stamp" FontSize="12" Foreground="{DynamicResource CardTextSubBrush}"
+             ToolTip.Tip="{Binding [Zone_Time], Source={x:Static i18n:I18nService.Instance}}">
+    <Viewbox StretchDirection="DownOnly">
+        <StackPanel Orientation="Horizontal" Spacing="5">
+            <Path Width="16" Height="16" Data="M8 2A6 6 0 1 0 8 14A6 6 0 1 0 8 2Z M8 4.5V8L10.5 10"
+                  Stroke="{Binding #Stamp.Foreground}" StrokeThickness="1.4" StrokeLineCap="Round" StrokeJoin="Round"
+                  Stretch="None" UseLayoutRounding="False" VerticalAlignment="Center"/>
+            <TextBlock x:Name="TimeLabel" FontSize="{Binding #Stamp.FontSize}" FontFamily="Segoe UI"
+                       VerticalAlignment="Center" Foreground="{Binding #Stamp.Foreground}"/>
+        </StackPanel>
+    </Viewbox>
+</UserControl>

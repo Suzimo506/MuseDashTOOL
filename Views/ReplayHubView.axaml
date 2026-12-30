@@ -29,7 +29,7 @@
             <TextBlock Text="{Binding [Nav_ReplayHub], Source={x:Static i18n:I18nService.Instance}}"
                        Foreground="{DynamicResource ThemeTextMainBrush}" FontSize="24" FontWeight="Bold"/>
         </StackPanel>
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding !Managing}" Margin="0,0,0,12">
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding Standalone}" Margin="0,0,0,12">
             <controls:ListSearchBox SubmitCommand="{Binding SearchCommand}" IsReadOnly="{Binding Busy}" MaxLength="100" Text="{Binding SearchText, Mode=TwoWay}" Watermark="{Binding [Replay_Search], Source={x:Static i18n:I18nService.Instance}}"/>
             <ComboBox Grid.Column="1" Margin="12,0,0,0" Classes="chartSort" IsEnabled="{Binding !Busy}" ItemsSource="{Binding Options}" SelectedIndex="{Binding SortIndex}"
                       AutomationProperties.Name="{Binding [Chart_Sort], Source={x:Static i18n:I18nService.Instance}}"/>
@@ -58,6 +58,10 @@
                                                 <TextBlock Text="{Binding [HubX_Get], Source={x:Static i18n:I18nService.Instance}}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource SvgIconBrush}"/>
                                             </StackPanel>
                                         </Button>
+                                        <Button Classes="UploadAction tab" MinHeight="34" Padding="8,5" HorizontalAlignment="Stretch"
+                                                IsVisible="{Binding $parent[UserControl].((vm:ReplayHubViewModel)DataContext).CanManage}" IsEnabled="{Binding CanWithdraw}"
+                                                Command="{Binding $parent[UserControl].((vm:ReplayHubViewModel)DataContext).EditIntroCommand}" CommandParameter="{Binding}"
+                                                Content="{Binding [HubX_EditIntro], Source={x:Static i18n:I18nService.Instance}}"/>
                                         <Button Classes="UploadAction" MinHeight="34" Padding="8,5" HorizontalAlignment="Stretch" Background="{DynamicResource ControlBgBrush}" Foreground="{DynamicResource SoftDangerBrush}"
                                                 Command="{Binding $parent[UserControl].((vm:ReplayHubViewModel)DataContext).RemoveCommand}" CommandParameter="{Binding}"
                                                 Content="{Binding [HubX_Remove], Source={x:Static i18n:I18nService.Instance}}">

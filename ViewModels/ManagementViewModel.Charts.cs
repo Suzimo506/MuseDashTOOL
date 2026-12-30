@@ -86,7 +86,8 @@ public sealed record ManagedPackDetails(long PackUid, string Title, string? Desc
 
 public sealed partial class ManagementViewModel
 {
-    [ObservableProperty] private ManagementRow? _chartRow;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ReplayDrawer))] private ManagementRow? _chartRow;
+    public bool ReplayDrawer => Replays || ChartRow?.IsReplayReport == true;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(WaitingDetails))] private ManagedChartDetails? _chartDetails;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(WaitingDetails))] private ManagedPackDetails? _packDetails;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(WaitingDetails))] private ManagedReplayDetails? _replayDetails;
@@ -97,7 +98,7 @@ public sealed partial class ManagementViewModel
     {
         if (!Reports || !CanModerate || row.Ref <= 0 || !Items.Any(item => item.Row == row))
             return Task.CompletedTask;
-        if (row.State == "hidden") return ShowChartCommand.ExecuteAsync(row);
+        if (row.IsReplayReport || row.State == "hidden") return ShowChartCommand.ExecuteAsync(row);
         return RunAsync(async ct =>
         {
             var chart = await TimingZoneService.MessageChartAsync(row.Id, ct);
@@ -110,7 +111,7 @@ public sealed partial class ManagementViewModel
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task ShowChartAsync(ManagementRow row, CancellationToken ct)
     {
-        var hiddenReport = Reports && CanModerate && row.Ref > 0 && row.State == "hidden";
+        var hiddenReport = Reports && CanModerate && row.Ref > 0 && (row.State == "hidden" || row.IsReplayReport);
         if (_disposed || Busy || !(CanShowDetails || hiddenReport) || !WaitingDetails ||
             (ChartRow != null && !ChartFailed) || !Items.Any(entry => entry.Row == row)) return;
         ChartRow = row;
@@ -118,12 +119,14 @@ public sealed partial class ManagementViewModel
         try
         {
             CheckSession();
-            if (Replays)
+            if (ReplayDrawer)
             {
-                var data = await TimingZoneService.CommunityAsync(new { manage = "replayDetails", id = row.Id, owner = row.Owner }, ct);
+                var data = await TimingZoneService.CommunityAsync(new {
+                    manage = row.IsReplayReport ? "reportedReplay" : "replayDetails", id = row.Id, owner = row.Owner, @ref = row.Ref
+                }, ct);
                 ct.ThrowIfCancellationRequested();
                 CheckSession();
-                if (Replays && ChartRow == row) ReplayDetails = ManagedReplayDetails.Read(row, data);
+                if (ReplayDrawer && ChartRow == row) ReplayDetails = ManagedReplayDetails.Read(row, data);
                 return;
             }
             if (PackReviews)

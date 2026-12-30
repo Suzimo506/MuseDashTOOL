@@ -353,8 +353,11 @@
                                         <TextBlock Grid.Column="1" Margin="0,0,10,0" Text="{Binding Row.Label}" Foreground="{DynamicResource SvgIconBrush}" FontWeight="SemiBold" VerticalAlignment="Center" IsVisible="{Binding Row.Label, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                         <TextBlock Grid.Column="2" Text="{Binding Row.Title}" FontWeight="SemiBold" FontSize="17" TextWrapping="Wrap" VerticalAlignment="Center"/>
                                     </Grid>
-                                    <Border IsVisible="{Binding Row.IsComment}" BorderBrush="{DynamicResource SvgIconBrush}" BorderThickness="2,0,0,0" Padding="10,3" Margin="0,3">
-                                        <SelectableTextBlock Text="{Binding Row.Body}" TextWrapping="Wrap" LineHeight="22"/>
+                                    <Border IsVisible="{Binding Row.ShowReportedText}" BorderBrush="{DynamicResource SvgIconBrush}" BorderThickness="2,0,0,0" Padding="10,3" Margin="0,3">
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Classes="Sub" IsVisible="{Binding Row.IsReplayReport}" Text="{Binding [Manage_reportedIntro], Source={x:Static i18n:I18nService.Instance}}"/>
+                                            <SelectableTextBlock Text="{Binding Row.Body}" TextWrapping="Wrap" LineHeight="22"/>
+                                        </StackPanel>
                                     </Border>
                                     <TextBlock Text="{Binding Row.Submission}" Classes="Sub" IsVisible="{Binding !!Row.PackSubmitter}"/>
                                     <Border HorizontalAlignment="Left" CornerRadius="10" ClipToBounds="True" IsVisible="{Binding !!Row.Cover}">
@@ -365,9 +368,9 @@
                                         <TextBlock Classes="Sub" Text="{Binding Row.ModSummary}" TextWrapping="Wrap"/>
                                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" RowDefinitions="Auto,Auto" RowSpacing="8" Margin="0,4">
                                             <TextBlock IsVisible="{Binding !Row.IntroOnly}" FontWeight="SemiBold" Foreground="{DynamicResource SvgIconBrush}" Text="{Binding [Mod_Details], Source={x:Static i18n:I18nService.Instance}}"/>
-                                            <TextBlock IsVisible="{Binding Row.IntroOnly}" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextSubBrush}" Text="{Binding [Mod_OldIntro], Source={x:Static i18n:I18nService.Instance}}"/>
+                                            <TextBlock IsVisible="{Binding Row.IntroOnly}" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextSubBrush}" Text="{Binding Row.OriginalLabel}"/>
                                             <SelectableTextBlock Grid.Column="1" IsVisible="{Binding Row.IntroOnly}" Text="{Binding Row.ModOriginal}" TextWrapping="Wrap" LineHeight="22" Foreground="{DynamicResource ThemeTextSubBrush}"/>
-                                            <TextBlock Grid.Row="1" IsVisible="{Binding Row.IntroOnly}" FontWeight="SemiBold" Foreground="{DynamicResource SvgIconBrush}" Text="{Binding [Mod_NewIntro], Source={x:Static i18n:I18nService.Instance}}"/>
+                                            <TextBlock Grid.Row="1" IsVisible="{Binding Row.IntroOnly}" FontWeight="SemiBold" Foreground="{DynamicResource SvgIconBrush}" Text="{Binding Row.ProposedLabel}"/>
                                             <SelectableTextBlock Grid.Row="1" Grid.Column="1" IsVisible="{Binding Row.IntroOnly}" Text="{Binding Row.ModIntro}" TextWrapping="Wrap" LineHeight="22"/>
                                             <SelectableTextBlock Grid.Column="1" IsVisible="{Binding !Row.IntroOnly}" Text="{Binding Row.ModIntro}" TextWrapping="Wrap" LineHeight="22"/>
                                             <TextBlock Grid.Row="1" IsVisible="{Binding Row.ModChanges, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" FontWeight="SemiBold"
@@ -418,13 +421,13 @@
                                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:ManagementAction">
-                                                    <Button Classes="UploadAction" Classes.danger="{Binding Danger}" Margin="0,0,8,0"
+                                                    <Button Classes="UploadAction" Classes.danger="{Binding Danger}" Margin="0,0,8,6"
                                                             Content="{Binding Label}" Command="{Binding $parent[UserControl].((vm:ManagementViewModel)DataContext).ActCommand}"
                                                             CommandParameter="{Binding}"/>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
-                                        <Button Grid.Column="1" Classes="UploadAction" Content="{Binding [Nav_Close], Source={x:Static i18n:I18nService.Instance}}"
+                                        <Button Grid.Column="1" Classes="UploadAction" VerticalAlignment="Top" Content="{Binding [Nav_Close], Source={x:Static i18n:I18nService.Instance}}"
                                                 Command="{Binding $parent[UserControl].((vm:ManagementViewModel)DataContext).CloseRolesCommand}"/>
                                     </Grid>
                                 </Border>
