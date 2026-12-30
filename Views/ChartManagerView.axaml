@@ -208,7 +208,7 @@
             <!-- 主体内容 -->
             <Panel IsVisible="{Binding !IsLoading}">
                 <!-- 缺少 Custom_Albums 文件夹提示 -->
-                <StackPanel IsVisible="{Binding IsCustomAlbumsMissing}"
+                <StackPanel IsVisible="{Binding ShowMissingFolder}"
                         HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="15">
                 <TextBlock Text="{Binding [Str_078], Source={x:Static i18n:I18nService.Instance}}" FontSize="18" Foreground="{DynamicResource ThemeTextMainBrush}" HorizontalAlignment="Center"/>
             </StackPanel>
@@ -241,10 +241,27 @@
                           IsVisible="{Binding HasVisibleCharts}"
                           HorizontalScrollBarVisibility="Disabled"
                           VerticalScrollBarVisibility="Auto">
-                    <ItemsControl VerticalAlignment="Top" ItemsSource="{Binding Charts}" Grid.Row="0">
+                    <ItemsControl VerticalAlignment="Top" ItemsSource="{Binding ChartCards}" Grid.Row="0">
                         <ItemsControl.ItemsPanel><StaticResource ResourceKey="ChartPanel"/></ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="models:ChartInfo">
+                        <ItemsControl.DataTemplates>
+                            <DataTemplate DataType="vm:OfficialChartNotice" x:DataType="vm:OfficialChartNotice">
+                                <Border Classes="ChartCard ChartTile" CornerRadius="14" Margin="5,4,5,8"
+                                        VerticalAlignment="Top" IsHitTestVisible="False">
+                                    <Grid ColumnDefinitions="104,*" ColumnSpacing="16" Margin="12,6">
+                                        <Border Width="104" Height="104" CornerRadius="52" Background="{DynamicResource AccentSoftBrush}">
+                                            <PathIcon Width="44" Height="44" Foreground="{DynamicResource ThemeAccentBrush}"
+                                                      Data="M9 3L21 1V16A4 4 0 1 1 19 12.54V6L9 8V19A4 4 0 1 1 7 15.54V3.4Z"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="5">
+                                            <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="17" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource CardTextMainBrush}"/>
+                                            <TextBlock Text="{Binding [Category_OfficialHint], Source={x:Static i18n:I18nService.Instance}}"
+                                                       FontSize="14" Foreground="{DynamicResource CardTextSubBrush}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                            <DataTemplate DataType="models:ChartInfo" x:DataType="models:ChartInfo">
                                 <Border Classes="ChartCard ChartTile"
                                         Classes.ChartCardSelected="{Binding IsSelected}"
                                         CornerRadius="14"
@@ -383,7 +400,7 @@
                                     </Panel>
                                 </Border>
                             </DataTemplate>
-                        </ItemsControl.ItemTemplate>
+                        </ItemsControl.DataTemplates>
                     </ItemsControl>
             </ScrollViewer>
             </Panel>
@@ -424,7 +441,7 @@
             <Border MaxWidth="576" Margin="16" Padding="24,22,24,20" VerticalAlignment="Center"
                     CornerRadius="18" Background="{DynamicResource DialogBgBrush}" BorderThickness="1"
                     BorderBrush="{DynamicResource ShellOutlineBrush}" BoxShadow="0 12 40 0 #60000000">
-                <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="16">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="16">
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                         <Border Width="40" Height="40" Background="{DynamicResource AccentSoftBrush}" CornerRadius="11">
                             <Path Classes="ActionGlyph" Stroke="{DynamicResource SvgIconBrush}" Data="{StaticResource ActionMove}"/>
@@ -453,8 +470,12 @@
                                 <DataTemplate x:DataType="vm:MoveCategoryItem">
                                     <Button Classes="destination" Command="{Binding $parent[UserControl].((vm:ChartManagerViewModel)DataContext).ConfirmMoveToCategoryCommand}"
                                             CommandParameter="{Binding}" ToolTip.Tip="{Binding DisplayName}">
-                                        <Grid ColumnDefinitions="20,*" ColumnSpacing="10">
+                                        <Grid ColumnDefinitions="32,*" ColumnSpacing="10" Height="32" VerticalAlignment="Center">
                                             <Path Classes="ActionGlyph" Data="{StaticResource ActionFolder}" IsVisible="{Binding !IsCreateNew}"/>
+                                            <Border Width="32" Height="32" CornerRadius="7" ClipToBounds="True" IsVisible="{Binding HasCover}"
+                                                    Background="{DynamicResource ControlBgBrush}">
+                                                <Image Source="{Binding Cover}" Stretch="UniformToFill"/>
+                                            </Border>
                                             <Path Classes="ActionGlyph" Data="M2 10H18 M10 2V18" Width="16" Height="16"
                                                   Stroke="{DynamicResource SvgIconBrush}" IsVisible="{Binding IsCreateNew}"/>
                                             <TextBlock Grid.Column="1" Text="{Binding DisplayName}" VerticalAlignment="Center"
@@ -465,9 +486,18 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
-                    <Button Grid.Row="2" Classes="destination" HorizontalAlignment="Right" HorizontalContentAlignment="Center"
-                            Margin="0" Padding="22,8" Content="{Binding [Str_086], Source={x:Static i18n:I18nService.Instance}}"
-                            Command="{Binding CloseMovePanelCommand}"/>
+                    <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                        <TextBlock Text="{Binding [Category_MoveHint], Source={x:Static i18n:I18nService.Instance}}"
+                                   VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12"
+                                   Foreground="{DynamicResource ThemeTextSubBrush}"/>
+                        <Button Grid.Column="1" Classes="destination" HorizontalContentAlignment="Center"
+                                IsVisible="{Binding IsCategorySelected}" Margin="0" Padding="14,8"
+                                Content="{Binding [Category_RemoveOne], Source={x:Static i18n:I18nService.Instance}}"
+                                Command="{Binding RemoveFromGroupCommand}"/>
+                        <Button Grid.Column="2" Classes="destination" HorizontalAlignment="Right" HorizontalContentAlignment="Center"
+                                Margin="0" Padding="22,8" Content="{Binding [Str_086], Source={x:Static i18n:I18nService.Instance}}"
+                                Command="{Binding CloseMovePanelCommand}"/>
+                    </Grid>
                 </Grid>
             </Border>
         </Grid>
@@ -556,7 +586,7 @@
                     <Setter Property="Background" Value="Transparent"/>
                 </Style>
             </Grid.Styles>
-            <Border MaxWidth="680" Margin="16" Padding="24,22,24,20" VerticalAlignment="Center"
+            <Border MaxWidth="760" Margin="16" Padding="24,22,24,20" VerticalAlignment="Center"
                     CornerRadius="18" Background="{DynamicResource DialogBgBrush}" BorderThickness="1"
                     BorderBrush="{DynamicResource ShellOutlineBrush}" BoxShadow="0 12 40 0 #60000000">
                 <Grid RowDefinitions="Auto,Auto,*,Auto">
@@ -614,11 +644,12 @@
                                             <Button Classes="categoryPick" Command="{Binding $parent[UserControl].((vm:ChartManagerViewModel)DataContext).CategoryItemClickCommand}"
                                                     CommandParameter="{Binding}" ToolTip.Tip="{Binding DisplayName}">
                                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="11">
-                                                    <Panel Width="22" VerticalAlignment="Center">
+                                                    <Panel Width="44" Height="44" VerticalAlignment="Center">
                                                         <Panel IsVisible="{Binding !$parent[UserControl].((vm:ChartManagerViewModel)DataContext).IsCategoryDeleteMode}">
-                                                            <PathIcon IsVisible="{Binding IsActive}" Foreground="{DynamicResource ThemeAccentBrush}" Width="18" Height="14"
-                                                                      Data="M0 8L2 6L7 11L17 1L19 3L7 15Z"/>
-                                                            <PathIcon IsVisible="{Binding !IsActive}" Foreground="{DynamicResource ThemeTextSubBrush}" Width="19" Height="16"
+                                                            <Border CornerRadius="10" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
+                                                                <Image Source="{Binding Cover}" IsVisible="{Binding HasCover}" Stretch="UniformToFill"/>
+                                                            </Border>
+                                                            <PathIcon IsVisible="{Binding !HasCover}" Foreground="{DynamicResource ThemeTextSubBrush}" Width="19" Height="16"
                                                                       Data="M1 3H9L12 6H23V21H1ZM3 5V19H21V8H11L8 5Z"/>
                                                         </Panel>
                                                         <Border IsVisible="{Binding $parent[UserControl].((vm:ChartManagerViewModel)DataContext).IsCategoryDeleteMode}"
@@ -627,7 +658,7 @@
                                                                       Foreground="{DynamicResource SoftDangerBrush}" Data="M0 8L2 6L7 11L17 1L19 3L7 15Z"/>
                                                         </Border>
                                                     </Panel>
-                                                    <StackPanel Grid.Column="1" Spacing="3">
+                                                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
                                                         <TextBlock Text="{Binding DisplayName}" FontSize="14" FontWeight="SemiBold"
                                                                    TextTrimming="CharacterEllipsis" Foreground="{DynamicResource ThemeTextMainBrush}"/>
                                                         <TextBlock Text="{Binding CountText}" FontSize="12" Foreground="{DynamicResource ThemeTextSubBrush}"/>
@@ -641,6 +672,11 @@
                                                         <Binding Path="CanManage"/>
                                                     </MultiBinding>
                                                 </StackPanel.IsVisible>
+                                                <Button Classes="categoryAction icon" Command="{Binding $parent[UserControl].((vm:ChartManagerViewModel)DataContext).SetCategoryCoverCommand}"
+                                                        CommandParameter="{Binding Name}" ToolTip.Tip="{Binding [Category_Cover], Source={x:Static i18n:I18nService.Instance}}"
+                                                        AutomationProperties.Name="{Binding [Category_Cover], Source={x:Static i18n:I18nService.Instance}}">
+                                                    <PathIcon Width="17" Height="17" Data="M2 2H22V22H2ZM4 4V20H20V4ZM5 18L10 12L13 15L16 10L19 15V18ZM7 8A2 2 0 1 0 11 8A2 2 0 1 0 7 8Z"/>
+                                                </Button>
                                                 <Button Classes="categoryAction icon" Command="{Binding $parent[UserControl].((vm:ChartManagerViewModel)DataContext).RenameSpecificCategoryCommand}"
                                                         CommandParameter="{Binding Name}" ToolTip.Tip="{Binding [Str_091], Source={x:Static i18n:I18nService.Instance}}"
                                                         AutomationProperties.Name="{Binding [Str_091], Source={x:Static i18n:I18nService.Instance}}">

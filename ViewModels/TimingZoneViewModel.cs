@@ -208,8 +208,29 @@ public sealed partial class TimingZoneViewModel(
         }
     }
 
+    internal event Action? SharedReady;
+    internal TimingZoneChart? SharedChart { get; set; }
+    internal async Task OpenSharedAsync(string id, CancellationToken ct)
+    {
+        IsPacks = false;
+        Filter = ZoneFilter.Empty;
+        ResetFilters();
+        TimingUploadPage.Uploaded -= OnUploaded;
+        TimingUploadPage.Uploaded += OnUploaded;
+        _pageToken = ct;
+        SharedChart = null;
+        SearchText = "#" + id;
+        await LoadAsync(1, SearchText, refresh: true);
+        if (ct.IsCancellationRequested || SearchText != "#" + id) return;
+        SharedChart = Charts.FirstOrDefault(c => c.Uid.ToString(CultureInfo.InvariantCulture) == id);
+        SharedReady?.Invoke();
+        if (SharedChart == null && Charts.Count == 0 && !LoadFailed)
+            notifications.ShowInfo(I18nService.Instance["Share_Unavailable"]);
+    }
+
     public Task InitializeAsync(CancellationToken ct)
     {
+        SharedChart = null;
         TimingUploadPage.Uploaded -= OnUploaded;
         TimingUploadPage.Uploaded += OnUploaded;
         _pageToken = ct;

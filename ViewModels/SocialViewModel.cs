@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using System.ComponentModel;
 using MdModManager.Models;
 using MdModManager.Services;
+using MdModManager.Views;
 
 namespace MdModManager.ViewModels;
 
@@ -51,7 +52,7 @@ public sealed record SocialNotice(string Kind, string Name, string Title, string
 }
 
 internal sealed record SocialResult(int Page, int Pages, int Following, int Followers, int Unread, long[]? Latest,
-    SocialPerson[]? People, SocialNotice[]? Messages, bool SeenApplied = false);
+    SocialPerson[]? People, SocialNotice[]? Messages, bool SeenApplied = false, bool Cleared = false);
 
 public sealed partial class SocialViewModel : ObservableObject
 {
@@ -70,16 +71,18 @@ public sealed partial class SocialViewModel : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(InboxActive))] private bool _open;
     public bool InboxActive => Open && IsInbox;
     public event Action? Closed;
-    [ObservableProperty] private bool _busy;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanClearInbox))] private bool _busy;
     [ObservableProperty] private string _status = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusRow))] private SocialPerson[] _people = [];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanMarkRead), nameof(StatusRow), nameof(EmptyInbox))] private SocialNotice[] _messages = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanMarkRead), nameof(CanClearInbox), nameof(StatusRow), nameof(EmptyInbox))] private SocialNotice[] _messages = [];
     public int StatusRow => People.Length == 0 && Messages.Length == 0 ? 2 : 3;
     public bool EmptyInbox => IsInbox && Messages.Length == 0;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasUnread), nameof(Badge), nameof(CanMarkRead))] private int _unread;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasUnread), nameof(Badge), nameof(CanMarkRead), nameof(CanClearInbox))] private int _unread;
     public string Badge => Unread > 99 ? "99+" : Unread.ToString();
     public bool HasUnread => Unread > 0;
     public bool CanMarkRead => HasUnread && IsInbox && Messages.Length != 0;
+    public bool CanClearInbox => IsInbox && !Busy && !HasUnread && _latest != null && Messages.Length > 0 &&
+        Messages.All(m => !m.Unread);
     public bool IsInbox => _tab == "inbox";
     public bool IsFollowing => _tab == "following";
     public bool IsFans => _tab == "followers";
@@ -215,8 +218,21 @@ public sealed partial class SocialViewModel : ObservableObject
         return FetchAsync(_page);
     }
     [RelayCommand] private Task MarkReadAsync() => FetchAsync(_page, _latest);
+    [RelayCommand]
+    private async Task ClearInboxAsync()
+    {
+        if (!CanClearInbox || !InboxActive || SessionChanged() || _panel == null ||
+            Avalonia.Application.Current?.ApplicationLifetime is not Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime
+                { MainWindow: MainWindow window }) return;
+        var panel = _panel;
+        var latest = _latest;
+        if (!await window.ShowConfirmMessageBoxAsync(L("ConfirmClear")) || panel != _panel ||
+            !CanClearInbox || SessionChanged() || !_latest!.SequenceEqual(latest!)) return;
+        await RunAsync(ct => LoadAsync(1, null, ct, clear: true));
+    }
+
     private Task FetchAsync(int page, long[]? read = null) => RunAsync(ct => LoadAsync(page, read, ct));
-    private async Task LoadAsync(int page, long[]? read, CancellationToken ct, bool switching = false)
+    private async Task LoadAsync(int page, long[]? read, CancellationToken ct, bool switching = false, bool clear = false)
     {
         var revision = IsInbox ? ++_badgeRevision : _badgeRevision;
         SocialResult result;
@@ -225,8 +241,10 @@ public sealed partial class SocialViewModel : ObservableObject
         else
         {
             var seen = IsInbox ? Reads.Batch() : [];
-            object payload = read != null ? new { social = _tab, page, read }
-                : seen.Length > 0 ? new { social = _tab, page, seen } : new { social = _tab, page };
+            object payload = !IsInbox ? new { social = _tab, page }
+                : clear ? new { social = "clearInbox", latest = _latest, chartComments = true }
+                : read != null ? new { social = _tab, page, read, chartComments = true }
+                : new { social = _tab, page, seen, chartComments = true };
             result = await TimingUploadPage.SocialAsync<SocialResult>(payload, ct);
             ct.ThrowIfCancellationRequested();
             if (SessionChanged()) return;
@@ -252,6 +270,7 @@ public sealed partial class SocialViewModel : ObservableObject
                 Unread = result.Unread;
             }
             if (Messages.Length == 0) Status = I18nService.Instance["Nav_MessagesEmpty"];
+            else if (clear && !result.Cleared) Status = L("ClearChanged");
         }
         else
         {

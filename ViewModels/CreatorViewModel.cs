@@ -503,6 +503,29 @@ public sealed partial class CreatorViewModel : ObservableObject, IDisposable, IZ
     });
 
     [RelayCommand]
+    private Task DeleteReturnAsync(string? returnId) => RunAsync(async () =>
+    {
+        if (string.IsNullOrEmpty(returnId) ||
+            (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow is not MainWindow window) return;
+        var session = TimingUploadPage.SessionVersion;
+        var mod = SharedMods.FirstOrDefault(m => m.RejectedRecord == returnId);
+        var pack = PackApplications.FirstOrDefault(p => p.Returned && p.ReturnId == returnId);
+        bool Valid() => !_disposed && Managing && !Public && Login.Ready && session == TimingUploadPage.SessionVersion &&
+            (mod != null ? ModsSelected && _modSession == session && ModEditor == null && SharedMods.Contains(mod)
+                         : pack != null && PacksSelected && ShowPackHistory && _reviewSession == session && PackApplications.Contains(pack));
+        if (!Valid()) return;
+        var title = mod == null ? pack!.Title : $"{mod.Title} · v{mod.Revision?.Version ?? mod.Version}";
+        if (!await window.ShowConfirmMessageBoxAsync(string.Format(L("ConfirmDeleteReturn"), title)) || !Valid()) return;
+        var result = await TimingZoneService.CommunityAsync(new { assets = "deleteReturn", returnId }, _life.Token);
+        if (!result.TryGetProperty("deleted", out var deleted) || !deleted.GetBoolean())
+            throw new InvalidDataException(I18nService.Instance["HubX_Error"]);
+        ZoneListCache.Clear(mod != null ? ZoneList.Mods : ZoneList.Packs);
+        if (!Valid()) return;
+        if (mod != null) await ReadModsAsync();
+        else await ReadPacksAsync(ActivePack?.Uid, ReviewPage?.Page ?? 1, refresh: true);
+    });
+
+    [RelayCommand]
     private Task WithdrawAsync(TimingZoneChart chart) => RunAsync(async () =>
     {
         if (!Owns(chart) || (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow is not MainWindow window) return;

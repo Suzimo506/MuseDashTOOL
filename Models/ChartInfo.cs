@@ -121,19 +121,29 @@ public partial class ChartInfo : ObservableObject
         }
     }
 
-    /// <summary>难度标签文字（逗号连接）</summary>
-    // 谱面所属分类名称
-    public string CategoryName
+    [JsonIgnore] internal string AlbumKey { get; set; } = "";
+    [JsonIgnore] internal string[] Groups { get; private set; } = [];
+    internal void SetGroups(string[] groups)
     {
-        get
+        Groups = groups;
+        OnPropertyChanged(nameof(CategoryName));
+    }
+
+    private string? _displayGroup;
+    internal string? DisplayGroup
+    {
+        get => _displayGroup;
+        set
         {
-            var fallback = Services.I18nService.Instance["Str_390"];
-            if (string.IsNullOrEmpty(FilePath)) return fallback;
-            var parent = Path.GetFileName(Path.GetDirectoryName(FilePath));
-            return parent == "Custom_Albums" ? fallback : (parent ?? fallback);
+            if (SetProperty(ref _displayGroup, value)) OnPropertyChanged(nameof(CategoryName));
         }
     }
 
+    public string CategoryName => Groups.Length == 0
+        ? Services.I18nService.Instance["Str_390"]
+        : string.Join(" · ", Groups.CountBy(name => name)
+            .OrderByDescending(pair => pair.Key == DisplayGroup)
+            .Select(pair => pair.Value > 1 ? $"×{pair.Value} {pair.Key}" : pair.Key));
 
     /// <summary>难度标签文字（逗号连接）</summary>
     public string DifficultyText => Difficulties.Count > 0

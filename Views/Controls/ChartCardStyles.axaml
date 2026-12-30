@@ -37,9 +37,12 @@
                     ToolTip.Tip="{Binding [Card_Timing], Source={x:Static i18n:I18nService.Instance}}">
                 <Border.Background>
                     <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,70%">
-                        <GradientStop Color="#BA2169" Offset="0"/>
-                        <GradientStop Color="#7C40D4" Offset="0.5"/>
-                        <GradientStop Color="#007E95" Offset="1"/>
+                        <GradientStop Color="#32FFE4" Offset="0"/>
+                        <GradientStop Color="#37C4FF" Offset="0.2"/>
+                        <GradientStop Color="#9771FF" Offset="0.4"/>
+                        <GradientStop Color="#FF53CE" Offset="0.6"/>
+                        <GradientStop Color="#FF8B74" Offset="0.8"/>
+                        <GradientStop Color="#FFE647" Offset="1"/>
                     </LinearGradientBrush>
                 </Border.Background>
                 <Panel>
@@ -54,8 +57,8 @@
                         </Border.Background>
                     </Border>
                     <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <PathIcon Width="11" Height="11" Foreground="White" Data="M0 10Q9 9 10 0Q11 9 20 10Q11 11 10 20Q9 11 0 10"/>
-                        <TextBlock Text="Timing" FontWeight="Bold" FontSize="11" Foreground="White"/>
+                        <PathIcon Width="11" Height="11" Foreground="#210B3A" Data="M0 10Q9 9 10 0Q11 9 20 10Q11 11 10 20Q9 11 0 10"/>
+                        <TextBlock Text="Timing" FontWeight="Bold" FontSize="11" Foreground="#210B3A"/>
                     </StackPanel>
                 </Panel>
             </Border>
@@ -86,6 +89,7 @@
                         Data="F0 M6 21 A6 6 0 0 1 5 9 A7.5 7.5 0 0 1 19.5 10 A5.5 5.5 0 0 1 18.5 21 Z M11 8 H13 V14 H16.5 L12 18.5 L7.5 14 H11 Z"/>
                     <TextBlock Text="{Binding DownloadCountText}" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource CardTextSubBrush}"/>
                 </StackPanel>
+                <controls:ShareButton HorizontalAlignment="Center"/>
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="DownloadFace" x:DataType="models:MdmcChart">

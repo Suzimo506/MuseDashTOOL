@@ -13,6 +13,7 @@ public sealed partial class ReplayHubViewModel : ViewModelBase, IDisposable
     public string? Author { get; init; }
     public bool Mine { get; init; }
     public bool Standalone { get; init; } = true;
+    internal string? SharedId { get; init; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanManage)), NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
     private bool _managing;
     public bool CanManage => Managing && Mine && !Standalone && Author == null && !_disposed;
@@ -94,7 +95,16 @@ public sealed partial class ReplayHubViewModel : ViewModelBase, IDisposable
         }
     }
 
-    internal Task OpenAsync() => RunAsync(ct => LoadAsync(1,ct));
+    internal Task OpenAsync() => RunAsync(async ct =>
+    {
+        if (SharedId == null || Entries.Count > 0 || _appliedSearch.Length != 0)
+        {
+            await LoadAsync(1,ct);
+            return;
+        }
+        await LoadAsync(1,ct,"id:" + SharedId);
+        if (IsEmpty) Status = I18nService.Instance["Share_Unavailable"];
+    });
     [RelayCommand]
     private Task RefreshAsync() => RunAsync(ct =>
     {

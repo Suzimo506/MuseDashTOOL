@@ -17,6 +17,7 @@ sealed class Program
         if (args is ["--web", ..])
         {
             if (args.Length != 2 || !Services.DeepLinkService.ProfileLink(args[1], out _) &&
+                Services.SharedResource.Parse(args[1]) == null &&
                 !string.Equals(args[1].TrimEnd('/'), Services.DeepLinkService.SponsorUri, StringComparison.OrdinalIgnoreCase))
                 return;
             args = [args[1]];

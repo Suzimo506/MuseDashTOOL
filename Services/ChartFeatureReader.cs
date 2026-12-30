@@ -65,7 +65,7 @@ internal static class ChartFeatureReader
                 break;
             }
             if (headerOnly || (bytes.IndexOf("#BMD_TRACK"u8) < 0 && bytes.IndexOf("#bmd_track"u8) < 0)) return false;
-            var rates = new Dictionary<(int, int, double), double>();
+            var rates = new Dictionary<TimingKey, double>();
             foreach (var raw in Encoding.UTF8.GetString(bytes).AsSpan().EnumerateLines())
             {
                 var line = raw.Trim().TrimStart('\uFEFF');
@@ -84,20 +84,29 @@ internal static class ChartFeatureReader
         finally { ArrayPool<byte>.Shared.Return(buffer); }
     }
 
-    internal static bool TryTimingPoint(string[] fields, out (int Layer, int Measure, double Offset) key, out double rate)
+    // A reset replaces only a sample at the same position, layer and target.
+    internal readonly record struct TimingKey(string Target, int Layer, int Measure, double Offset);
+
+    internal static bool IsTimingTrack(string[] fields) =>
+        fields.Length >= 4 && fields[0].Equals("#BMD_TRACK", StringComparison.OrdinalIgnoreCase)
+        && fields[3] is "timing" or "scene";
+
+    internal static bool TryTimingPoint(string[] fields, out TimingKey key, out double rate)
     {
         key = default;
         rate = 0;
-        if (fields.Length < 5 || !fields[0].Equals("#BMD_TRACK", StringComparison.OrdinalIgnoreCase)
-            || fields[3] != "timing") return false;
+        if (!IsTimingTrack(fields) || fields.Length is not (6 or 7) || fields[5] is not ("15" or "18"))
+            return false;
         var position = fields[2].Split('/');
         if (position.Length != 2 || !int.TryParse(position[0], out var n) ||
             !int.TryParse(position[1], out var d) || n < 0 || n >= d ||
-            !int.TryParse(fields[1], out var measure) ||
-            !int.TryParse(fields.ElementAtOrDefault(6) ?? "1", out var layer) ||
-            !double.TryParse(fields[4], CultureInfo.InvariantCulture, out rate) || !double.IsFinite(rate))
+            !int.TryParse(fields[1], out var measure) || measure is < 0 or > 999 ||
+            !int.TryParse(fields.ElementAtOrDefault(6) ?? "1", NumberStyles.None, CultureInfo.InvariantCulture, out var layer) ||
+            layer is < 1 or > 256 ||
+            !double.TryParse(fields[4], NumberStyles.Float, CultureInfo.InvariantCulture, out rate) ||
+            rate is not (>= -9999 and <= 9999))
             return false;
-        key = (layer, measure, (double)n / d);
+        key = new(fields[3], layer, measure, (double)n / d);
         return true;
     }
 }

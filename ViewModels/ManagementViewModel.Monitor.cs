@@ -35,7 +35,13 @@ public sealed record ListedResourceCount(int Total, int Added)
     public string Count => Total.ToString("N0");
     public string Growth => M("added24h", Added);
 }
-public sealed record ListedResources(ListedResourceCount? Charts, ListedResourceCount? Mods, ListedResourceCount? Replays);
+public sealed record ListedResources(ListedResourceCount? Charts, ListedResourceCount? Mods, ListedResourceCount? Replays)
+{
+    public long? ChartDownloads { get; init; }
+    public long? ModDownloads { get; init; }
+    public string ChartDownloadText => ChartDownloads?.ToString("N0") ?? "—";
+    public string ModDownloadText => ModDownloads?.ToString("N0") ?? "—";
+}
 public sealed record TrafficBlock(string Title, int Count, double Share);
 public sealed record CdnMeter(long Hour, long? Day, long Month, long Peak, long Limit, long? Sample)
 {

@@ -58,6 +58,7 @@ public partial class ModManagerViewModel : ObservableObject
         ModUpdateCandidate.CreateDismissKey(m.Name, m.RemoteInfo?.Version ?? "");
 
     private List<LocalMod> _allLocalMods = new();
+    internal IReadOnlyList<LocalMod> LocalMods => _allLocalMods;
     private List<LocalMod> _allRemoteMods = new();
     [ObservableProperty] private bool _hasModUpdates;
     private int _badgeRevision;
@@ -69,27 +70,29 @@ public partial class ModManagerViewModel : ObservableObject
     }
 
     // 首页只读检查，不初始化模组页面，也不启动暂存监视器。
-    internal async Task RefreshUpdateBadgeAsync()
+    internal async Task<IReadOnlyList<LocalMod>> RefreshUpdateBadgeAsync()
     {
         var revision = ++_badgeRevision;
         var gamePath = _configService.Config.GamePath;
         if (string.IsNullOrWhiteSpace(gamePath) || !Directory.Exists(Path.Combine(gamePath, "Mods")))
         {
             HasModUpdates = false;
-            return;
+            return [];
         }
         try
         {
             var catalog = await _catalogService.GetModsAsync();
-            if (catalog.Count == 0 || revision != _badgeRevision) return;
+            if (catalog.Count == 0 || revision != _badgeRevision) return [];
             var staging = _stagingService.GetStagingPath(gamePath);
             var mods = await Task.Run(() => _localModService.GetLocalMods(catalog, staging));
-            if (revision == _badgeRevision && gamePath == _configService.Config.GamePath)
-                SetUpdateBadge(mods);
+            if (revision != _badgeRevision || gamePath != _configService.Config.GamePath) return [];
+            SetUpdateBadge(mods);
+            return mods;
         }
         catch (Exception ex)
         {
             RuntimeLog.Write("ModUpdates", ex.GetType().Name);
+            return [];
         }
     }
     // 当前游戏版本（用于兼容性判断），空串表示未读取到
@@ -379,6 +382,17 @@ public partial class ModManagerViewModel : ObservableObject
     public bool IsListEmpty => ModCount == 0;
 
 
+    internal bool FocusSharedMod(string id)
+    {
+        var target = _allRemoteMods.FirstOrDefault(m => SharedResource.From(m)?.Id == id);
+        if (target == null) return false;
+        SearchText = "";
+        foreach (var row in _allRemoteMods) row.IsHighlighted = row == target;
+        target.Expand();
+        RefreshList();
+        return true;
+    }
+
     public void FocusDownloadMod(string modName)
     {
         if (string.IsNullOrWhiteSpace(modName)) return;
@@ -420,11 +434,17 @@ public partial class ModManagerViewModel : ObservableObject
         return NormName(local.Name) == NormName(remote.Name);
     }
 
-    internal static IOrderedEnumerable<LocalMod> RankDownloads(IEnumerable<LocalMod> mods) =>
-        mods.OrderBy(m => m.IsDeprecated)
-            .ThenByDescending(m => string.Equals(m.FileName, "BetterMD.dll", StringComparison.OrdinalIgnoreCase))
+    private IDisposable? _promotionExpiry;
+
+    internal static IOrderedEnumerable<LocalMod> RankDownloads(IEnumerable<LocalMod> mods)
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        return mods.OrderByDescending(m => m.IsRequired)
+            .ThenBy(m => m.IsDeprecated)
+            .ThenByDescending(m => m.PromotionTime(now))
             .ThenByDescending(m => m.RemoteInfo?.DownloadCount ?? -1)
             .ThenBy(m => m.IsIncompatible);
+    }
 
     [RelayCommand]
     private void RefreshList()
@@ -446,6 +466,16 @@ public partial class ModManagerViewModel : ObservableObject
         }
 
         Mods = new ObservableCollection<LocalMod>(sourceList.ToList());
+        _promotionExpiry?.Dispose();
+        _promotionExpiry = null;
+        if (IsDownloadPage)
+        {
+            var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            var first = Mods.Select(m => m.PromotionTime(now)).Where(t => t > 0).DefaultIfEmpty().Min();
+            if (first > 0)
+                _promotionExpiry = Avalonia.Threading.DispatcherTimer.RunOnce(RefreshList,
+                    TimeSpan.FromSeconds(first + LocalMod.PromotionSeconds - now));
+        }
         ModCount = Mods.Count;
         // ModCount 改变时同步通知 IsListEmpty，驱动空状态面板的显示/隐藏
         OnPropertyChanged(nameof(IsListEmpty));
@@ -603,7 +633,7 @@ public partial class ModManagerViewModel : ObservableObject
     private void OpenHomePage(LocalMod mod)
     {
         var homePage = mod.RemoteInfo?.HomePage;
-        if (string.IsNullOrWhiteSpace(homePage))
+        if (!mod.HasRepository || string.IsNullOrWhiteSpace(homePage))
         {
             _notificationService.ShowFailure(I18nService.Instance["Mods_Link"], I18nService.Instance["Mods_Repo"]);
             return;

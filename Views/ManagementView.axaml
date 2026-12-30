@@ -191,6 +191,8 @@
                 <StackPanel Orientation="Horizontal">
                     <Button Classes="resourceChoice" Classes.chosen="{Binding AllSelected}" Command="{Binding FilterCommand}" CommandParameter="all"
                             Content="{Binding [Manage_all], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <Button Classes="resourceChoice" Classes.chosen="{Binding VisibleSelected}" Command="{Binding FilterCommand}" CommandParameter="visible"
+                            Content="{Binding [Manage_visible], Source={x:Static i18n:I18nService.Instance}}"/>
                     <Button Classes="resourceChoice" Classes.chosen="{Binding DeprecatedSelected}" Command="{Binding FilterCommand}" CommandParameter="deprecated"
                             Content="{Binding [Manage_deprecated], Source={x:Static i18n:I18nService.Instance}}"/>
                 </StackPanel>
@@ -301,7 +303,12 @@
                                                        TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Row.Title}"/>
                                         </WrapPanel>
                                         <WrapPanel>
-                                            <TextBlock Classes="Sub" Text="{Binding Row.Detail}" Margin="0,0,9,0"/>
+                                            <TextBlock Classes="Sub" Text="{Binding Row.Detail}" Margin="0,0,9,0" VerticalAlignment="Center"/>
+                                            <Border IsVisible="{Binding Row.ToolRegistration}" CornerRadius="6" Padding="6,2" Margin="0,0,9,0"
+                                                    Background="{DynamicResource AccentSoftBrush}" VerticalAlignment="Center">
+                                                <TextBlock FontSize="12" Foreground="{DynamicResource SvgIconBrush}"
+                                                           Text="{Binding [Manage_toolRegistration], Source={x:Static i18n:I18nService.Instance}}"/>
+                                            </Border>
                                             <TextBlock Classes="Sub" Text="{Binding Row.Label}" IsVisible="{Binding !Row.HasRole}"/>
                                         </WrapPanel>
                                     </StackPanel>
@@ -355,7 +362,7 @@
                                     </Border>
                                     <TextBlock Text="{Binding Row.PackDescription}" FontStyle="Italic" IsVisible="{Binding Row.PackDescription, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                     <StackPanel IsVisible="{Binding Row.HasModReview}" Spacing="9">
-                                        <TextBlock Classes="Sub" Text="{Binding Row.ModSummary}"/>
+                                        <TextBlock Classes="Sub" Text="{Binding Row.ModSummary}" TextWrapping="Wrap"/>
                                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" RowDefinitions="Auto,Auto" RowSpacing="8" Margin="0,4">
                                             <TextBlock IsVisible="{Binding !Row.IntroOnly}" FontWeight="SemiBold" Foreground="{DynamicResource SvgIconBrush}" Text="{Binding [Mod_Details], Source={x:Static i18n:I18nService.Instance}}"/>
                                             <TextBlock IsVisible="{Binding Row.IntroOnly}" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextSubBrush}" Text="{Binding [Mod_OldIntro], Source={x:Static i18n:I18nService.Instance}}"/>

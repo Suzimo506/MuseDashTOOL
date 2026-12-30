@@ -77,6 +77,9 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ModDisplayName))] private string _modName = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSubmitMod), nameof(VersionInvalid), nameof(VersionError))] private string _modVersion = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSubmitMod), nameof(DescriptionCount), nameof(Intro))] private string _modDescription = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSubmitMod), nameof(RepositoryInvalid))]
+    private string _repository = "";
+    public bool RepositoryInvalid => !string.IsNullOrWhiteSpace(Repository) && ModRepository.Normalize(Repository) == null;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSubmitMod), nameof(ModSize))] private bool _modSelected;
     public string ModDisplayName => UpdateTarget?.Title ?? (ModName.Length == 0 ? I18nService.Instance["Mod_Example"] : Path.GetFileNameWithoutExtension(ModName));
     public string ModSize => $"{(_mod?.Length ?? 0) / 1048576d:F2} MB";
@@ -107,7 +110,7 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
         }
     }
     private bool ValidMod => IsMod && Ready && ModSelected && !VersionInvalid && _detectedVersion.Length > 0
-        && ModChanges.Length <= 600 && (KeepingIntro || Intro.Length <= 160);
+        && !RepositoryInvalid && ModChanges.Length <= 600 && (KeepingIntro || Intro.Length <= 160);
     public bool CanSubmitMod => ValidMod && !Busy;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRecent))] private ReplayInfo[] _recent = [];
     public bool HasRecent => Recent.Length > 0;
@@ -141,7 +144,7 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
     {
         _mod = null;
         ModSelected = false;
-        _detectedVersion = ModName = ModVersion = ModDescription = ModChanges = "";
+        _detectedVersion = ModName = ModVersion = ModDescription = ModChanges = Repository = "";
     }
 
     [RelayCommand]
@@ -153,7 +156,8 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
         if (UpdatingMod && TimingUploadPage.SessionVersion != _initialSession)
             throw new InvalidOperationException(I18nService.Instance["HubX_Login"]);
         var created = await CommunityFiles.SubmitAsync(bytes, id, _lifetime.Token, ModName, _detectedVersion,
-            KeepingIntro ? null : Intro, UpdateTarget?.Id, UpdatingMod ? ModChanges.ReplaceLineEndings("\n").Trim() : "");
+            KeepingIntro ? null : Intro, UpdateTarget?.Id, UpdatingMod ? ModChanges.ReplaceLineEndings("\n").Trim() : "",
+            ModRepository.Normalize(Repository) ?? (UpdateTarget?.GitHubUrl != null ? "" : null));
         if (_disposed || _mod != bytes) return;
         if (!created) throw new InvalidOperationException(I18nService.Instance["Mod_Duplicate"]);
         if (EndUpdate != null) { await EndUpdate(true); return; }
@@ -587,7 +591,8 @@ public sealed partial class UploadPaneViewModel : ViewModelBase, IDisposable
         }
         await CheckPasswordSupportAsync();
         object body = IsSetup
-            ? new { action = "finish", setup = _setup, username = name, confirmed = ConfirmName, password = Password, remember = Remember }
+            ? new { action = "finish", setup = _setup, username = name, confirmed = ConfirmName,
+                password = Password, remember = Remember, registrationSource = Registering ? "musedashtool" : null }
             : new { action = "password", email, password = Password, remember = Remember };
         await TimingUploadPage.PasswordAsync(email, body, _lifetime.Token);
         if (_disposed) return;

@@ -148,14 +148,15 @@ internal static class CommunityFiles
     }
 
     internal static async Task<bool> SubmitAsync(byte[] bytes, string id, CancellationToken ct,
-        string? filename = null, string? version = null, string? description = null, string? previous = null, string changes = "")
+        string? filename = null, string? version = null, string? description = null, string? previous = null,
+        string changes = "", string? repository = null)
     {
         var grant = TimingUploadPage.DownloadGrant;
         var md5 = await Task.Run(() => MD5.HashData(bytes), ct);
         var start = new
         {
             replay = "start", kind = filename == null ? "replay" : "mod", size = bytes.Length, id,
-            md5 = Convert.ToBase64String(md5), filename, version, description, previous, changes
+            md5 = Convert.ToBase64String(md5), filename, version, description, previous, changes, repository
         };
         var result = filename == null ? await TimingZoneService.CommunityAsync(start, ct)
             : await TimingZoneService.StartModAsync(start, ct);

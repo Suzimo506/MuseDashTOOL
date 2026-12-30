@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Media;
@@ -21,11 +22,32 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         NavigationMotion.Track(SectionTabs);
+        // 首帧之后空闲时准备一次设置外壳。不预读账号、字体、缓存或安装状态。
+        SettingsView? preparedSettings = null;
+        bool settingsOpened = false;
+        SettingsHost.DataTemplates.Add(new FuncDataTemplate<SettingsViewModel>((_, _) =>
+        {
+            settingsOpened = true;
+            var view = preparedSettings ?? new SettingsView();
+            preparedSettings = null;
+            return view;
+        }));
+        // 侧栏宽度只布局一次，正文和卡片的位移在合成线程完成。
+        Sidebar.SizeChanged += (_, e) =>
+        {
+            if (e.WidthChanged && e.PreviousSize.Width > 0 && e.NewSize.Width > 0 &&
+                IsLoaded && Sidebar.IsVisible && SponsorMotion.MotionEnabled)
+                NavigationMotion.ShiftContent(ContentLayout, e.PreviousSize.Width - e.NewSize.Width);
+        };
         Opened += (_, _) =>
         {
             RequestAnimationFrame(_ => Dispatcher.UIThread.Post(() =>
             {
                 if (IsVisible && SponsorMotion.MotionEnabled) NavigationMotion.Prime(MotionPrimer);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (IsVisible && !settingsOpened) preparedSettings = new SettingsView();
+                }, DispatcherPriority.ApplicationIdle);
             }, DispatcherPriority.Background));
             if (DataContext is not MainWindowViewModel vm) return;
             vm.StartBadgeUpdates();
@@ -56,18 +78,26 @@ public partial class MainWindow : Window
         {
             if (e.Property == IsVisibleProperty) UpdateLaunchPosition(IsLoaded);
         };
-        PageHost.PropertyChanged += (_, e) =>
+        PageLayer.PropertyChanged += (_, e) =>
         {
-            if (e.Property == ContentControl.ContentProperty || e.Property == IsVisibleProperty)
-                UpdateLaunchPosition(IsLoaded);
-            if (e.Property == ContentControl.ContentProperty && IsVisible && SponsorMotion.MotionEnabled)
-                NavigationMotion.EnterPage(PageHost);
+            if (e.Property == IsVisibleProperty) UpdateLaunchPosition(IsLoaded);
         };
+        PageHost.PropertyChanged += ContentChanged;
+        SettingsHost.PropertyChanged += ContentChanged;
+
+        void ContentChanged(object? sender, Avalonia.AvaloniaPropertyChangedEventArgs e)
+        {
+            if (e.Property == IsVisibleProperty) UpdateLaunchPosition(IsLoaded);
+            if (e.Property != ContentControl.ContentProperty || e.NewValue == null) return;
+            UpdateLaunchPosition(IsLoaded);
+            if (IsVisible && SponsorMotion.MotionEnabled && sender is ContentControl page)
+                NavigationMotion.EnterPage(page);
+        }
     }
 
     private void UpdateLaunchPosition(bool animate)
     {
-        bool home = PageHost.Content is WelcomeViewModel && PageHost.IsVisible && !ProfileHost.IsVisible;
+        bool home = PageHost.Content is WelcomeViewModel && PageLayer.IsVisible && PageHost.IsVisible && !ProfileHost.IsVisible;
         HeaderLaunch.IsHitTestVisible = HeaderLaunch.Focusable = HeaderLaunch.IsTabStop = !home;
         // Slide the whole group behind the caption divider so Star and Sponsor stay together.
         var shift = (TranslateTransform)HeaderActions.RenderTransform!;
@@ -91,6 +121,14 @@ public partial class MainWindow : Window
     private void MinimizeWindow(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
     internal void OpenProfile(string profile) => ShowCreator(new CreatorViewModel(profile: profile));
+
+    internal void OpenResource(SharedResource resource)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+        CloseProfile();
+        vm.Social.Close();
+        vm.OpenResource(resource);
+    }
 
     internal void OpenReplayUploader(string reference, string name)
     {

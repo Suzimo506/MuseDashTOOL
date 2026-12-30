@@ -148,10 +148,18 @@
                                     <TextBlock Classes="Sub" Text="{Binding DecidedAt}" IsVisible="{Binding !Pending}"/>
                                 </WrapPanel>
                                 <Border IsVisible="{Binding Returned}" CornerRadius="9" Padding="12,10" Background="{DynamicResource ControlBgBrush}">
-                                    <StackPanel Spacing="4">
-                                        <TextBlock FontWeight="SemiBold" FontSize="13" Text="{Binding [Manage_returnReason], Source={x:Static i18n:I18nService.Instance}}"/>
-                                        <SelectableTextBlock Text="{Binding Feedback}" TextWrapping="Wrap" LineHeight="21" FontSize="14"/>
-                                    </StackPanel>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Classes="UploadAction tab danger" VerticalAlignment="Center"
+                                                MinHeight="32" Padding="10,5" Margin="8,0,0,0" FontSize="13"
+                                                IsVisible="{Binding ReturnId, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                Content="{Binding [Assets_DeleteReturn], Source={x:Static i18n:I18nService.Instance}}"
+                                                Command="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).DeleteReturnCommand}"
+                                                CommandParameter="{Binding ReturnId}"/>
+                                        <StackPanel Spacing="4">
+                                            <TextBlock FontWeight="SemiBold" FontSize="13" Text="{Binding [Manage_returnReason], Source={x:Static i18n:I18nService.Instance}}"/>
+                                            <SelectableTextBlock Text="{Binding Feedback}" TextWrapping="Wrap" LineHeight="21" FontSize="14"/>
+                                        </StackPanel>
+                                    </DockPanel>
                                 </Border>
                             </StackPanel>
                         </Border>

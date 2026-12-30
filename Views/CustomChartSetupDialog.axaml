@@ -119,10 +119,12 @@
                     </StackPanel>
                 </StackPanel>
             </Border>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,20,0,0">
-                <Button x:Name="Later" IsCancel="True" Click="Cancel"/>
-                <Button x:Name="Install" Classes="primary" Click="Confirm"/>
-            </StackPanel>
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,20,0,0">
+                <Button x:Name="SkipMigration" IsVisible="False" HorizontalAlignment="Left" Padding="10,0"
+                        Background="Transparent" Foreground="{DynamicResource ThemeTextSubBrush}" Click="SkipMigrationClick"/>
+                <Button Grid.Column="1" x:Name="Later" IsCancel="True" Click="Cancel"/>
+                <Button Grid.Column="2" x:Name="Install" Classes="primary" Click="Confirm"/>
+            </Grid>
         </StackPanel>
     </Border>
 </Window>

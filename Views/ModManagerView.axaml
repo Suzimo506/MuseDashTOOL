@@ -78,6 +78,18 @@
                 </Transitions>
             </Setter>
         </Style>
+        <Style Selector="Border.ModCard.Required">
+            <Setter Property="Background" Value="#382F26"/>
+            <Setter Property="BorderBrush" Value="#8F7045"/>
+        </Style>
+        <Style Selector="Border.ModCard.Fresh">
+            <Setter Property="Background" Value="#1D3533"/>
+            <Setter Property="BorderBrush" Value="#397568"/>
+        </Style>
+        <Style Selector="Border.ModCard.Updated:not(.Required)">
+            <Setter Property="Background" Value="#262D49"/>
+            <Setter Property="BorderBrush" Value="#596DB2"/>
+        </Style>
         <Style Selector="Border.ModCard:pointerover">
             <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}"/>
         </Style>
@@ -281,12 +293,14 @@
                         <ItemsControl ItemsSource="{Binding Mods}" Margin="0,0,6,0">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
-                                    <WrapPanel SizeChanged="OnModPanelSizeChanged"/>
+                                    <controls:ModListPanel/>
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="models:LocalMod">
-                                    <Border Classes="ModCard" Classes.Open="{Binding IsExpanded}" Classes.Highlighted="{Binding IsHighlighted}">
+                                    <Border Classes="ModCard" Classes.Open="{Binding IsExpanded}" Classes.Highlighted="{Binding IsHighlighted}" Loaded="RevealHighlighted"
+                                            Classes.Required="{Binding IsRequired}" Classes.Fresh="{Binding IsNewUpload}"
+                                            Classes.Updated="{Binding IsRecentlyUpdated}">
                                         <Grid RowDefinitions="30,36,Auto">
                                             <Grid Grid.RowSpan="2" ColumnDefinitions="*,Auto" ColumnSpacing="12">
                                                 <Button Classes="ModAction ModTitle" Command="{Binding ToggleExpandCommand}"
@@ -324,6 +338,7 @@
                                                 <Grid Grid.Column="1" ColumnDefinitions="Auto,Auto" RowDefinitions="30,36" HorizontalAlignment="Right">
                                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Right"
                                                             IsVisible="{Binding !IsPendingDelete}">
+                                                    <controls:ShareButton VerticalAlignment="Center"/>
                                                     <Button Classes="ModAction" IsVisible="{Binding CanViewHistory}" Click="OpenHistory" Padding="7,0"
                                                             ToolTip.Tip="{Binding [Mod_History], Source={x:Static i18n:I18nService.Instance}}" Background="{DynamicResource AccentSoftBrush}">
                                                         <StackPanel Orientation="Horizontal" Spacing="5">
@@ -405,6 +420,15 @@
                                                     Margin="0,6,0,0" Padding="0,6,0,0">
                                                 <Grid ColumnDefinitions="*,Auto" MinHeight="34">
                                                     <WrapPanel Classes="Status" VerticalAlignment="Center">
+                                                        <Border IsVisible="{Binding IsRequired}" Background="#33FFBD55" CornerRadius="6" Padding="8,3" Margin="0,0,9,0">
+                                                            <TextBlock Margin="0" FontWeight="SemiBold" Foreground="#FFDA91" Text="{Binding [Mod_Required], Source={x:Static i18n:I18nService.Instance}}"/>
+                                                        </Border>
+                                                        <Border IsVisible="{Binding IsNewUpload}" Background="#2865EBC3" CornerRadius="6" Padding="8,3" Margin="0,0,9,0">
+                                                            <TextBlock Margin="0" FontWeight="SemiBold" Foreground="#90F2D1" Text="{Binding [Mod_NewUpload], Source={x:Static i18n:I18nService.Instance}}"/>
+                                                        </Border>
+                                                        <Border IsVisible="{Binding IsRecentlyUpdated}" Background="#337F9DFF" CornerRadius="6" Padding="8,3" Margin="0,0,9,0">
+                                                            <TextBlock Margin="0" FontWeight="SemiBold" Foreground="#BACDFF" Text="{Binding [Mod_RecentlyUpdated], Source={x:Static i18n:I18nService.Instance}}"/>
+                                                        </Border>
                                                         <TextBlock Text="{Binding [Str_179], Source={x:Static i18n:I18nService.Instance}}"
                                                                    IsVisible="{Binding IsPendingDelete}" Foreground="{DynamicResource SoftDangerBrush}"/>
                                                         <TextBlock Text="{Binding [Mods_Stage], Source={x:Static i18n:I18nService.Instance}}"

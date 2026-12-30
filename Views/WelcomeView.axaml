@@ -31,13 +31,19 @@
         <StyleInclude Source="/Views/Controls/CarouselArrowStyles.axaml"/>
         <Style Selector="Button.FooterLink">
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Padding" Value="8,6"/>
+            <Setter Property="Height" Value="46"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="8,0"/>
             <Setter Property="CornerRadius" Value="12"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.FooterLink TextBlock">
+            <Setter Property="LineHeight" Value="18"/>
+            <Setter Property="TextWrapping" Value="NoWrap"/>
         </Style>
         <Style Selector="Button.FooterLink:pointerover /template/ ContentPresenter, Button.FooterLink:focus-visible /template/ ContentPresenter, Button.FooterLink:pressed /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>

@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="using:MdModManager.Services" x:Class="MdModManager.Views.Controls.ShareButton">
+    <UserControl.Styles>
+        <Style Selector="Button.share">
+            <Setter Property="MinHeight" Value="28"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource CardTextSubBrush}"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Content="{TemplateBinding Content}" Background="{TemplateBinding Background}"
+                                      Foreground="{TemplateBinding Foreground}" CornerRadius="14"
+                                      Padding="7,4" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector=":is(UserControl).label Button.share">
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="Background" Value="{DynamicResource NavHoverBrush}"/>
+        </Style>
+        <Style Selector="Button.share:pointerover, Button.share:focus-visible">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}"/>
+        </Style>
+        <Style Selector="Button.share:pressed">
+            <Setter Property="Background" Value="{DynamicResource NavPressedBrush}"/>
+        </Style>
+    </UserControl.Styles>
+    <Button x:Name="Copy" Click="CopyLink" Cursor="Hand" Classes="share" HorizontalAlignment="Stretch"
+            MinWidth="30" ToolTip.Tip="{Binding [Share_Copy], Source={x:Static i18n:I18nService.Instance}}"
+            AutomationProperties.Name="{Binding [Share_Copy], Source={x:Static i18n:I18nService.Instance}}">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+            <Path Width="15" Height="16" Stretch="Uniform" StrokeThickness="1.7" StrokeLineCap="Round"
+                  Stroke="{Binding $parent[Button].Foreground}" VerticalAlignment="Center"
+                  Data="M8 10.5L16 6 M8 13.5L16 18 M8 12A3 3 0 1 1 2 12A3 3 0 1 1 8 12 M22 5A3 3 0 1 1 16 5A3 3 0 1 1 22 5 M22 19A3 3 0 1 1 16 19A3 3 0 1 1 22 19"/>
+            <TextBlock x:Name="Label" IsVisible="False" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"
+                       Text="{Binding [Share_Label], Source={x:Static i18n:I18nService.Instance}}"/>
+        </StackPanel>
+    </Button>
+</UserControl>

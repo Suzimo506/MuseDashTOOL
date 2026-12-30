@@ -6,7 +6,6 @@ using ICSharpCode.SharpZipLib.Zip;
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 
 namespace MdModManager.ViewModels;
 
@@ -28,7 +27,7 @@ public partial class SettingsViewModel : ObservableObject
         _configService.Config.Language = locale;
         OnPropertyChanged(nameof(IsEnglish));
         I18nService.Instance.LoadLanguage(locale);
-        _ = RefreshFontListAsync();
+        SetFontList(AvailableFonts.Skip(1));
         _ = _configService.SaveAsync();
     }
 
@@ -53,6 +52,7 @@ public partial class SettingsViewModel : ObservableObject
     {
         if (category is "Run" or "Download" or "Media" or "Color" or "Language" or "Cache" or "Team")
             Category = category;
+        if (IsColorPanelVisible && !_fontsRequested) _ = RefreshFontListAsync();
         if (IsCache) _ = RefreshCacheAsync();
         if (IsTeam) _ = LoadTeamAsync();
         else StopTeamLoad();
@@ -63,7 +63,9 @@ public partial class SettingsViewModel : ObservableObject
     private string[] _transparencyModes = new[] { "无效果", "全透明", "Mica（云母）", "Acrylic（亚克力）" };
 
     // 可用字体列表
-    public ObservableCollection<string> AvailableFonts { get; } = new() { AppFonts.DefaultLabel };
+    public string[] AvailableFonts { get; private set; }
+    private bool _fontsRequested;
+    private int _fontRevision;
 
     private bool _isUpdatingFonts = false;
 
@@ -85,6 +87,8 @@ public partial class SettingsViewModel : ObservableObject
         IModCatalogService modCatalog, INotificationService? notificationService = null)
     {
         _configService = configService;
+        AvailableFonts = string.IsNullOrEmpty(CustomFontFamily)
+            ? [AppFonts.DefaultLabel] : [AppFonts.DefaultLabel, CustomFontFamily];
         _modCatalog = modCatalog;
         MelonLoaderVm = melonLoaderVm;
         MelonLoaderVm.OneClickInstallRequested += OnOneClickInstallRequested;
@@ -464,47 +468,19 @@ public partial class SettingsViewModel : ObservableObject
         get
         {
             if (string.IsNullOrEmpty(CustomFontFamily)) return 0;
-            var idx = AvailableFonts.IndexOf(CustomFontFamily);
+            var idx = Array.IndexOf(AvailableFonts, CustomFontFamily);
             return idx < 0 ? 0 : idx;
         }
         set
         {
             if (_isUpdatingFonts) return;
-            if (value >= 0 && value < AvailableFonts.Count)
+            if (value >= 0 && value < AvailableFonts.Length)
             {
                 CustomFontFamily = value == 0 ? "" : AvailableFonts[value];
             }
         }
     }
 
-
-    // ─────────────────────────────── 初始化 ───────────────────────────────
-
-    /// <summary>初始化设置项显示</summary>
-    public void Initialize()
-    {
-        System.Console.WriteLine($"[SettingsViewModel] Initialize start. IsMainPanel:{IsMainPanelVisible}, IsColor:{IsColorPanelVisible}");
-        OnPropertyChanged(nameof(IsColorPanelVisible));
-        OnPropertyChanged(nameof(IsMainPanelVisible));
-        OnPropertyChanged(nameof(IsMelonLoaderPanelVisible));
-        OnPropertyChanged(nameof(SuppressIncompatibleModWarning));
-        OnPropertyChanged(nameof(EnableFuzzySearch));
-        OnPropertyChanged(nameof(EnableDownloadDuplicateCheck));
-        OnPropertyChanged(nameof(EnableBatchDownloadDuplicateCheck));
-        OnPropertyChanged(nameof(CustomBackgroundImagePath));
-        OnPropertyChanged(nameof(HasBackgroundImage));
-        OnPropertyChanged(nameof(CustomBackgroundOpacity));
-        OnPropertyChanged(nameof(WindowTransparencyMode));
-        OnPropertyChanged(nameof(WindowOpacity));
-        OnPropertyChanged(nameof(CustomFontFamily));
-        OnPropertyChanged(nameof(SelectedFontIndex));
-        OnPropertyChanged(nameof(BackgroundBlurRadius));
-        OnPropertyChanged(nameof(IsOriginalModeEnabled));
-        OnPropertyChanged(nameof(HideConsoleOnLaunch));
-        
-        // 从系统和本地目录加载字体列表
-        _ = RefreshFontListAsync();
-    }
 
     // ─────────────────────────────── 命令 ───────────────────────────────
 
@@ -559,19 +535,21 @@ public partial class SettingsViewModel : ObservableObject
         {
             var env = await Task.Run(() => CustomChartEnvironment.Inspect(gamePath));
             var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(gamePath));
-            var prompted = _configService.Config.ChartMigrationPromptedPaths ??= [];
-            var first = !prompted.Contains(path,StringComparer.OrdinalIgnoreCase);
-            if (startup && env.Ready && !first) return;
+            var migrationOnly = startup && env.Ready;
+            var config = _configService.Config;
+            if (migrationOnly && (config.SuppressChartMigrationPrompt ||
+                config.ChartMigrationPromptedPaths?.Contains(path, StringComparer.OrdinalIgnoreCase) == true)) return;
             var migration = await Task.Run(() => CustomChartMigrationService.HasSetupMigration(path));
-            if (startup && env.Ready && !migration) return;
+            if (migrationOnly && !migration) return;
             if (Avalonia.Application.Current?.ApplicationLifetime is not
                 Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner }) return;
-            var dialog = new Views.CustomChartSetupDialog(env,migration);
+            var dialog = new Views.CustomChartSetupDialog(env, migration, migrationOnly);
             var accepted = await dialog.ShowDialog<bool>(owner);
-            if (migration && first)
+            if (dialog.SuppressMigrationPrompt)
             {
-                prompted.Add(path);
+                config.SuppressChartMigrationPrompt = true;
                 await _configService.SaveAsync();
+                return;
             }
             if (!accepted || gamePath != _configService.Config.GamePath) return;
             var mod = dialog.InstallBetterMd;
@@ -968,7 +946,23 @@ public partial class SettingsViewModel : ObservableObject
 
     private async System.Threading.Tasks.Task RefreshFontListAsync()
     {
-        var fonts = new HashSet<string>();
+        _fontsRequested = true;
+        int revision = ++_fontRevision;
+        try
+        {
+            var manager = Avalonia.Media.FontManager.Current;
+            var fonts = await Task.Run(() => ReadFontNames(manager));
+            if (revision == _fontRevision) SetFontList(fonts);
+        }
+        catch (Exception ex)
+        {
+            if (revision == _fontRevision) _fontsRequested = false;
+            RuntimeLog.Write("Settings", $"无法读取系统字体：{ex.Message}");
+        }
+    }
+
+    private static string[] ReadFontNames(Avalonia.Media.FontManager manager)
+    {
         var excludedFonts = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "Marlett", "Webdings", "Wingdings", "Wingdings 2", "Wingdings 3",
@@ -976,38 +970,22 @@ public partial class SettingsViewModel : ObservableObject
             "Bookshelf Symbol 7", "MS Reference Specialty", "MT Extra"
         };
 
-        // 使用 Avalonia 内部的方法获取系统正确注册的实际字体家族名称（如 "微软雅黑" 而非 "msyh"）
+        return manager.SystemFonts.Select(f => f.Name)
+            .Where(name => !string.IsNullOrWhiteSpace(name) && !excludedFonts.Contains(name) && !name.StartsWith('.'))
+            .Distinct(StringComparer.OrdinalIgnoreCase).Order().ToArray();
+    }
+
+    private void SetFontList(IEnumerable<string> names)
+    {
+        // 一次替换列表，忽略 ComboBox 重建选项期间的临时选择。
+        _isUpdatingFonts = true;
         try
         {
-            var systemFonts = Avalonia.Media.FontManager.Current.SystemFonts;
-            foreach (var f in systemFonts)
-            {
-                if (!string.IsNullOrWhiteSpace(f.Name) && !excludedFonts.Contains(f.Name) && !f.Name.StartsWith("."))
-                {
-                    fonts.Add(f.Name);
-                }
-            }
+            AvailableFonts = [AppFonts.DefaultLabel, .. names];
+            OnPropertyChanged(nameof(AvailableFonts));
+            OnPropertyChanged(nameof(SelectedFontIndex));
         }
-        catch (System.Exception ex)
-        {
-            System.Console.WriteLine($"Failed to get system fonts: {ex.Message}");
-        }
-
-        await System.Threading.Tasks.Task.CompletedTask; // no local folder scan needed, system fonts only
-
-        Avalonia.Threading.Dispatcher.UIThread.Invoke(() =>
-        {
-            _isUpdatingFonts = true;
-            AvailableFonts.Clear();
-            AvailableFonts.Add(AppFonts.DefaultLabel);
-            foreach (var f in fonts.OrderBy(f => f))
-            {
-                AvailableFonts.Add(f);
-            }
-            _isUpdatingFonts = false;
-            OnPropertyChanged(nameof(SelectedFontIndex)); // Update Selection
-            OnPropertyChanged(nameof(AvailableFonts)); // Update UI just in case
-        });
+        finally { _isUpdatingFonts = false; }
     }
 
     // ─────────────────────────────── 内部辅助 ───────────────────────────────

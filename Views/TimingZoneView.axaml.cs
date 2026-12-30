@@ -17,6 +17,26 @@ public partial class TimingZoneView : UserControl
     public TimingZoneView()
     {
         InitializeComponent();
+        TimingZoneViewModel? linked = null;
+        void RevealShared()
+        {
+            Details.Dismiss();
+            if (linked?.SharedChart is not { } chart) return;
+            linked.SharedChart = null;
+            OpenChart(chart);
+        }
+        Loaded += (_, _) =>
+        {
+            linked = DataContext as TimingZoneViewModel;
+            if (linked == null) return;
+            linked.SharedReady += RevealShared;
+            if (linked.SharedChart != null) RevealShared();
+        };
+        Unloaded += (_, _) =>
+        {
+            if (linked != null) linked.SharedReady -= RevealShared;
+            linked = null;
+        };
         SinglesList.PropertyChanged += (_, e) =>
         {
             if (e.Property == ItemsControl.ItemsSourceProperty && e.NewValue is IList<TimingZoneChart> { Count: > 0 })

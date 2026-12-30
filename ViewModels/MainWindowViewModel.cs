@@ -28,6 +28,7 @@ public partial class MainWindowViewModel : ObservableObject
     ];
     private bool _isInitialized;
     private bool _pendingSponsor;
+    private SharedResource? _pendingResource;
     private bool _hasCheckedBetterMdConflicts;
     private string? _checkedLoaderPath;
     private MdenGlobalSearchRequest? _pendingGlobalSearchRequest;
@@ -224,7 +225,7 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private Task NavigateToModDownloadAsync() => OpenModsAsync(download: true);
 
-    private async Task OpenModsAsync(bool download, string? modName = null)
+    private async Task OpenModsAsync(bool download, string? modName = null, string? sharedId = null)
     {
         CleanupCurrentPage();
         var token = _currentPageCts!.Token;
@@ -241,6 +242,8 @@ public partial class MainWindowViewModel : ObservableObject
         await vm.InitializeAsync(forceRefresh: download || modName != null, token);
         if (!token.IsCancellationRequested && modName != null)
             vm.FocusDownloadMod(modName);
+        if (!token.IsCancellationRequested && sharedId != null && !vm.FocusSharedMod(sharedId))
+            _notificationService?.ShowInfo(I18nService.Instance["Share_Unavailable"]);
     }
 
     private async Task NavigateToGlobalChartSearchWithRequestAsync(MdenGlobalSearchRequest request)
@@ -329,7 +332,6 @@ public partial class MainWindowViewModel : ObservableObject
                     RuntimeLog.Write("CustomChartEnvironment", ex.ToString());
                 }
             }
-            await CheckBetterMdConflictsAsync();
             try
             {
                 var migration = await Task.Run(() => LegacyLibraryMigrationService.Migrate(_configService!.Config.GamePath));
@@ -347,12 +349,11 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         // 异步尝试获取公告，但不阻塞主进程
-        _ = TryShowAnnouncementAsync();
+        var announcements = TryShowAnnouncementAsync();
 
         // 初始化红点提示（当前版本新内容标记）
         InitializeBadges();
-        if (CurrentPage is not ModManagerViewModel && ModManager != null)
-            _ = ModManager.RefreshUpdateBadgeAsync();
+        var startupMods = CurrentPage is not ModManagerViewModel ? ModManager?.RefreshUpdateBadgeAsync() : null;
 
         UpdateBackgroundBlurRadius();
         UpdateThemeColors();
@@ -386,10 +387,17 @@ public partial class MainWindowViewModel : ObservableObject
         // 后台预加载谱面列表 (三种分类的第一页)
         _ = Ioc.Default.GetRequiredService<ChartDownloadViewModel>().PreloadAllSortsAsync();
 
+        if (hasValidGamePath && ModManager != null)
+            _ = CheckBetterMdConflictsAsync(resolvedGamePath!, startupMods, announcements);
         _isInitialized = true;
         var pendingGlobalSearch = _pendingGlobalSearchRequest ?? _navigationService?.ConsumePendingGlobalChartSearch();
         _pendingGlobalSearchRequest = null;
-        if (_pendingSponsor)
+        if (_pendingResource is { } shared)
+        {
+            _pendingResource = null;
+            OpenResource(shared);
+        }
+        else if (_pendingSponsor)
         {
             _pendingSponsor = false;
             OpenSponsorFromLink();
@@ -400,27 +408,38 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    private async Task CheckBetterMdConflictsAsync()
+    private async Task CheckBetterMdConflictsAsync(string gamePath, Task<IReadOnlyList<LocalMod>>? scan, Task announcements)
     {
-        if (_hasCheckedBetterMdConflicts || _configService == null || _gamePathService == null || _betterMdConflictService == null)
+        if (_hasCheckedBetterMdConflicts || _configService == null || ModManager == null || _betterMdConflictService == null)
             return;
 
         _hasCheckedBetterMdConflicts = true;
-        var gamePath = _configService.Config.GamePath;
-        if (!_gamePathService.IsValidGamePath(gamePath))
-            return;
+        try
+        {
+            await announcements;
+            var mods = scan == null ? ModManager.LocalMods : await scan;
+            if (gamePath != _configService.Config.GamePath) return;
+            await PromptDeprecatedModsAsync(gamePath, _betterMdConflictService.FindConflicts(mods));
+        }
+        catch (Exception ex)
+        {
+            RuntimeLog.Write("BetterMdConflicts", ex.GetType().Name);
+        }
+    }
 
-        var conflicts = await _betterMdConflictService.FindConflictsAsync(gamePath);
+    private async Task PromptDeprecatedModsAsync(string gamePath, IReadOnlyList<BetterMdConflict> conflicts)
+    {
         if (conflicts.Count == 0 || Avalonia.Application.Current?.ApplicationLifetime is not Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop ||
-            desktop.MainWindow is not Avalonia.Controls.Window mainWindow)
+            desktop.MainWindow is not Avalonia.Controls.Window { IsVisible: true } mainWindow)
         {
             return;
         }
 
-        if (!await MdModManager.Views.BetterMdConflictDialog.ShowDialogAsync(mainWindow, conflicts))
+        if (!await MdModManager.Views.BetterMdConflictDialog.ShowDialogAsync(mainWindow, conflicts)
+            || gamePath != _configService?.Config.GamePath)
             return;
 
-        var result = await _betterMdConflictService.DisableAsync(conflicts);
+        var result = await _betterMdConflictService!.DisableAsync(conflicts);
         if (result.DisabledCount > 0)
         {
             _notificationService?.ShowSuccess(string.Format(I18nService.Instance["BetterMdConflict_Disabled"], result.DisabledCount));
@@ -987,6 +1006,40 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    internal async void OpenResource(SharedResource resource)
+    {
+        if (!_isInitialized)
+        {
+            _pendingResource = resource;
+            return;
+        }
+        try
+        {
+            switch (resource.Kind)
+            {
+                case "chart":
+                    CleanupCurrentPage();
+                    var zone = Ioc.Default.GetRequiredService<TimingZoneViewModel>();
+                    CurrentPage = zone;
+                    await zone.OpenSharedAsync(resource.Id, _currentPageCts!.Token);
+                    break;
+                case "mod":
+                    await OpenModsAsync(true, sharedId: resource.Id);
+                    break;
+                case "replay":
+                    CleanupCurrentPage();
+                    CurrentPage = new ReplayHubViewModel { SharedId = resource.Id };
+                    break;
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            RuntimeLog.Write("Share", ex.GetType().Name);
+            _notificationService?.ShowInfo(I18nService.Instance["Share_OpenFailed"]);
+        }
+    }
+
     internal void OpenSponsorFromLink()
     {
         if (!_isInitialized)
@@ -1033,7 +1086,6 @@ public partial class MainWindowViewModel : ObservableObject
         var vm = Ioc.Default.GetRequiredService<SettingsViewModel>();
         vm.SelectCategory(category);
         CurrentPage = vm;
-        vm.Initialize();
     }
 
     [RelayCommand]
@@ -1271,9 +1323,22 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private IReadOnlyList<NoticeInfo> _newsNotices = [];
 
+    // 设置有独立的内容层。先切换可见性，避免在首帧同步拆除整页卡片。
+    [ObservableProperty] private object? _pageContent;
+
     partial void OnCurrentPageChanged(object? value)
     {
         if (value is WelcomeViewModel home) home.SetAnnouncements(NewsNotices);
+        if (value is SettingsViewModel settings)
+        {
+            if (PageContent != null)
+                Avalonia.Threading.DispatcherTimer.RunOnce(() =>
+                {
+                    if (ReferenceEquals(settings, CurrentPage)) PageContent = null;
+                }, TimeSpan.FromMilliseconds(280), Avalonia.Threading.DispatcherPriority.Background);
+            return;
+        }
+        PageContent = value;
     }
 
     partial void OnNewsNoticesChanged(IReadOnlyList<NoticeInfo> value)

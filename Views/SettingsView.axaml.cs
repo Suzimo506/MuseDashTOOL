@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Markup.Xaml;
 using Avalonia.Input;
 
 namespace MdModManager.Views;
@@ -9,13 +8,6 @@ public partial class SettingsView : UserControl
     public SettingsView()
     {
         InitializeComponent();
-    }
-
-    private void InitializeComponent()
-    {
-        System.Console.WriteLine("[SettingsView] Start InitializeComponent");
-        AvaloniaXamlLoader.Load(this);
-        System.Console.WriteLine("[SettingsView] End InitializeComponent");
     }
 
     private void OnImportImagePointerReleased(object? sender, Avalonia.Input.PointerReleasedEventArgs e)

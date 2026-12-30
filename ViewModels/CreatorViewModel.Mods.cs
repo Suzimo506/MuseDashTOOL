@@ -5,15 +5,19 @@ using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using CommunityToolkit.Mvvm.Input;
+using MdModManager.Models;
 using MdModManager.Services;
 using MdModManager.Views;
 
 namespace MdModManager.ViewModels;
 
-public sealed record ModRevision(string State, string Version, string? Reason = null, string? DraftIntro = null);
+public sealed record ModRevision(string State, string Version, string? Reason = null, string? DraftIntro = null, string? ReturnId = null);
 
-public sealed record ModAsset(string? Id, string Name, string Version, string Status, string? Description, ModRevision? Revision, string? Reason = null)
+public sealed record ModAsset(string? Id, string Name, string Version, string Status, string? Description, ModRevision? Revision, string? Reason = null, string? Repository = null, string? ReturnId = null)
 {
+    public string? RejectedRecord => Status == "rejected" ? ReturnId : Revision is { State: "rejected" } ? Revision.ReturnId : null;
+    public bool ShowReturn => RejectedRecord != null || !string.IsNullOrEmpty(ReturnReason);
+    public string? GitHubUrl => ModRepository.Normalize(Repository);
     public string? ReturnReason => Status == "rejected" ? Reason : Revision is { State: "rejected" } ? Revision.Reason : null;
     public string Title => Path.GetFileNameWithoutExtension(Name);
     public string DisplayVersion => "v" + Version.TrimStart('v', 'V');
@@ -36,6 +40,16 @@ public sealed partial class CreatorViewModel
     [ObservableProperty, NotifyPropertyChangedFor(nameof(VisibleMods), nameof(NoModMatches))]
     private string _modQuery = "";
     [RelayCommand] private void FilterMods() => OnPropertyChanged(nameof(VisibleMods));
+    [RelayCommand]
+    private void OpenModRepository(ModAsset item)
+    {
+        if (item.GitHubUrl is not { } url) return;
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception ex)
+        {
+            Ioc.Default.GetRequiredService<INotificationService>().ShowFailure(I18nService.Instance["Mods_Link"], ex.Message);
+        }
+    }
     public ModAsset[] VisibleMods
     {
         get
@@ -63,7 +77,7 @@ public sealed partial class CreatorViewModel
         // An approved mod can still carry a private update or intro review.
         SharedMods = Managing && !Public ? mods : mods
             .Where(m => m.Published)
-            .Select(m => m with { Id = null, Revision = null, Reason = null })
+            .Select(m => m with { Id = null, Revision = null, Reason = null, ReturnId = null })
             .ToArray();
     }
 
@@ -134,6 +148,7 @@ public sealed partial class CreatorViewModel
         ModEditor = new UploadPaneViewModel
         {
             IsMod = true, UpdateTarget = item, ModDescription = item.Description ?? "",
+            Repository = item.GitHubUrl ?? "",
             EndUpdate = EndModUpdateAsync
         };
     }

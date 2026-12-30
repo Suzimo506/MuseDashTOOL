@@ -38,6 +38,16 @@ internal static class NavigationMotion
 
     internal static void EnterPage(Control page) => Enter(page, 0, 8, .48f, 230);
 
+    internal static void ShiftContent(Control layout, double delta)
+    {
+        if (ElementComposition.GetElementVisual(layout) is not { } visual) return;
+        var move = visual.Compositor.CreateVector3DKeyFrameAnimation();
+        move.Duration = TimeSpan.FromMilliseconds(200);
+        move.InsertKeyFrame(0, new Vector3D(layout.Bounds.X + Math.Clamp(delta, -24, 24), layout.Bounds.Y, 0));
+        move.InsertKeyFrame(1, new Vector3D(layout.Bounds.X, layout.Bounds.Y, 0), Ease);
+        visual.StartAnimation(nameof(visual.Offset), move);
+    }
+
     private static void Enter(Control target, double dx, double dy, float opacity, int milliseconds)
     {
         if (ElementComposition.GetElementVisual(target) is not { } visual) return;

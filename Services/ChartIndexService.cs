@@ -195,6 +195,8 @@ namespace MdModManager.Services
     // 自制谱本地轻量化持久索引实体
     public class ChartIndexEntry
     {
+        // Older indexes only looked for Note Timing.
+        public bool SceneTimingChecked { get; set; }
         // null 表示升级前的旧索引；无特殊内容的新谱面则持久化三个 false。
         public ChartFeatures? Features { get; set; }
         public string[]? Scenes { get; set; }
@@ -207,5 +209,6 @@ namespace MdModManager.Services
         public string? DemoEntryName { get; set; }
         public long FileSize { get; set; }
         public DateTime LastWriteTime { get; set; }
+        public string? VerifiedAlbumKey { get; set; }
     }
 }

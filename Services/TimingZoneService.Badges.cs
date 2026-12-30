@@ -31,6 +31,7 @@ internal static partial class TimingZoneService
         using var signed = new HttpRequestMessage(HttpMethod.Get, Api + route);
         signed.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         TimingDevice.Sign(signed, route, grant: grant);
+        signed.Headers.Add("X-Zone-Launch", TimingDevice.LaunchId);
         foreach (var h in signed.Headers)
             socket.Options.SetRequestHeader(h.Key, h.Value.Single());
         var uri = new UriBuilder(signed.RequestUri!) { Scheme = signed.RequestUri!.Scheme == "https" ? "wss" : "ws" };

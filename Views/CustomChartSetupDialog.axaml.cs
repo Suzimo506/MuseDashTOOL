@@ -13,8 +13,9 @@ public partial class CustomChartSetupDialog : Window
     private bool _required;
     internal bool InstallBetterMd => ModChoice.IsEnabled && ModChoice.IsChecked == true;
     internal bool Migrate => MigrationRow.IsVisible && MigrationChoice.IsChecked == true;
+    internal bool SuppressMigrationPrompt { get; private set; }
 
-    internal CustomChartSetupDialog(CustomChartEnvironment env,bool migration=false) : this()
+    internal CustomChartSetupDialog(CustomChartEnvironment env, bool migration, bool migrationOnly) : this()
     {
         Title = Heading.Text = T("自制谱环境检查","Custom chart setup");
         _required = !env.LoaderReady || !env.HasRuntime;
@@ -38,6 +39,8 @@ public partial class CustomChartSetupDialog : Window
         MigrationTitle.Text = T("迁移非 MDM 谱面","Convert legacy charts");
         MigrationHint.Text = T("打包至 Custom_Albums，校验成功后移除原文件。","Pack into Custom_Albums. Originals are removed after verification.");
         MigrationStatus.Text = optional;
+        SkipMigration.IsVisible = migrationOnly && migration;
+        SkipMigration.Content = T("不再提醒迁移","Don't remind me again");
         SetStatus(Loader,env.LoaderReady,env.LoaderReady ? installed : required);
         SetStatus(Runtime,env.HasRuntime,env.HasRuntime ? installed : required);
         SetStatus(Mod,env.HasBetterMd,env.HasBetterMd ? installed : optional);
@@ -66,6 +69,12 @@ public partial class CustomChartSetupDialog : Window
     {
         if (!Dismiss.IsPointerOver && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             BeginMoveDrag(e);
+    }
+
+    private void SkipMigrationClick(object? sender, RoutedEventArgs e)
+    {
+        SuppressMigrationPrompt = true;
+        Close(false);
     }
 
     private void Confirm(object? sender, RoutedEventArgs e) => Close(true);

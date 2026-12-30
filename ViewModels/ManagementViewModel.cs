@@ -43,7 +43,7 @@ public partial class MainWindowViewModel
         string[]? pending;
         try
         {
-            var result = await TimingZoneService.CommunityAsync(new { manage = "role" }, check.Token);
+            var result = await TimingZoneService.CommunityAsync(new { manage = "role", launch = TimingDevice.LaunchId }, check.Token);
             if (check.IsCancellationRequested || session != TimingUploadPage.SessionVersion) return;
             roles = result.GetProperty("roles").Deserialize<string[]>() ?? [];
             pending = result.TryGetProperty("pending", out var groups) ? groups.Deserialize<string[]>() : null;
@@ -110,6 +110,7 @@ public sealed partial record ManagementRow(string Id, string Title, string Detai
         PackId == 0 ? ManagementViewModel.L("packNew") : $"{ManagementViewModel.L("packEdit")} #{PackId}",
         PackSubmitter, ManagementViewModel.L(SeriesCover ? "packSeries" : Cover == null ? "packKept" : "packArt"));
     public bool HasLogin => Login != null;
+    public bool ToolRegistration { get; init; }
     public bool Flagged => Login?.Flagged == true;
     public bool HasRole => Roles is { Length: > 0 } || State == "admin";
     public string[] RoleNames => (Roles is { Length: > 0 } ? Roles : State == "admin" ? ["admin"] : Array.Empty<string>())

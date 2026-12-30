@@ -6,6 +6,7 @@ public class AppConfig
 {
     public string GamePath { get; set; } = "";
     public List<string> ChartMigrationPromptedPaths { get; set; } = [];
+    public bool SuppressChartMigrationPrompt { get; set; }
 
     [JsonIgnore]
     public string DownloadSource => Helpers.MirrorDomainRegistry.SuzimoAlias;

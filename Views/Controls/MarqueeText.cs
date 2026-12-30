@@ -1,9 +1,10 @@
-       using System;
+using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Threading;
+using Avalonia.Rendering.Composition;
+using Avalonia.Rendering.Composition.Animations;
 
 namespace MdModManager.Views.Controls;
 
@@ -75,10 +76,10 @@ public class MarqueeText : UserControl
     private readonly Canvas _canvas;
     private readonly TextBlock _textBlock1;
     private readonly TextBlock _textBlock2;
-    private DispatcherTimer? _timer;
-    private double _offset;
+    private bool _inView;
+    private double _travel;
     private double _textWidth;
-    private const double Speed = 0.5; // 每次时钟滴答移动的像素数
+    private const double Speed = 25; // 每秒移动的逻辑像素
     private const double Spacing = 30.0; // 重复文本之间的间距
 
     public MarqueeText()
@@ -95,11 +96,20 @@ public class MarqueeText : UserControl
             IsVisible = false
         };
 
-        _canvas = new Canvas { ClipToBounds = true };
+        // 视口固定，只有内部文字层在合成线程上移动。
+        ClipToBounds = true;
+        _canvas = new Canvas();
         _canvas.Children.Add(_textBlock1);
         _canvas.Children.Add(_textBlock2);
 
         Content = _canvas;
+        EffectiveViewportChanged += (_, e) =>
+        {
+            var visible = e.EffectiveViewport.Intersects(new Rect(Bounds.Size));
+            if (visible == _inView) return;
+            _inView = visible;
+            CheckScrolling();
+        };
 
         this.GetObservable(TextProperty).Subscribe(_ => UpdateText());
         this.GetObservable(FontSizeProperty).Subscribe(_ => UpdateStyle());
@@ -133,6 +143,7 @@ public class MarqueeText : UserControl
 
     private void UpdateText()
     {
+        StopScrolling();
         _textBlock1.Text = Text;
         _textBlock2.Text = Text;
         UpdateHighlight();
@@ -169,7 +180,7 @@ public class MarqueeText : UserControl
         _textBlock1.TextTrimming = TextTrimming.None;
 
         // If text is wider than control, start scrolling
-        if (_textWidth > Bounds.Width && Bounds.Width > 0)
+        if (_inView && _textWidth > Bounds.Width && Bounds.Width > 0)
         {
             StartScrolling();
         }
@@ -186,51 +197,45 @@ public class MarqueeText : UserControl
 
     private void StartScrolling()
     {
-        if (_timer != null) return;
-        
+        var distance = _textWidth + Spacing;
+        if (_travel == distance || ElementComposition.GetElementVisual(_canvas) is not { } visual) return;
+        _travel = distance;
+        Canvas.SetLeft(_textBlock1, 0);
+        Canvas.SetLeft(_textBlock2, distance);
         _textBlock2.IsVisible = true;
-        _offset = 0;
 
-        _timer = new DispatcherTimer
-        {
-            Interval = TimeSpan.FromMilliseconds(20) // ~50fps
-        };
-        _timer.Tick += OnTick;
-        _timer.Start();
+        var move = visual.Compositor.CreateVector3DKeyFrameAnimation();
+        // 先让读者看清开头，也避免滚动和卡片刚出现时的动效争抢画面。
+        const double pause = 1.2;
+        move.Duration = TimeSpan.FromSeconds(pause + distance / Speed);
+        move.IterationBehavior = AnimationIterationBehavior.Forever;
+        move.StopBehavior = AnimationStopBehavior.SetToInitialValue;
+        move.InsertKeyFrame(0, default);
+        move.InsertKeyFrame((float)(pause / move.Duration.TotalSeconds), default);
+        move.InsertKeyFrame(1, new Vector3D(-distance, 0, 0));
+        visual.StartAnimation(nameof(visual.Offset), move);
     }
 
     private void StopScrolling()
     {
-        if (_timer != null)
+        if (_travel == 0) return;
+        if (ElementComposition.GetElementVisual(_canvas) is { } visual)
         {
-            _timer.Stop();
-            _timer.Tick -= OnTick;
-            _timer = null;
+            // StopAnimation 会停在当前帧。显式写回原点，避免换列或关闭滚动后丢失标题开头。
+            var reset = visual.Compositor.CreateVector3DKeyFrameAnimation();
+            reset.Duration = TimeSpan.FromMilliseconds(1);
+            reset.InsertKeyFrame(0, default);
+            reset.InsertKeyFrame(1, default);
+            visual.StartAnimation(nameof(visual.Offset), reset);
         }
+        _travel = 0;
         _textBlock2.IsVisible = false;
-        _offset = 0;
-        Canvas.SetLeft(_textBlock1, 0);
     }
 
-    private void OnTick(object? sender, EventArgs e)
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (Bounds.Width <= 0 || _textWidth <= 0) return;
-
-        _offset -= Speed;
-
-        // When the first text block has fully scrolled out plus spacing
-        if (_offset <= -(_textWidth + Spacing))
-        {
-            _offset += (_textWidth + Spacing);
-        }
-
-        Canvas.SetLeft(_textBlock1, _offset);
-        Canvas.SetLeft(_textBlock2, _offset + _textWidth + Spacing);
-    }
-
-    protected override void OnDetachedFromLogicalTree(Avalonia.LogicalTree.LogicalTreeAttachmentEventArgs e)
-    {
+        _inView = false;
         StopScrolling();
-        base.OnDetachedFromLogicalTree(e);
+        base.OnDetachedFromVisualTree(e);
     }
 }

@@ -11,7 +11,8 @@ namespace MdModManager.Services;
 public interface IChartService
 {
     IReadOnlyList<string> BrokenCharts { get; }
-    IEnumerable<ChartInfo> LoadCharts(string gamePath, IReadOnlySet<string>? sessionDownloadedFiles = null);
+    IEnumerable<ChartInfo> LoadCharts(string gamePath, IReadOnlySet<string>? sessionDownloadedFiles = null,
+        Func<string, string?, string?>? resolveAlbumKey = null);
     void DeleteChart(ChartInfo chart);
     Stream? OpenDemoStream(ChartInfo chart);
     ChartInfo? LoadSingleChart(string filePath);
@@ -37,7 +38,8 @@ public class ChartService : IChartService
     public IReadOnlyList<string> BrokenCharts => _brokenCharts;
     private readonly List<string> _brokenCharts = new();
 
-    public IEnumerable<ChartInfo> LoadCharts(string gamePath, IReadOnlySet<string>? sessionDownloadedFiles = null)
+    public IEnumerable<ChartInfo> LoadCharts(string gamePath, IReadOnlySet<string>? sessionDownloadedFiles = null,
+        Func<string, string?, string?>? resolveAlbumKey = null)
     {
         _brokenCharts.Clear();
         var albumsDir = Path.Combine(gamePath, "Custom_Albums");
@@ -118,12 +120,16 @@ public class ChartService : IChartService
                 !cached.Difficulties.Any(label => ChartFeatures.Marker(label) != default))
             {
                 entry = cached;
-                // Only upgrade the missing scene data. Never convert or extract an indexed package.
-                if (entry.Scenes == null)
+                // Upgrade negative Timing results once, without converting an indexed package.
+                bool scanTiming = !entry.SceneTimingChecked && !features.HasTiming;
+                if (entry.Scenes == null || scanTiming)
                 {
                     try
                     {
-                        entry.Scenes = ReadMetadata(file, cachedFeatures: features).Scenes;
+                        var metadata = ReadMetadata(file, cachedFeatures: scanTiming ? null : features);
+                        entry.Scenes ??= metadata.Scenes;
+                        entry.Features = features = features.Merge(metadata.Features);
+                        entry.SceneTimingChecked = true;
                         isIndexChanged = true;
                     }
                     catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
@@ -156,6 +162,7 @@ public class ChartService : IChartService
                         {
                             FilePath = file,
                             Features = info.Features,
+                            SceneTimingChecked = true,
                             Scenes = info.Scenes,
                             Name = info.Name,
                             MusicAuthor = info.MusicAuthor,
@@ -179,6 +186,16 @@ public class ChartService : IChartService
             {
                 if (entry != null)
                 {
+                    if (resolveAlbumKey != null)
+                    {
+                        info.AlbumKey = resolveAlbumKey(file, entry.VerifiedAlbumKey) ?? "";
+                        if (info.AlbumKey.StartsWith("album_cos-", StringComparison.Ordinal) &&
+                            info.AlbumKey != entry.VerifiedAlbumKey)
+                        {
+                            entry.VerifiedAlbumKey = info.AlbumKey;
+                            isIndexChanged = true;
+                        }
+                    }
                     updatedEntries.Add(entry);
                 }
 

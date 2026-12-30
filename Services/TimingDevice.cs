@@ -10,6 +10,8 @@ internal static class TimingDevice
 {
     private static readonly Lock Gate = new();
     private const string KeyName = "MuseDashTOOL.Timing.v1";
+    // 同一进程的游戏注册、通知重连和备用轮询共用一次启动标识。
+    internal static readonly string LaunchId = Guid.NewGuid().ToString("N");
 
     private static CngKey OpenKey(string name = KeyName)
     {
@@ -40,7 +42,7 @@ internal static class TimingDevice
             }, ct);
             if (session != TimingUploadPage.SessionVersion || path != TimingZoneService.MailSessionPath()) return;
             await TimingUploadPage.SocialAsync<System.Text.Json.JsonElement>(
-                new { assets = "gameCharts", @public = pub }, ct);
+                new { assets = "gameCharts", @public = pub, launch = LaunchId }, ct);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { RuntimeLog.Write("GameCharts", ex.GetType().Name); }

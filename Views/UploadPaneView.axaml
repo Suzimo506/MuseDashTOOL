@@ -94,7 +94,7 @@
                     <Binding Path="Ready"/><Binding Path="TrackEditor" Converter="{x:Static ObjectConverters.IsNull}"/>
                 </MultiBinding>
             </Grid.IsVisible>
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16" Margin="0,0,0,18">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12" Margin="0,0,0,18">
                 <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                     <PathIcon Classes="PageMark" IsVisible="{Binding StandaloneUpload}"/>
                     <Button Classes="UploadAction" IsVisible="{Binding UpdatingMod}" Command="{Binding CancelModUpdateCommand}" IsEnabled="{Binding !Busy}"
@@ -106,7 +106,10 @@
                 <TextBlock Grid.Column="1" IsVisible="{Binding AddingTrack}" Text="{Binding TargetPack}" ToolTip.Tip="{Binding TargetPack}"
                            TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" FontSize="17" FontWeight="SemiBold"
                            Foreground="{DynamicResource SvgIconBrush}" VerticalAlignment="Center"/>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" IsEnabled="{Binding !Busy}" IsVisible="{Binding StandaloneUpload}">
+                <TextBlock Grid.Column="1" IsVisible="{Binding StandaloneUpload}" VerticalAlignment="Center" TextWrapping="Wrap"
+                           FontSize="13" LineHeight="19" Foreground="{DynamicResource SoftDangerBrush}"
+                           Text="{Binding [Upload_NewOnly], Source={x:Static i18n:I18nService.Instance}}"/>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" IsEnabled="{Binding !Busy}" IsVisible="{Binding StandaloneUpload}">
                     <StackPanel.Styles><Style Selector="Button.UploadAction"><Setter Property="Padding" Value="12,8"/></Style></StackPanel.Styles>
                     <Button Classes="UploadAction" Classes.Primary="{Binding IsChart}" Content="{Binding [Upload_Charts], Source={x:Static i18n:I18nService.Instance}}"
                             Command="{Binding SwitchCategoryCommand}" CommandParameter="Chart"/>
@@ -117,7 +120,7 @@
                     <Button Classes="UploadAction" Classes.Primary="{Binding IsMod}" Content="{Binding [Assets_Mods], Source={x:Static i18n:I18nService.Instance}}"
                             Command="{Binding SwitchCategoryCommand}" CommandParameter="Mod"/>
                 </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="9" IsEnabled="{Binding !Busy}">
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="9" IsEnabled="{Binding !Busy}">
                     <Border CornerRadius="16" Width="32" Height="32" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
                         <Panel>
                             <PathIcon Data="{DynamicResource NavAccount}" Width="17" Height="17" Foreground="{DynamicResource SvgIconBrush}"/>
@@ -178,20 +181,27 @@
                     </Panel>
                 </Border>
                 <Grid Grid.Row="1" ColumnDefinitions="1.25*,*" ColumnSpacing="18" IsVisible="{Binding IsMod}">
-                    <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="10" IsEnabled="{Binding !Busy}" Margin="3,3,5,0">
+                    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" RowSpacing="6" IsEnabled="{Binding !Busy}" Margin="3,3,5,0">
                         <Grid ColumnDefinitions="*,Auto">
                             <TextBlock Classes="Heading" Text="{Binding ModVersionLabel}"/>
                             <TextBlock Grid.Column="1" Classes="feature" IsVisible="{Binding UpdatingMod}" Text="{Binding UpdateTarget.DisplayVersion}" FontFamily="Segoe UI"/>
                         </Grid>
-                        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
                             <TextBox Text="{Binding ModVersion}" IsEnabled="{Binding ModSelected}" MaxLength="23" Watermark="{Binding VersionHint}" FontFamily="Segoe UI" FontSize="16" AutomationProperties.Name="{Binding ModVersionLabel}"/>
-                            <TextBlock Grid.Column="1" IsVisible="{Binding VersionInvalid}" VerticalAlignment="Center" FontSize="12" MaxWidth="210" Foreground="{DynamicResource SoftDangerBrush}" Text="{Binding VersionError}"/>
+                            <TextBlock Grid.Column="1" Margin="10,0,0,0" IsVisible="{Binding VersionInvalid}" VerticalAlignment="Center" FontSize="12" MaxWidth="210" Foreground="{DynamicResource SoftDangerBrush}" Text="{Binding VersionError}"/>
                         </Grid>
-                        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,9,0,0">
+                        <WrapPanel Grid.Row="2" Margin="0,4,0,0">
+                            <TextBlock Classes="Heading" Text="{Binding [Mod_Repository], Source={x:Static i18n:I18nService.Instance}}" Margin="0,0,10,0"/>
+                            <TextBlock IsVisible="{Binding RepositoryInvalid}" VerticalAlignment="Center" FontSize="12"
+                                       Foreground="{DynamicResource SoftDangerBrush}" Text="{Binding [Mod_RepoInvalid], Source={x:Static i18n:I18nService.Instance}}"/>
+                        </WrapPanel>
+                        <TextBox Grid.Row="3" Text="{Binding Repository}" Watermark="https://github.com/owner/repo"
+                                 AutomationProperties.Name="{Binding [Mod_Repository], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <Grid Grid.Row="4" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
                             <TextBlock Classes="Heading" Text="{Binding [Mod_Details], Source={x:Static i18n:I18nService.Instance}}"/>
                             <TextBlock Grid.Column="1" Classes="Sub" FontFamily="Segoe UI" Text="{Binding DescriptionCount}"/>
                         </Grid>
-                        <TextBox Grid.Row="3" Text="{Binding ModDescription}" MaxLength="{Binding IntroLimit}" TextWrapping="Wrap" AcceptsReturn="True" Padding="15,13"
+                        <TextBox Grid.Row="5" Text="{Binding ModDescription}" MaxLength="{Binding IntroLimit}" TextWrapping="Wrap" AcceptsReturn="True" Padding="15,10"
                                  VerticalContentAlignment="Top" Watermark="{Binding [Mod_IntroHint], Source={x:Static i18n:I18nService.Instance}}" AutomationProperties.Name="{Binding [Mod_Details], Source={x:Static i18n:I18nService.Instance}}"/>
                     </Grid>
                     <Border Grid.Column="1" Classes="UploadPanel" Padding="19,17" IsVisible="{Binding UpdatingMod}">

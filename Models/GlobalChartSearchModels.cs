@@ -69,8 +69,14 @@ public sealed partial class GlobalChartSearchResult : ObservableObject
     public bool ShowZoneStats => ZoneChart?.ShowZoneStats == true;
     public bool IsMdmcLikeResult => MdmcChart != null;
     public bool CanDownload => MdmcChart is not TimingZoneChart { TransfersEnabled: false };
-    public bool CanPreview => MdmcChart is TimingZoneChart zone
-        ? zone.HasPreview && zone.TransfersEnabled : Source != GlobalChartSource.Mdmc;
+    public bool CanPreview => MdmcChart switch
+    {
+        TimingZoneChart zone => zone.HasPreview && zone.TransfersEnabled,
+        { } chart => !string.IsNullOrWhiteSpace(chart.Id) ||
+                     !string.IsNullOrWhiteSpace(chart.CustomDemoUrl) ||
+                     !string.IsNullOrWhiteSpace(chart.CustomDemoMp3Url),
+        null => false
+    };
     public bool IsPlaying => MdmcChart?.IsPlaying ?? false;
     public bool HasMdenCandidateLabel => !string.IsNullOrWhiteSpace(MdenCandidateLabel);
 

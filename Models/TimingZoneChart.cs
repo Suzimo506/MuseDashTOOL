@@ -21,6 +21,7 @@ public sealed class TimingZoneChart : MdmcChart
     [JsonIgnore] internal long LikeUid => IsLobby ? ZoneChartUid ?? Uid : Uid;
     [JsonIgnore] public bool IsLobby { get; internal set; }
     [JsonIgnore] public bool ShowZoneStats => !IsLobby || ZoneMatch;
+    [JsonIgnore] internal long ShareUid => IsLobby ? (ZonePublished ? ZoneChartUid ?? 0 : 0) : Uid;
     // 单个难度匹配仅用于显示统计。举报和发言需要已上架的同一谱包。
     [JsonPropertyName("zonePublished")] public bool ZonePublished { get; set; }
     [JsonIgnore] public bool CanInteract => !IsLobby || ZonePublished;

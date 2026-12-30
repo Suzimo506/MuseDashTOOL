@@ -340,11 +340,8 @@
                     </StackPanel>
                 </Grid>
             </Border>
-            <Border Grid.Row="1" IsVisible="{Binding !IsHomeSection}" Width="{Binding SidebarWidth}" Background="{Binding SidebarBackground}"
+            <Border Name="Sidebar" Grid.Row="1" IsVisible="{Binding !IsHomeSection}" Width="{Binding SidebarWidth}" Background="{Binding SidebarBackground}"
                     BorderBrush="{DynamicResource ShellDividerBrush}" BorderThickness="0,0,1,0" ClipToBounds="True">
-                <Border.Transitions>
-                    <Transitions><DoubleTransition Property="Width" Duration="0:0:0.18" Easing="CubicEaseOut"/></Transitions>
-                </Border.Transitions>
                 <Grid RowDefinitions="*,Auto" Margin="12,18,12,14">
                     <ScrollViewer IsVisible="{Binding IsManagement}" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Classes="managementMenu" Spacing="3" IsEnabled="{Binding !ManagementPage.Busy}">
@@ -746,15 +743,20 @@
                     </StackPanel>
                 </Grid>
             </Border>
-            <Border Grid.Row="1" Grid.Column="1" Background="{Binding ContentBackground}">
-                <LayoutTransformControl Margin="20,12,20,12" ClipToBounds="False">
+            <Border Grid.Row="1" Grid.Column="1" Background="{Binding ContentBackground}" ClipToBounds="True">
+                <LayoutTransformControl Name="ContentLayout" Margin="20,12,20,12" ClipToBounds="False">
                     <LayoutTransformControl.LayoutTransform>
                         <ScaleTransform ScaleX="{Binding FontScale}" ScaleY="{Binding FontScale}"/>
                     </LayoutTransformControl.LayoutTransform>
                     <!-- 缩放和换页位移分别作用于两层，避免覆盖字体缩放。 -->
                     <Grid>
                         <Grid IsVisible="{Binding !#ProfileHost.IsVisible}">
-                            <ContentControl Name="PageHost" IsVisible="{Binding !Social.Open}" ClipToBounds="False" Margin="3,4,4,4" Content="{Binding CurrentPage}"/>
+                            <Grid Name="PageLayer" IsVisible="{Binding !Social.Open}">
+                                <ContentControl Name="PageHost" IsVisible="{Binding !#SettingsHost.IsVisible}" ClipToBounds="False"
+                                                Margin="3,4,4,4" Content="{Binding PageContent}"/>
+                                <ContentControl Name="SettingsHost" IsVisible="{Binding !!SettingsPage}" ClipToBounds="False"
+                                                Margin="3,4,4,4" Content="{Binding SettingsPage}"/>
+                            </Grid>
                             <views:SocialPanel DataContext="{Binding Social}" Margin="3,4,4,4"/>
                         </Grid>
                         <ContentControl x:Name="ProfileHost" IsVisible="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"

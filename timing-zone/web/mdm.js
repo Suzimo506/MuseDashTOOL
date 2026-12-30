@@ -70,11 +70,16 @@ const readMdm = (() => {
       check(line.length <= 65536, "谱面行过长");
       if (line.startsWith("#BPM ")) bpm = Number(line.slice(5));
       if (/^#BMD_TRACK\s/i.test(line)) {
-        const [,measure,at,kind,rate,,layer="1"] = line.split(/\s+/);
-        if (kind !== "timing") continue;
+        const fields = line.split(/\s+/);
+        const [,measure,at,kind,rate,channel,layer="1"] = fields;
+        if (kind !== "timing" && kind !== "scene") continue;
         const [num,den] = at.split("/").map(Number);
-        check(num >= 0 && num < den && Number.isFinite(Number(rate)), "Timing 参数无效");
-        rates.set([+layer,+measure,num/den].join("/"),Number(rate));
+        check(fields.length <= 7 && /^\d{1,3}$/.test(measure) && /^\d{1,10}\/\d{1,10}$/.test(at) &&
+              num < den && den <= 2147483647 && (channel === "15" || channel === "18") &&
+              /^\d{1,3}$/.test(layer) && +layer >= 1 && +layer <= 256 &&
+              /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(rate) && Math.abs(+rate) <= 9999,
+              "Timing 参数无效");
+        rates.set([kind,+layer,+measure,num/den].join("/"),Number(rate));
       }
       if (!/^#\d{3}[135D][1-4]:(?:[0-9A-Z]{2})+$/.test(line)) continue;
       for (let i = 7; i < line.length; i += 2)

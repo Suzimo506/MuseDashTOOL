@@ -152,7 +152,7 @@ internal static class ReplayHubService
         var rows = json.GetProperty("replays").Deserialize<Row[]>(JsonSerializerOptions.Web) ?? throw new InvalidDataException();
         var entries = rows.Select(row => new ReplayInfo
         {
-            FilePath = row.Id + ".mdrp", FileSize = row.Size, Card = row.Card, DownloadCount = row.DownloadCount,
+            FilePath = row.Id + ".mdrp", PublicReplayId = row.Id, FileSize = row.Size, Card = row.Card, DownloadCount = row.DownloadCount,
             CanWithdraw = mine && row.Mine, Uploader = row.Uploader, UploaderProfile = row.Profile,
             UploaderPortrait = row.Profile is { Length: 32 } ? new AvatarRef(row.Profile, 0, row.UploaderPortrait) : null
         }).ToArray();

@@ -100,9 +100,9 @@ internal sealed record UploadPreview(string Song, string Artist, string Bpm, str
         return Utf8.GetString(data).TrimStart('\uFEFF');
     }
 
-    private static (int Notes, double Bpm, bool Timing, string Scene) Inspect(string text)
+    internal static (int Notes, double Bpm, bool Timing, string Scene) Inspect(string text)
     {
-        var rates = new Dictionary<(int, int, double), double>();
+        var rates = new Dictionary<ChartFeatureReader.TimingKey, double>();
         int notes = 0, lines = 0;
         double bpm = 0;
         string scene = "";
@@ -118,7 +118,7 @@ internal sealed record UploadPreview(string Song, string Artist, string Bpm, str
             if (line.StartsWith("#BMD_TRACK", StringComparison.OrdinalIgnoreCase))
             {
                 var fields = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-                if (fields.Length < 4 || fields[3] != "timing") continue;
+                if (!ChartFeatureReader.IsTimingTrack(fields)) continue;
                 if (!ChartFeatureReader.TryTimingPoint(fields, out var key, out var rate))
                     throw new InvalidDataException("Timing 参数无效。");
                 rates[key] = rate;

@@ -461,7 +461,7 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:ModAsset">
                                     <Border Classes="UploadPanel" BorderThickness="1" BorderBrush="{DynamicResource ShellOutlineBrush}" Padding="20,16" Margin="0,0,0,12">
-                                        <Grid ColumnDefinitions="52,*,Auto" ColumnSpacing="18">
+                                        <Grid ColumnDefinitions="52,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="18">
                                             <Border Width="52" Height="52" CornerRadius="15" VerticalAlignment="Center" Background="{DynamicResource AccentSoftBrush}">
                                                 <PathIcon Data="{DynamicResource NavMod}" Width="26" Height="26" Foreground="{DynamicResource SvgIconBrush}"/>
                                             </Border>
@@ -473,16 +473,35 @@
                                                         <Ellipse Width="7" Height="7" IsVisible="{Binding Published}" Fill="{DynamicResource SoftSuccessBrush}"/>
                                                         <TextBlock Classes="Sub" Text="{Binding StateLabel}"/>
                                                     </StackPanel>
+                                                    <Button Grid.Column="3" Classes="UploadAction tab" HorizontalAlignment="Left" Padding="8,3"
+                                                            IsVisible="{Binding GitHubUrl, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                            Command="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).OpenModRepositoryCommand}"
+                                                            CommandParameter="{Binding}" ToolTip.Tip="{Binding GitHubUrl}"
+                                                            AutomationProperties.Name="{Binding [Str_334], Source={x:Static i18n:I18nService.Instance}}">
+                                                        <Path Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource SvgIconBrush}" StrokeThickness="2"
+                                                              Data="M14 3H21V10 M21 3L11 13 M10 5H5Q3 5 3 7V19Q3 21 5 21H17Q19 21 19 19V14"/>
+                                                    </Button>
                                                 </Grid>
                                                 <TextBlock Classes="Sub" MaxLines="2" TextWrapping="Wrap" Text="{Binding Description}" ToolTip.Tip="{Binding Description}"
                                                            IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                                 <TextBlock FontSize="13" Foreground="{DynamicResource SvgIconBrush}" Text="{Binding RevisionLabel}" ToolTip.Tip="{Binding Revision.DraftIntro}"
                                                            IsVisible="{Binding RevisionLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                                                <StackPanel Spacing="4" IsVisible="{Binding ReturnReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                                    <TextBlock FontSize="13" FontWeight="SemiBold" Text="{Binding [Manage_returnReason], Source={x:Static i18n:I18nService.Instance}}"/>
-                                                    <SelectableTextBlock FontSize="14" TextWrapping="Wrap" Text="{Binding ReturnReason}" LineHeight="21"/>
-                                                </StackPanel>
                                             </StackPanel>
+                                            <Border Grid.Row="1" Grid.ColumnSpan="3" IsVisible="{Binding ShowReturn}" CornerRadius="9"
+                                                    Margin="0,10,0,0" Padding="12,10" Background="{DynamicResource ControlBgBrush}">
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Classes="UploadAction tab danger" VerticalAlignment="Center"
+                                                            MinHeight="32" Padding="10,5" Margin="8,0,0,0" FontSize="13"
+                                                            IsVisible="{Binding RejectedRecord, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                            Content="{Binding [Assets_DeleteReturn], Source={x:Static i18n:I18nService.Instance}}"
+                                                            Command="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).DeleteReturnCommand}"
+                                                            CommandParameter="{Binding RejectedRecord}"/>
+                                                    <StackPanel Spacing="4" IsVisible="{Binding ReturnReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                                        <TextBlock FontSize="13" FontWeight="SemiBold" Text="{Binding [Manage_returnReason], Source={x:Static i18n:I18nService.Instance}}"/>
+                                                        <SelectableTextBlock FontSize="14" TextWrapping="Wrap" Text="{Binding ReturnReason}" LineHeight="21"/>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
                                             <Button Grid.Column="2" Classes="ChartAction download" VerticalAlignment="Center"
                                                     IsVisible="{Binding $parent[UserControl].((vm:CreatorViewModel)DataContext).Public}"
                                                     IsEnabled="{Binding Published}" CommandParameter="{Binding}"

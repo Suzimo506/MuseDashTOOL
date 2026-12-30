@@ -20,11 +20,10 @@ public partial class ModManagerView : UserControl
         AddHandler(DragDrop.DropEvent, Drop);
     }
 
-    // 按列表实际宽度在单列和双列之间切换。
-    private void OnModPanelSizeChanged(object? sender, SizeChangedEventArgs e)
+    private void RevealHighlighted(object? sender, RoutedEventArgs e)
     {
-        if (sender is WrapPanel panel && e.WidthChanged)
-            panel.ItemWidth = e.NewSize.Width >= 840 ? e.NewSize.Width / 2 : e.NewSize.Width;
+        if (sender is Border { DataContext: LocalMod { IsHighlighted: true } } card)
+            card.BringIntoView();
     }
 
     private void OnBackgroundPointerPressed(object? sender, PointerPressedEventArgs e)

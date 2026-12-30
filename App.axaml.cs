@@ -18,6 +18,7 @@ public partial class App : Application
 {
     public override void Initialize()
     {
+        AppFonts.Register();
         AvaloniaXamlLoader.Load(this);
         DialogScrim.Register();
     }

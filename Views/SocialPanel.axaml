@@ -25,8 +25,11 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
-        <Style Selector="Button.manage.chip /template/ ContentPresenter TextBlock, Button.manage:not(.row):pointerover /template/ ContentPresenter TextBlock">
+        <Style Selector="Button.manage.chip /template/ ContentPresenter TextBlock, Button.manage:not(.row):not(.destructive):pointerover /template/ ContentPresenter TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource SvgIconBrush}"/>
+        </Style>
+        <Style Selector="Button.manage.destructive /template/ ContentPresenter TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SoftDangerBrush}"/>
         </Style>
         <Style Selector="TextBlock.muted">
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextSubBrush}"/>
@@ -51,8 +54,12 @@
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" MinHeight="38">
                     <Button x:Name="Dismiss" Theme="{StaticResource ZoneBackButton}" Command="{Binding CloseCommand}" Content="{Binding [Detail_Back], Source={x:Static i18n:I18nService.Instance}}"/>
                     <TextBlock Grid.Column="1" IsVisible="{Binding IsInbox}" Text="{Binding [Nav_Messages], Source={x:Static i18n:I18nService.Instance}}" FontSize="24" FontWeight="Bold"/>
-                    <Button Grid.Column="2" Classes="manage chip" Command="{Binding MarkReadCommand}" IsVisible="{Binding CanMarkRead}"
-                            IsEnabled="{Binding !Busy}" Content="{Binding [Social_Read], Source={x:Static i18n:I18nService.Instance}}"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsInbox}">
+                        <Button Classes="manage chip" Command="{Binding MarkReadCommand}" IsVisible="{Binding CanMarkRead}"
+                                IsEnabled="{Binding !Busy}" Content="{Binding [Social_Read], Source={x:Static i18n:I18nService.Instance}}"/>
+                        <Button Classes="manage destructive" Command="{Binding ClearInboxCommand}" IsEnabled="{Binding CanClearInbox}"
+                                Content="{Binding [Social_Clear], Source={x:Static i18n:I18nService.Instance}}"/>
+                    </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" IsVisible="{Binding !IsInbox}" IsEnabled="{Binding !Busy}">
                         <Button Classes="manage" Classes.chip="{Binding IsFollowing}" Command="{Binding SwitchCommand}" CommandParameter="following" Content="{Binding [Social_Following], Source={x:Static i18n:I18nService.Instance}}"/>
                         <Button Classes="manage" Classes.chip="{Binding IsFans}" Command="{Binding SwitchCommand}" CommandParameter="followers" Content="{Binding [Social_Followers], Source={x:Static i18n:I18nService.Instance}}"/>

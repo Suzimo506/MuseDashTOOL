@@ -15,10 +15,17 @@ namespace MdModManager.Views;
 public partial class ChartManagerView : UserControl
 {
     private ScrollViewer? _chartScrollViewer;
+    private readonly Avalonia.Threading.DispatcherTimer _categoryTimer = new() { Interval = TimeSpan.FromMilliseconds(750) };
 
     public ChartManagerView()
     {
         InitializeComponent();
+        _categoryTimer.Tick += async (_, _) =>
+        {
+            if (DataContext is ChartManagerViewModel vm) await vm.CheckForCategoryUpdatesAsync();
+        };
+        AttachedToVisualTree += (_, _) => _categoryTimer.Start();
+        DetachedFromVisualTree += (_, _) => _categoryTimer.Stop();
         AddHandler(DragDrop.DragOverEvent, DragOver);
         AddHandler(DragDrop.DropEvent, Drop);
         

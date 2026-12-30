@@ -80,8 +80,10 @@ public class ModCatalogService : IModCatalogService
                         : (e.Name ?? "") + ".dll",
                 SHA256 = e.Sha256 ?? "",
                 DownloadCount = e.DownloadCount,
-                Deprecated = e.Deprecated,
-                DeprecationReason = e.Deprecated == true ? e.DeprecationReason : null,
+                FirstPublished = e.FirstPublished,
+                LastUpdated = e.LastUpdated,
+                Deprecated = verified ? e.Deprecated : null,
+                DeprecationReason = verified && e.Deprecated == true ? e.DeprecationReason : null,
                 HomePage = ResolveHomePage(e),
                 Description = e.Description ?? "",
                 GameVersion = e.GameVersion ?? "*",
@@ -161,6 +163,9 @@ public class ModCatalogService : IModCatalogService
         [JsonPropertyName("file_name")] public string? FileNameSnake { get; set; }
         [JsonPropertyName("sha256")] public string? Sha256 { get; set; }
         [JsonPropertyName("downloadCount")] public long? DownloadCount { get; set; }
+        [JsonPropertyName("firstPublished")] public long? FirstPublished { get; set; }
+        [JsonPropertyName("lastUpdated")] public long? LastUpdated { get; set; }
+        [JsonPropertyName("repository")] public string? Repository { get; set; }
         [JsonPropertyName("deprecated")] public bool? Deprecated { get; set; }
         [JsonPropertyName("deprecationReason")] public string? DeprecationReason { get; set; }
         [JsonPropertyName("modDependencies")] public string[]? ModDependencies { get; set; }
@@ -195,13 +200,16 @@ public class ModCatalogService : IModCatalogService
 
     private static string ResolveHomePage(CatalogEntry entry)
     {
+        // An explicitly cleared repository must not restore a legacy hardcoded link.
+        if (entry.Repository != null) return entry.Repository;
+
         if (entry.Author?.Contains("bnfour", StringComparison.OrdinalIgnoreCase) == true)
             return BnfourModsHomePage;
 
         if (!string.IsNullOrWhiteSpace(entry.Name) && KnownModHomePages.TryGetValue(entry.Name, out var knownHomePage))
             return knownHomePage;
 
-        return ReadOptionalString(entry.ExtraFields, "repository", "homePage", "homepage", "home_page")
+        return ReadOptionalString(entry.ExtraFields, "homePage", "homepage", "home_page")
             ?? "";
     }
 

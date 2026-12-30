@@ -122,6 +122,55 @@
         <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !ShowRanking}">
             <StackPanel DataContext="{Binding Dashboard}" x:DataType="vm:TrafficDashboard"
                         IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" Spacing="12" Margin="0,4,10,12">
+                <Border Classes="metric" Padding="16,12" IsVisible="{Binding Resources, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <Grid ColumnDefinitions="*,*,1,1.85*" ColumnSpacing="16">
+                        <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                <PathIcon Width="16" Height="16" Data="{StaticResource NavCharts}" Foreground="#F58CAF"/>
+                                <TextBlock Grid.Column="1" FontWeight="SemiBold" TextWrapping="Wrap"
+                                           Text="{Binding [Ops_allChartDownloads], Source={x:Static svc:I18nService.Instance}}"/>
+                            </Grid>
+                            <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Stretch="Uniform">
+                                <TextBlock Classes="figure" Text="{Binding Resources.ChartDownloadText, FallbackValue=—}"/>
+                            </Viewbox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                <PathIcon Width="16" Height="16" Data="{StaticResource NavMod}" Foreground="#8C9DFB"/>
+                                <TextBlock Grid.Column="1" FontWeight="SemiBold" TextWrapping="Wrap"
+                                           Text="{Binding [Ops_allModDownloads], Source={x:Static svc:I18nService.Instance}}"/>
+                            </Grid>
+                            <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Stretch="Uniform">
+                                <TextBlock Classes="figure" Text="{Binding Resources.ModDownloadText, FallbackValue=—}"/>
+                            </Viewbox>
+                        </StackPanel>
+                        <Border Grid.Column="2" Background="{DynamicResource ShellOutlineBrush}"/>
+                        <Grid Grid.Column="3" ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto,Auto"
+                              ColumnSpacing="10" RowSpacing="4" VerticalAlignment="Center">
+                            <PathIcon Grid.Row="0" Width="14" Height="14" Data="{StaticResource NavCharts}" Foreground="#F58CAF"/>
+                            <TextBlock Grid.Row="0" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap"
+                                       Text="{Binding [Ops_listedCharts], Source={x:Static svc:I18nService.Instance}}"/>
+                            <TextBlock Grid.Row="0" Grid.Column="2" VerticalAlignment="Center" TextAlignment="Right" FontWeight="SemiBold"
+                                       Text="{Binding Resources.Charts.Count, FallbackValue=—}"/>
+                            <TextBlock Grid.Row="0" Grid.Column="3" Classes="note" TextAlignment="Right" VerticalAlignment="Center"
+                                       Text="{Binding Resources.Charts.Growth, FallbackValue=—}"/>
+                            <PathIcon Grid.Row="1" Width="14" Height="14" Data="{StaticResource NavMod}" Foreground="#8C9DFB"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap"
+                                       Text="{Binding [Ops_listedMods], Source={x:Static svc:I18nService.Instance}}"/>
+                            <TextBlock Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" TextAlignment="Right" FontWeight="SemiBold"
+                                       Text="{Binding Resources.Mods.Count, FallbackValue=—}"/>
+                            <TextBlock Grid.Row="1" Grid.Column="3" Classes="note" TextAlignment="Right" VerticalAlignment="Center"
+                                       Text="{Binding Resources.Mods.Growth, FallbackValue=—}"/>
+                            <PathIcon Grid.Row="2" Width="14" Height="14" Data="{StaticResource NavReplay}" Foreground="#70CCB8"/>
+                            <TextBlock Grid.Row="2" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap"
+                                       Text="{Binding [Ops_listedReplays], Source={x:Static svc:I18nService.Instance}}"/>
+                            <TextBlock Grid.Row="2" Grid.Column="2" VerticalAlignment="Center" TextAlignment="Right" FontWeight="SemiBold"
+                                       Text="{Binding Resources.Replays.Count, FallbackValue=—}"/>
+                            <TextBlock Grid.Row="2" Grid.Column="3" Classes="note" TextAlignment="Right" VerticalAlignment="Center"
+                                       Text="{Binding Resources.Replays.Growth, FallbackValue=—}"/>
+                        </Grid>
+                    </Grid>
+                </Border>
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                     <TextBlock Classes="opTitle" Text="{Binding [Ops_period], Source={x:Static svc:I18nService.Instance}}"/>
                     <TextBlock Grid.Column="1" Classes="note" Text="{Binding Window}" VerticalAlignment="Center"/>
@@ -168,39 +217,6 @@
                         </StackPanel>
                     </Border>
                 </Grid>
-                <Border Classes="metric" Padding="16,12" IsVisible="{Binding Resources, Converter={x:Static ObjectConverters.IsNotNull}}">
-                    <Grid ColumnDefinitions="*,1,*,1,*" ColumnSpacing="16">
-                        <Grid Grid.Column="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9">
-                            <PathIcon Width="17" Height="17" Data="{StaticResource NavCharts}" Foreground="#F58CAF"/>
-                            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                                <TextBlock FontWeight="SemiBold" Text="{Binding [Ops_listedCharts], Source={x:Static svc:I18nService.Instance}}" TextWrapping="Wrap"/>
-                                <TextBlock Classes="note" Text="{Binding Resources.Charts.Growth, FallbackValue=—}"/>
-                            </StackPanel>
-                            <TextBlock Grid.Column="2" FontSize="21" FontWeight="Bold" VerticalAlignment="Center"
-                                       Text="{Binding Resources.Charts.Count, FallbackValue=—}"/>
-                        </Grid>
-                        <Border Grid.Column="1" Background="{DynamicResource ShellOutlineBrush}"/>
-                        <Grid Grid.Column="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9">
-                            <PathIcon Width="17" Height="17" Data="{StaticResource NavMod}" Foreground="#8C9DFB"/>
-                            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                                <TextBlock FontWeight="SemiBold" Text="{Binding [Ops_listedMods], Source={x:Static svc:I18nService.Instance}}" TextWrapping="Wrap"/>
-                                <TextBlock Classes="note" Text="{Binding Resources.Mods.Growth, FallbackValue=—}"/>
-                            </StackPanel>
-                            <TextBlock Grid.Column="2" FontSize="21" FontWeight="Bold" VerticalAlignment="Center"
-                                       Text="{Binding Resources.Mods.Count, FallbackValue=—}"/>
-                        </Grid>
-                        <Border Grid.Column="3" Background="{DynamicResource ShellOutlineBrush}"/>
-                        <Grid Grid.Column="4" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9">
-                            <PathIcon Width="17" Height="17" Data="{StaticResource NavReplay}" Foreground="#70CCB8"/>
-                            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                                <TextBlock FontWeight="SemiBold" Text="{Binding [Ops_listedReplays], Source={x:Static svc:I18nService.Instance}}" TextWrapping="Wrap"/>
-                                <TextBlock Classes="note" Text="{Binding Resources.Replays.Growth, FallbackValue=—}"/>
-                            </StackPanel>
-                            <TextBlock Grid.Column="2" FontSize="21" FontWeight="Bold" VerticalAlignment="Center"
-                                       Text="{Binding Resources.Replays.Count, FallbackValue=—}"/>
-                        </Grid>
-                    </Grid>
-                </Border>
                 <Grid ColumnDefinitions="1.12*,*" ColumnSpacing="12">
                     <Border Classes="metric">
                         <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">

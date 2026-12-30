@@ -75,10 +75,11 @@
     </UserControl.Styles>
     <Panel>
     <Grid x:Name="DetailContent" RowDefinitions="Auto,Auto,*" Margin="0,0,0,4">
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Margin="0,0,0,12">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="14" Margin="0,0,0,12">
             <Button x:Name="BackButton" Theme="{StaticResource ZoneBackButton}" Click="Close" Content="{Binding [Detail_Back], Source={x:Static i18n:I18nService.Instance}}"/>
             <TextBlock Grid.Column="1" Classes="heading" Text="{Binding [Detail_Title], Source={x:Static i18n:I18nService.Instance}}"/>
-            <Button Grid.Column="2" x:Name="ReportButton" IsVisible="{Binding Chart.CanInteract}" Classes="link" Click="Report" AutomationProperties.Name="{Binding [Report_Title], Source={x:Static i18n:I18nService.Instance}}">
+            <controls:ShareButton Grid.Column="2" Classes="label" DataContext="{Binding Chart}" VerticalAlignment="Center"/>
+            <Button Grid.Column="3" x:Name="ReportButton" IsVisible="{Binding Chart.CanInteract}" Classes="link" Click="Report" AutomationProperties.Name="{Binding [Report_Title], Source={x:Static i18n:I18nService.Instance}}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <Path Data="M3 22V3M3 4Q7 1 12 4T21 4V15Q17 18 12 15T3 15" Width="16" Height="16"
                           StrokeThickness="1.6" Stroke="{DynamicResource SoftDangerBrush}" Stretch="Uniform" VerticalAlignment="Center"/>

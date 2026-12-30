@@ -197,15 +197,25 @@ public partial class LocalMod : ObservableObject
     public bool CanViewHistory => string.IsNullOrEmpty(FilePath) && RemoteInfo?.SHA256 is { Length: 64 } hash && hash.All(char.IsAsciiHexDigit);
     public bool HasUploader => !string.IsNullOrWhiteSpace(RemoteInfo?.Uploader);
     public bool CanOpenUploader => HasUploader && RemoteInfo?.UploaderProfile is { Length: 32 or 64 } id && id.All(char.IsAsciiHexDigit);
-    public bool HasRepository => string.IsNullOrEmpty(FilePath) && Uri.TryCreate(RemoteInfo?.HomePage, UriKind.Absolute, out var uri)
-        && uri.Scheme is "http" or "https";
+    public bool HasRepository => Uri.TryCreate(RemoteInfo?.HomePage, UriKind.Absolute, out var uri)
+        && uri.Scheme is "http" or "https" && string.IsNullOrEmpty(uri.UserInfo);
+    public bool IsRequired => string.IsNullOrEmpty(FilePath) && FileName.Equals("BetterMD.dll", StringComparison.OrdinalIgnoreCase);
+    public const int PromotionSeconds = 72 * 3600;
+    internal long PromotionTime(long now) =>
+        string.IsNullOrEmpty(FilePath) && !IsDeprecated && (!IsRequired || RemoteInfo?.LastUpdated != null) &&
+        (RemoteInfo?.LastUpdated ?? RemoteInfo?.FirstPublished) is long published &&
+        published > 0 && published <= now && now - published < PromotionSeconds
+            ? published : 0;
+    public bool IsNewUpload => RemoteInfo?.LastUpdated == null && PromotionTime(DateTimeOffset.UtcNow.ToUnixTimeSeconds()) != 0;
+    public bool IsRecentlyUpdated => RemoteInfo?.LastUpdated != null && PromotionTime(DateTimeOffset.UtcNow.ToUnixTimeSeconds()) != 0;
 
     /// <summary>该 mod 与当前游戏版本不兼容（GameVersion 非"*"且不匹配游戏版本），由 ViewModel 赋值</summary>
     [ObservableProperty]
     private bool _isIncompatible;
 
-    /// <summary>目录可覆盖展示标记。实际兼容性检测仍由 BetterMdConflictService 独立执行。</summary>
+    /// <summary>使用远端目录的废弃状态，与启动提醒一致。</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNewUpload), nameof(IsRecentlyUpdated))]
     private bool _isDeprecated;
 
     public string? DeprecationReason => IsDeprecated ? RemoteInfo?.DeprecationReason : null;
@@ -216,7 +226,8 @@ public partial class LocalMod : ObservableObject
     private string? _localInstalledVersion;
 
     /// <summary>对应的 ModLinks 远端信息（null = 本地独有，不在 ModLinks 中）</summary>
-    public ModInfo? RemoteInfo { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRepository), nameof(IsRequired), nameof(IsNewUpload), nameof(IsRecentlyUpdated))]
+    private ModInfo? _remoteInfo;
     public string DownloadCountText => RemoteInfo?.DownloadCount?.ToString("N0") ?? "—";
 
     internal void SetDownloadCount(long count)

@@ -9,7 +9,7 @@ using CommunityToolkit.Mvvm.Input;
 using MdModManager.Models;
 using MdModManager.Services;
 using System.IO.Compression;
-using System.Text.Json;
+using SharedCharts;
 using NAudio.Vorbis;
 using NAudio.Wave;
 using MdModManager.Views;
@@ -42,7 +42,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>全量谱面列表（原始数据）</summary>
-    private ObservableCollection<ChartInfo> _allCharts = new();
+    private readonly List<ChartInfo> _allCharts = new();
     private readonly List<ChartInfo> _filteredCharts = new();
     private bool _deferFiltering;
 
@@ -58,7 +58,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _statusMessage = I18nService.Instance["Charts_Ready"];
 
-    [ObservableProperty]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowMissingFolder))]
     private bool _isCustomAlbumsMissing = false;
 
     [ObservableProperty]
@@ -67,8 +67,14 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _hasNoSearchResults;
 
-    [ObservableProperty]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowMissingFolder))]
     private bool _hasVisibleCharts;
+    public bool ShowMissingFolder => IsCustomAlbumsMissing && !HasVisibleCharts;
+
+    // 提示卡只参与排版，批量操作和封面加载仍只处理实际谱面文件。
+    [ObservableProperty] private IReadOnlyList<object> _chartCards = [];
+    private int OfficialCount => CategoryItems.FirstOrDefault(c => c.Name == SelectedCategory)?.OfficialCount ?? 0;
+    private bool IncludeOfficialCard => OfficialCount > 0 && !Filter.Active && string.IsNullOrWhiteSpace(SearchText);
 
     [ObservableProperty]
     private string _searchText = string.Empty;
@@ -173,11 +179,10 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
 
     private void UpdateCategoryCounts()
     {
-        var counts = _allCharts.CountBy(c => Path.GetFileName(Path.GetDirectoryName(c.FilePath)) ?? "",
-            StringComparer.OrdinalIgnoreCase).ToDictionary(StringComparer.OrdinalIgnoreCase);
-        foreach (var category in CategoryItems)
-            category.ChartCount = category.IsGlobal ? _allCharts.Count
-                : counts.GetValueOrDefault(category.Name == RootCategoryKey ? "Custom_Albums" : category.Name);
+        var counts = _allCharts.SelectMany(c => c.Groups).CountBy(c => c).ToDictionary();
+        foreach (var item in CategoryItems)
+            item.ChartCount = item.IsGlobal ? _allCharts.Count : item.Name == RootCategoryKey
+                ? _allCharts.Count(c => c.Groups.Length == 0) : counts.GetValueOrDefault(item.Name) + item.OfficialCount;
     }
 
     // 当前准备移动的谱面
@@ -197,9 +202,8 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
                 new MoveCategoryItem { IsCreateNew = true }
             };
 
-            var targetCategories = Categories.Where(c => c != "全部");
-
-            list.AddRange(targetCategories.Select(c => new MoveCategoryItem { Name = c, IsCreateNew = false }));
+            list.AddRange(CategoryItems.Where(c => !c.IsGlobal)
+                .Select(c => new MoveCategoryItem { Name = c.Name, Cover = c.Cover }));
             return list;
         }
     }
@@ -443,7 +447,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
         var toDelete = _allCharts.Where(c => c.IsSelected).ToList();
         if (toDelete.Count == 0) return;
 
-        // 游戏运行时限制非未分类谱面删除
+        // 游戏运行时禁止删除曲包子目录中的谱面
         if (IsGameRunning() && toDelete.Any(c => System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(c.FilePath)) != "Custom_Albums"))
         {
             var app = Avalonia.Application.Current;
@@ -510,6 +514,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
             _allCharts.Clear();
             _filteredCharts.Clear();
             Charts.Clear();
+            ChartCards = [];
             IsEmpty = true;
             HasNoSearchResults = false;
             HasVisibleCharts = false;
@@ -538,80 +543,27 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
 
         var albumsDir = System.IO.Path.Combine(gamePath, "Custom_Albums");
         bool isCustomAlbumsMissing = !System.IO.Directory.Exists(albumsDir);
-        bool hasCustomAlbums = System.IO.Directory.Exists(albumsDir);
+        ChartCategoryFile? file = null;
+        try { file = new ChartCategoryFile(gamePath); }
+        catch (Exception ex) { RuntimeLog.Write("ChartManager", ex.Message); }
 
-        var categories = new List<string> { "全部" };
-        bool hasRootCharts = false;
-        if (hasCustomAlbums)
-        {
-            if (System.IO.Directory.GetFiles(albumsDir, "*.mdm").Length > 0)
-            {
-                hasRootCharts = true;
-            }
-
-            if (hasRootCharts)
-            {
-                categories.Insert(1, RootCategoryKey);
-            }
-
-            foreach (var subDir in System.IO.Directory.GetDirectories(albumsDir))
-            {
-                var folderName = System.IO.Path.GetFileName(subDir);
-                if (System.IO.File.Exists(System.IO.Path.Combine(subDir, "pack.json")))
-                {
-                    categories.Add(folderName);
-                }
-            }
-        }
-
-
-        var charts = _chartService.LoadCharts(gamePath, _downloadManagerService.SessionDownloadedFiles)
+        var resolveKey = ChartCategoryFile.CreateKeyResolver(file?.Items ?? []);
+        var charts = _chartService.LoadCharts(gamePath, _downloadManagerService.SessionDownloadedFiles, resolveKey)
             .OrderByDescending(chart => chart.IsNewDownload)
             .ThenBy(chart => chart.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(chart => System.IO.Path.GetFileName(chart.FilePath), StringComparer.OrdinalIgnoreCase)
             .ToList();
 
 
-        categories = categories
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        ApplyGroupMembership(charts, file?.Items ?? []);
 
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
             IsCustomAlbumsMissing = isCustomAlbumsMissing;
-
-            var prevSelected = SelectedCategory;
-            if (string.IsNullOrEmpty(prevSelected))
-                prevSelected = "全部";
-
-            Categories.Clear();
-            CategoryItems.Clear();
-            if (!categories.Contains(prevSelected))
-                prevSelected = "全部";
-
-            foreach (var cat in categories)
-            {
-                Categories.Add(cat);
-                CategoryItems.Add(new CategoryItem { Name = cat, IsActive = (cat == prevSelected) });
-            }
-
-            OnPropertyChanged(nameof(MoveCategories));
-            NotifyCategorySelection();
-
-            if (Categories.Contains(prevSelected))
-                SelectedCategory = prevSelected;
-            else
-                SelectedCategory = "全部";
-
-            foreach (var chart in charts)
-                _allCharts.Add(chart);
-
-            OnPropertyChanged(nameof(HasManageableCategories));
-            if (IsCategoryManagerPanelOpen)
-            {
-                UpdateCategoryCounts();
-                FilterCategories();
-            }
+            _allCharts.AddRange(charts);
+            _categoryFile = file;
+            _categoryGame = gamePath;
+            BindGroups(SelectedCategory, membershipReady: true);
 
             // 构建自制谱内存快速哈希索引结构
             _chartIndexService.IndexAll(_allCharts);
@@ -619,6 +571,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
             ApplyFilter();
             OnPropertyChanged(nameof(ToolboxStatusString));
             IsLoading = false;
+            if (file == null) StatusMessage = I18nService.Instance["Category_ReadError"];
         });
     }
 
@@ -653,6 +606,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
             // 分类过滤
             if (!IsChartInSelectedCategory(chart) || !MatchesFilter(chart, Filter))
                 continue;
+            chart.DisplayGroup = IsCategorySelected ? SelectedCategory : null;
 
             // 搜索过滤
             if (string.IsNullOrEmpty(search)
@@ -698,7 +652,8 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
             _filteredCharts.Add(c);
         }
 
-        TotalPages = Math.Max(1, (int)Math.Ceiling((double)_filteredCharts.Count / PageSize));
+        int slots = _filteredCharts.Count + (IncludeOfficialCard ? 1 : 0);
+        TotalPages = Math.Max(1, (slots + PageSize - 1) / PageSize);
         if (CurrentPage > TotalPages)
             CurrentPage = TotalPages;
 
@@ -708,10 +663,10 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
 
     private void RefreshPagedCharts()
     {
-        var nextCharts = _filteredCharts
-                     .Skip((CurrentPage - 1) * PageSize)
-                     .Take(PageSize)
-                     .ToList();
+        bool hasNotice = IncludeOfficialCard;
+        bool first = hasNotice && CurrentPage == 1;
+        int offset = (CurrentPage - 1) * PageSize - (hasNotice && !first ? 1 : 0);
+        var nextCharts = _filteredCharts.Skip(offset).Take(PageSize - (first ? 1 : 0)).ToList();
 
         foreach (var chart in Charts.ToList())
         {
@@ -728,7 +683,8 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
             Charts.Add(chart);
         }
 
-        HasVisibleCharts = Charts.Count > 0;
+        ChartCards = first ? [new OfficialChartNotice(OfficialCount), .. nextCharts] : nextCharts;
+        HasVisibleCharts = ChartCards.Count > 0;
         RequestedScrollY = 0;
         // 数据刷新后更新全选状态
         UpdateIsAllSelected();
@@ -764,10 +720,10 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
 
     private void UpdateStateAndStatus()
     {
-        IsEmpty = _allCharts.Count == 0;
-        HasNoSearchResults = _allCharts.Count > 0 && _filteredCharts.Count == 0;
+        IsEmpty = _allCharts.Count == 0 && OfficialCount == 0;
+        HasNoSearchResults = !IsEmpty && !HasVisibleCharts && !ShowMissingFolder;
 
-        if (IsCustomAlbumsMissing)
+        if (ShowMissingFolder)
         {
             StatusMessage = I18nService.Instance["Charts_NeedFolder"];
             return;
@@ -784,7 +740,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
             StatusMessage = string.Format(I18nService.Instance["Str_344"], CurrentPage, TotalPages, _filteredCharts.Count);
             return;
         }
-        int categoryTotal = _allCharts.Count(IsChartInSelectedCategory);
+        int categoryTotal = CategoryItems.FirstOrDefault(item => item.Name == SelectedCategory)?.ChartCount ?? 0;
 
         if (SelectedCategory == "全部")
         {
@@ -815,18 +771,13 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
         return category;
     }
 
-    private bool IsChartInSelectedCategory(ChartInfo chart)
+    private bool IsChartInSelectedCategory(ChartInfo chart) => SelectedCategory switch
     {
-        if (SelectedCategory == "全部") return true;
-        if (SelectedCategory == RootCategoryKey)
-        {
-            var parentName = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(chart.FilePath));
-            return parentName == "Custom_Albums";
-        }
+        "全部" => true,
+        RootCategoryKey => chart.Groups.Length == 0,
+        _ => chart.Groups.Contains(SelectedCategory)
+    };
 
-        var normalParentName = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(chart.FilePath));
-        return normalParentName == SelectedCategory;
-    }
     [RelayCommand]
     private void TogglePreview(ChartInfo chart)
     {
@@ -925,7 +876,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task DeleteChart(ChartInfo chart)
     {
-        // 游戏运行时限制非未分类谱面删除
+        // 游戏运行时禁止删除曲包子目录中的谱面
         if (IsGameRunning())
         {
             var parentName = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(chart.FilePath));
@@ -971,7 +922,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
         try
         {
             var targetCategory = GetImportTargetCategory();
-            var targetDir = GetTargetFolder(gamePath, targetCategory);
+            var targetDir = Path.Combine(gamePath, "Custom_Albums");
             if (!System.IO.Directory.Exists(targetDir))
                 System.IO.Directory.CreateDirectory(targetDir);
 
@@ -1005,8 +956,11 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
             ChartService.ConvertEpkToInfoJsonInPlace(destFile);
             _downloadManagerService.SessionDownloadedFiles.Add(System.IO.Path.GetFullPath(destFile));
 
+            if (CanManageCategoryName(targetCategory))
+                await AssignChartsAsync([destFile], targetCategory);
+
             StatusMessage = string.Format(I18nService.Instance["Charts_Imported"], destFileName);
-            Reload();
+            await Task.Run(() => Reload());
         }
         catch (Exception ex)
         {
@@ -1028,6 +982,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     {
         ++_scanVersion;
         _duplicateScan?.Cancel();
+        DisposeGroupCovers();
         I18nService.Instance.PropertyChanged -= OnLanguageChanged;
         StopCurrentPlayback();
         foreach (var c in _allCharts)
@@ -1167,168 +1122,6 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
         }
     }
 
-    // 重命名指定名称的自定义分类
-    [RelayCommand]
-    private async Task RenameSpecificCategoryAsync(string oldName)
-    {
-        if (!CanManageCategoryName(oldName)) return;
-
-        // 游戏运行时限制分类重命名
-        if (IsGameRunning())
-        {
-            var curApp = Avalonia.Application.Current;
-            var curWindow = (curApp?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
-            if (curWindow != null)
-            {
-                await MessageBox.ShowDialogAsync(curWindow, Services.I18nService.Instance["Str_442"]);
-            }
-            return;
-        }
-
-        var gamePath = _configService.Config.GamePath;
-        if (string.IsNullOrEmpty(gamePath))
-        {
-            StatusMessage = Services.I18nService.Instance.CurrentLanguage == "en-US" ? "Game path not set, cannot rename" : "游戏路径未设置，无法重命名";
-            return;
-        }
-
-        var app = Avalonia.Application.Current;
-        var mainWindow = (app?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
-        if (mainWindow == null) return;
-
-        var oldDisplayName = GetCategoryDisplayName(oldName);
-        var oldInputName = oldName;
-        var newName = await InputDialog.ShowDialogAsync(mainWindow, I18nService.Instance["Charts_Rename"], I18nService.Instance["Charts_RenameHint"], oldInputName);
-        if (string.IsNullOrWhiteSpace(newName) || newName == oldName)
-            return;
-
-        newName = SanitizeCategoryName(newName);
-        if (string.IsNullOrWhiteSpace(newName) || newName == oldInputName)
-            return;
-
-        var targetCategory = newName;
-        var sourceDir = GetTargetFolder(gamePath, oldName);
-        var targetDir = GetTargetFolder(gamePath, targetCategory);
-
-        if (System.IO.Directory.Exists(targetDir))
-        {
-            await MessageBox.ShowDialogAsync(mainWindow, I18nService.Instance["Charts_Exists"]);
-            return;
-        }
-
-        StopCurrentPlayback();
-        foreach (var existingChart in _allCharts)
-        {
-            existingChart.CleanupCoverResources();
-        }
-
-        try
-        {
-            System.IO.Directory.Move(sourceDir, targetDir);
-
-            {
-                var packJsonPath = System.IO.Path.Combine(targetDir, "pack.json");
-                if (System.IO.File.Exists(packJsonPath))
-                {
-                    var packData = new
-                    {
-                        Title = newName,
-                        TitleColorHex = "#ffffff",
-                        LongTextScroll = false
-                    };
-                    var jsonStr = JsonSerializer.Serialize(packData, new JsonSerializerOptions { WriteIndented = true });
-                    await System.IO.File.WriteAllTextAsync(packJsonPath, jsonStr, System.Text.Encoding.UTF8);
-                }
-            }
-
-            StatusMessage = string.Format(I18nService.Instance["Charts_Renamed"], oldDisplayName, GetCategoryDisplayName(targetCategory));
-            if (SelectedCategory == oldName)
-            {
-                SelectedCategory = targetCategory;
-            }
-            Reload();
-        }
-        catch (Exception ex)
-        {
-            StatusMessage = string.Format(I18nService.Instance["Charts_RenameError"], ex.Message);
-        }
-    }
-
-    // 删除指定名称的自定义分类
-    [RelayCommand]
-    private async Task DeleteSpecificCategoryAsync(string oldName)
-    {
-        if (!CanManageCategoryName(oldName)) return;
-
-        // 游戏运行时限制分类删除
-        if (IsGameRunning())
-        {
-            var curApp = Avalonia.Application.Current;
-            var curWindow = (curApp?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
-            if (curWindow != null)
-            {
-                await MessageBox.ShowDialogAsync(curWindow, Services.I18nService.Instance["Str_442"]);
-            }
-            return;
-        }
-
-        var gamePath = _configService.Config.GamePath;
-        if (string.IsNullOrEmpty(gamePath))
-        {
-            StatusMessage = Services.I18nService.Instance.CurrentLanguage == "en-US" ? "Game path not set, cannot delete" : "游戏路径未设置，无法删除";
-            return;
-        }
-
-        var app = Avalonia.Application.Current;
-        var mainWindow = (app?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
-        if (mainWindow == null) return;
-
-        var oldDisplayName = GetCategoryDisplayName(oldName);
-        var confirmMsg = Services.I18nService.Instance.CurrentLanguage == "en-US"
-            ? $"Are you sure you want to delete the category \"{oldDisplayName}\"?\nDeleting this category will move all of its charts back to \"Uncategorized\"."
-            : $"确定要删除分类《{oldDisplayName}》吗？\n删除分类将把其中的所有谱面文件移回未分类。";
-        var confirmed = await MessageBox.ShowDialogAsync(mainWindow, confirmMsg, true);
-        if (!confirmed) return;
-
-        StopCurrentPlayback();
-        foreach (var existingChart in _allCharts)
-        {
-            existingChart.CleanupCoverResources();
-        }
-
-        try
-        {
-            var rootDir = System.IO.Path.Combine(gamePath, "Custom_Albums");
-            var sourceDir = GetTargetFolder(gamePath, oldName);
-
-            if (System.IO.Directory.Exists(sourceDir))
-            {
-                var searchOption = System.IO.SearchOption.TopDirectoryOnly;
-                foreach (var file in System.IO.Directory.GetFiles(sourceDir, "*.mdm", searchOption))
-                {
-                    var destFile = GetAvailableChartPath(rootDir, System.IO.Path.GetFileName(file));
-
-
-                    System.IO.File.Move(file, destFile);
-                }
-
-                System.IO.Directory.Delete(sourceDir, true);
-            }
-
-
-            StatusMessage = string.Format(I18nService.Instance["Charts_Deleted"], oldDisplayName);
-            if (SelectedCategory == oldName)
-            {
-                SelectedCategory = "全部";
-            }
-            Reload();
-        }
-        catch (Exception ex)
-        {
-            StatusMessage = string.Format(I18nService.Instance["Charts_DeleteError"], ex.Message);
-        }
-    }
-
     [RelayCommand]
     private async Task CleanUpBrokenChartsAsync()
     {
@@ -1373,110 +1166,10 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
 
         string successTemplate = MdModManager.Services.I18nService.Instance["Str_410"] ?? "成功清理了 {0} 个损坏的谱面文件。";
         StatusMessage = string.Format(successTemplate, deletedCount);
-        Reload();
+        await Task.Run(() => Reload());
     }
 
 
-
-    private static string GetAvailableChartPath(string destinationDir, string fileName)
-    {
-        var candidate = System.IO.Path.Combine(destinationDir, fileName);
-        if (!System.IO.File.Exists(candidate))
-            return candidate;
-
-        var name = System.IO.Path.GetFileNameWithoutExtension(fileName);
-        var extension = System.IO.Path.GetExtension(fileName);
-        for (var i = 1; ; i++)
-        {
-            candidate = System.IO.Path.Combine(destinationDir, $"{name}_{i}{extension}");
-            if (!System.IO.File.Exists(candidate))
-                return candidate;
-        }
-    }
-
-
-    // 批量删除所有勾选的分类
-    [RelayCommand]
-    private async Task DeleteSelectedCategoriesAsync()
-    {
-        var toDelete = CategoryItems.Where(c => c.IsSelectedForDeletion && c.CanManage).Select(c => c.Name).ToList();
-        if (toDelete.Count == 0) return;
-
-        // 游戏运行时限制批量删除分类
-        if (IsGameRunning())
-        {
-            var curApp = Avalonia.Application.Current;
-            var curWindow = (curApp?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
-            if (curWindow != null)
-            {
-                await MessageBox.ShowDialogAsync(curWindow, Services.I18nService.Instance["Str_442"]);
-            }
-            return;
-        }
-
-        var gamePath = _configService.Config.GamePath;
-        if (string.IsNullOrEmpty(gamePath))
-        {
-            StatusMessage = Services.I18nService.Instance.CurrentLanguage == "en-US" ? "Game path not set, cannot delete" : "游戏路径未设置，无法删除";
-            return;
-        }
-
-        var app = Avalonia.Application.Current;
-        var mainWindow = (app?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
-        if (mainWindow == null) return;
-
-        var confirmMsg = Services.I18nService.Instance.CurrentLanguage == "en-US"
-            ? $"Are you sure you want to delete these {toDelete.Count} selected categories?\nDeleting categories will move all of their charts back to \"Uncategorized\"."
-            : $"确定要删除选中的 {toDelete.Count} 个分类吗？\n删除分类将把其中的所有谱面文件移动回“未分类”。";
-        var confirmed = await MessageBox.ShowDialogAsync(mainWindow, confirmMsg, true);
-        if (!confirmed) return;
-
-        StopCurrentPlayback();
-        foreach (var existingChart in _allCharts)
-        {
-            existingChart.CleanupCoverResources();
-        }
-
-        try
-        {
-            int deletedCount = 0;
-
-            foreach (var oldName in toDelete)
-            {
-                var rootDir = System.IO.Path.Combine(gamePath, "Custom_Albums");
-                var sourceDir = GetTargetFolder(gamePath, oldName);
-                if (System.IO.Directory.Exists(sourceDir))
-                {
-                    var searchOption = System.IO.SearchOption.TopDirectoryOnly;
-                    foreach (var file in System.IO.Directory.GetFiles(sourceDir, "*.mdm", searchOption))
-                    {
-                        var destFile = GetAvailableChartPath(rootDir, System.IO.Path.GetFileName(file));
-
-
-                        System.IO.File.Move(file, destFile);
-                    }
-
-                    System.IO.Directory.Delete(sourceDir, true);
-                    deletedCount++;
-                }
-            }
-
-
-            StatusMessage = string.Format(I18nService.Instance["Charts_DeletedGroups"], deletedCount);
-            IsCategoryDeleteMode = false;
-
-            if (toDelete.Contains(SelectedCategory))
-            {
-                SelectedCategory = "全部";
-            }
-
-            Reload();
-        }
-        catch (Exception ex)
-        {
-            StatusMessage = string.Format(I18nService.Instance["Charts_DeleteError"], ex.Message);
-        }
-    }
 
     // 打开单张谱面移动面板
     [RelayCommand]
@@ -1533,72 +1226,6 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
     }
 
 
-    private static string SanitizeCategoryName(string value)
-    {
-        foreach (char c in System.IO.Path.GetInvalidFileNameChars())
-            value = value.Replace(c, '_');
-
-        value = value.Trim();
-        return value.Replace('\\', '_').Replace('/', '_');
-    }
-
-    private static async Task WritePackJsonAsync(string targetDir, string catName)
-    {
-        var packJsonPath = System.IO.Path.Combine(targetDir, "pack.json");
-        var packData = new
-        {
-            Title = catName,
-            TitleColorHex = "#ffffff",
-            LongTextScroll = false
-        };
-        var jsonStr = JsonSerializer.Serialize(packData, new JsonSerializerOptions { WriteIndented = true });
-        await System.IO.File.WriteAllTextAsync(packJsonPath, jsonStr, System.Text.Encoding.UTF8);
-    }
-
-    private async Task<string?> CreateCategoryCoreAsync(Avalonia.Controls.Window mainWindow)
-    {
-        var gamePath = _configService.Config.GamePath;
-        if (string.IsNullOrEmpty(gamePath))
-        {
-            StatusMessage = Services.I18nService.Instance.CurrentLanguage == "en-US" ? "Game path not set, cannot create category" : "游戏路径未设置，无法创建分类";
-            return null;
-        }
-
-        var catName = await InputDialog.ShowDialogAsync(
-            mainWindow,
-            I18nService.Instance["Charts_New"],
-            I18nService.Instance["Charts_CategoryName"]);
-        if (string.IsNullOrWhiteSpace(catName))
-            return null;
-
-        catName = SanitizeCategoryName(catName);
-        if (string.IsNullOrWhiteSpace(catName))
-            return null;
-
-        var targetCategory = catName;
-        var targetDir = GetTargetFolder(gamePath, targetCategory);
-
-        if (System.IO.Directory.Exists(targetDir))
-        {
-            await MessageBox.ShowDialogAsync(mainWindow, I18nService.Instance["Charts_Exists"]);
-            return null;
-        }
-
-        try
-        {
-            System.IO.Directory.CreateDirectory(targetDir);
-            await WritePackJsonAsync(targetDir, catName);
-
-            StatusMessage = string.Format(I18nService.Instance["Charts_Created"], catName);
-            return targetCategory;
-        }
-        catch (Exception ex)
-        {
-            StatusMessage = string.Format(I18nService.Instance["Charts_CreateError"], ex.Message);
-            return null;
-        }
-    }
-
     // 当场新建分类并移动谱面
     private async Task CreateCategoryAndMoveAsync()
     {
@@ -1619,105 +1246,12 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
         }
     }
 
-    private static string GetTargetFolder(string gamePath, string targetCategory)
-    {
+    public Task MoveSingleChartToCategoryAsync(ChartInfo chart, string targetCategory) =>
+        AssignChartsAsync([chart.FilePath], targetCategory);
 
-        var albumsDir = System.IO.Path.Combine(gamePath, "Custom_Albums");
-        return targetCategory == RootCategoryKey
-            ? albumsDir
-            : System.IO.Path.Combine(albumsDir, targetCategory);
-    }
-    // Moving charts is not permission to overwrite an unrelated file with the same name.
-    private static void MoveWithoutOverwriting(string source, string destination)
-    {
-        var target = destination;
-        for (int suffix = 1; File.Exists(target); suffix++)
-            target = Path.Combine(Path.GetDirectoryName(destination)!,
-                $"{Path.GetFileNameWithoutExtension(destination)} ({suffix}){Path.GetExtension(destination)}");
-        File.Move(source, target);
-    }
-
-    // 移动单张谱面至特定分类
-    public async Task MoveSingleChartToCategoryAsync(ChartInfo chart, string targetCategory)
-    {
-        if (chart == null || string.IsNullOrEmpty(targetCategory) || targetCategory == "全部") return;
-
-        var gamePath = _configService.Config.GamePath;
-        if (string.IsNullOrEmpty(gamePath)) return;
-
-        string destFolder = GetTargetFolder(gamePath, targetCategory);
-
-        if (!System.IO.Directory.Exists(destFolder))
-        {
-            System.IO.Directory.CreateDirectory(destFolder);
-        }
-
-        if (_playingChart == chart)
-            StopCurrentPlayback();
-
-        try
-        {
-            var destPath = System.IO.Path.Combine(destFolder, System.IO.Path.GetFileName(chart.FilePath));
-            if (!string.Equals(chart.FilePath, destPath, StringComparison.OrdinalIgnoreCase))
-            {
-                chart.CleanupCoverResources();
-                MoveWithoutOverwriting(chart.FilePath, destPath);
-    
-                StatusMessage = string.Format(I18nService.Instance["Charts_Moved"], GetCategoryDisplayName(targetCategory));
-                Reload(CurrentPage);
-            }
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"[ChartManager] Move single error: {ex.Message}");
-            StatusMessage = string.Format(I18nService.Instance["Charts_MoveError"], ex.Message);
-        }
-    }
-
-    // 批量移动选中的谱面至特定分类
     [RelayCommand]
-    private async Task MoveSelectedToCategoryAsync(string targetCategory)
-    {
-        if (string.IsNullOrEmpty(targetCategory) || targetCategory == "全部") return;
-
-        var toMove = _allCharts.Where(c => c.IsSelected).ToList();
-        if (toMove.Count == 0) return;
-
-        var gamePath = _configService.Config.GamePath;
-        if (string.IsNullOrEmpty(gamePath)) return;
-
-        string destFolder = GetTargetFolder(gamePath, targetCategory);
-
-        if (!System.IO.Directory.Exists(destFolder))
-        {
-            System.IO.Directory.CreateDirectory(destFolder);
-        }
-
-        StopCurrentPlayback();
-
-        int successCount = 0;
-        foreach (var chart in toMove)
-        {
-            try
-            {
-                var destPath = System.IO.Path.Combine(destFolder, System.IO.Path.GetFileName(chart.FilePath));
-                if (!string.Equals(chart.FilePath, destPath, StringComparison.OrdinalIgnoreCase))
-                {
-                    chart.CleanupCoverResources();
-                    MoveWithoutOverwriting(chart.FilePath, destPath);
-                    successCount++;
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"[ChartManager] Move error: {ex.Message}");
-            }
-        }
-
-
-        StatusMessage = string.Format(I18nService.Instance["Charts_BatchMoved"], successCount, GetCategoryDisplayName(targetCategory));
-        Reload(CurrentPage);
-    }
+    private Task MoveSelectedToCategoryAsync(string targetCategory) =>
+        AssignChartsAsync(_allCharts.Where(c => c.IsSelected).Select(c => c.FilePath).ToArray(), targetCategory);
 
     // 新建分类的逻辑
     [RelayCommand]
@@ -1731,7 +1265,6 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
         if (!string.IsNullOrEmpty(targetCategory))
         {
             SelectedCategory = targetCategory;
-            Reload();
         }
     }
 
@@ -1948,7 +1481,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
             return;
         }
 
-        // 游戏运行时限制非未分类的重复谱面删除
+        // 游戏运行时禁止删除曲包子目录中的谱面
         if (IsGameRunning() && toDelete.Any(c => !string.Equals(Path.GetDirectoryName(c.Copy.Path), root, StringComparison.OrdinalIgnoreCase)))
         {
             var curApp = Avalonia.Application.Current;
@@ -1993,6 +1526,11 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
             }
         }
 
+        if (deletedCount > 0)
+        {
+            UpdateCategoryCounts();
+            ApplyFilter();
+        }
         string successMsg = string.Format(Services.I18nService.Instance["Str_446"] ?? "成功删除了 {0} 个完全重复的谱面文件。", deletedCount);
         StatusMessage = successMsg;
 
@@ -2058,7 +1596,7 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
         var toDelete = LocalDuplicatesList.Where(i => i.IsRedundant).ToList();
         if (toDelete.Count == 0) return;
 
-        // 游戏运行时限制非未分类的重复谱面删除
+        // 游戏运行时禁止删除曲包子目录中的谱面
         if (IsGameRunning() && toDelete.Any(i => System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(i.FilePath)) != "Custom_Albums"))
         {
             var curApp = Avalonia.Application.Current;
@@ -2100,6 +1638,11 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
             }
         }
 
+        if (deletedCount > 0)
+        {
+            UpdateCategoryCounts();
+            ApplyFilter();
+        }
         string successTemplate = Services.I18nService.Instance["Str_422"] ?? "成功删除了 {0} 个重复的谱面文件。";
         StatusMessage = string.Format(successTemplate, deletedCount);
 
@@ -2112,6 +1655,9 @@ public partial class ChartManagerViewModel : ObservableObject, IDisposable
 // 分类项目数据模型包装类
 public class CategoryItem : ObservableObject
 {
+    public Avalonia.Media.Imaging.Bitmap? Cover { get; init; }
+    public bool HasCover => Cover != null;
+    public int OfficialCount { get; init; }
     private string _name = string.Empty;
     public string Name
     {
@@ -2161,6 +1707,8 @@ public class CategoryItem : ObservableObject
 // 移动目标分类项目包装类
 public class MoveCategoryItem
 {
+    public Avalonia.Media.Imaging.Bitmap? Cover { get; init; }
+    public bool HasCover => Cover != null;
     public string Name { get; set; } = string.Empty;
     public bool IsCreateNew { get; set; }
 

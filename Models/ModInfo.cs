@@ -1,6 +1,21 @@
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace MdModManager.Models;
+
+internal static class ModRepository
+{
+    public static string? Normalize(string? link)
+    {
+        if (link is null || link.Length > 200) return null;
+        var match = Regex.Match(link.Trim(), @"\Ahttps://github\.com/([a-z0-9][a-z0-9-]{0,38})/([a-z0-9_.-]{1,104})/?\z",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (!match.Success || link.Any(c => !char.IsAscii(c))) return null;
+        var repo = match.Groups[2].Value;
+        if (repo.EndsWith(".git", StringComparison.OrdinalIgnoreCase)) repo = repo[..^4];
+        return repo.Length > 100 || repo.Trim('.').Length == 0 ? null : $"https://github.com/{match.Groups[1].Value}/{repo}";
+    }
+}
 
 public sealed record ModHistoryPage(ModRelease[] Items, bool More);
 
@@ -63,6 +78,12 @@ public class ModInfo
 
     [JsonPropertyName("downloadCount")]
     public long? DownloadCount { get; set; }
+
+    [JsonPropertyName("firstPublished")]
+    public long? FirstPublished { get; set; }
+
+    [JsonPropertyName("lastUpdated")]
+    public long? LastUpdated { get; set; }
 
     [JsonPropertyName("deprecated")]
     public bool? Deprecated { get; set; }

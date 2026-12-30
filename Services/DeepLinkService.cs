@@ -31,7 +31,7 @@ public sealed class DeepLinkService
             if (string.IsNullOrEmpty(processPath))
                 return Task.CompletedTask;
 
-            // 只为当前用户注册，网页入口只允许赞助页和公开主页
+            // Only public navigation links pass the --web allowlist.
             if (string.Equals(System.IO.Path.GetFileName(processPath), "MuseDashTOOL.exe", StringComparison.OrdinalIgnoreCase))
             {
                 using var protocol = Registry.CurrentUser.CreateSubKey($@"Software\Classes\{ActivationScheme}");
@@ -71,6 +71,13 @@ public sealed class DeepLinkService
             if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop &&
                 desktop.MainWindow?.DataContext is MainWindowViewModel vm)
                 vm.OpenSponsorFromLink();
+            return;
+        }
+
+        if (SharedResource.Parse(uri) is { } resource)
+        {
+            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: Views.MainWindow main })
+                main.OpenResource(resource);
             return;
         }
 

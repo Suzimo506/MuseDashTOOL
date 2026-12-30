@@ -9,7 +9,7 @@ using System.Text.Json;
 
 namespace MdModManager.ViewModels;
 
-public sealed record PackApplication(string Title, long PackUid, string Status, long Submitted, long? Decided, int Tracks, string? Reason)
+public sealed record PackApplication(string Title, long PackUid, string Status, long Submitted, long? Decided, int Tracks, string? Reason, string? ReturnId = null)
 {
     private static string Text(string key) => I18nService.Instance["Pack_" + key];
     private static string Date(long value) => DateTimeOffset.FromUnixTimeSeconds(value).ToLocalTime().ToString("yyyy-MM-dd HH:mm");
@@ -43,6 +43,7 @@ public sealed partial class CreatorViewModel
     private byte[]? _art;
     private IList<TimingZoneChart> _original = [];
     private int _editSession;
+    private int _reviewSession;
     private CancellationTokenSource? _tracksRequest;
     [ObservableProperty] private bool _loadingTracks;
     [ObservableProperty] private bool _tracksFailed;
@@ -96,6 +97,7 @@ public sealed partial class CreatorViewModel
             var data = await TimingZoneService.AccountListAsync(ZoneList.Packs,new { assets = "packReviews", page },"reviews",_life.Token,refresh);
             if (_disposed || !PacksSelected || !Managing || session != TimingUploadPage.SessionVersion) return;
             ReviewPage = data.Deserialize<PackReviewPage>(JsonSerializerOptions.Web) ?? throw new InvalidDataException();
+            _reviewSession = session;
             _packIds = ReviewPage.PackUids;
             if (!HasPackHistory) ShowPackHistory = false;
             else if (_packIds.Length == 0) ShowPackHistory = true;

@@ -81,6 +81,7 @@ public sealed class ReplayInfo : ObservableObject
     public bool CanUpload => OfficialUid != null && string.IsNullOrEmpty(Card?.Chart?.CustomChartMd5);
     public string? OfficialUid => Card is { } card && card.Chart?.IsCustom != true &&
         ChartSelectionRules.IsRecommendableOfficialUid(card.ChartUid) ? card.ChartUid : null;
+    internal string? PublicReplayId { get; init; }
     public string Title => string.IsNullOrWhiteSpace(Card?.Chart?.Title) ? Path.GetFileNameWithoutExtension(FilePath) : Card.Chart.Title;
     public string Player => string.IsNullOrWhiteSpace(Card?.PlayerName) ? L("Replay_UnknownPlayer") : Card.PlayerName;
     public string Recorded => Card?.RecordedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ?? "";
