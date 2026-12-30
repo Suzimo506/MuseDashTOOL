@@ -8,6 +8,8 @@ namespace MdModManager.Models;
 /// <summary>本地 Mods 文件夹中的单个 Mod 状态</summary>
 public partial class LocalMod : ObservableObject
 {
+    internal bool ConflictsWithBetterMd { get; set; }
+
     [ObservableProperty]
     private string _name = "";
 

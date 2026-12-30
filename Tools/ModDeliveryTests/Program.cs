@@ -19,6 +19,15 @@ void Check(bool ok, string name)
     if (!ok) throw new Exception(name);
     Console.WriteLine("PASS " + name);
 }
+
+using (var oldCatalog = System.Text.Json.JsonDocument.Parse("""{"version":1}"""))
+using (var catalog = System.Text.Json.JsonDocument.Parse(
+    System.Text.Json.JsonSerializer.Serialize(new { betterMdConflicts = new object[] { hash, hash.ToUpperInvariant(), 1, "invalid" } })))
+{
+    Check(ModDelivery.ReadConflicts(oldCatalog.RootElement).Count == 0, "legacy catalog without compatibility rules");
+    Check(ModDelivery.ReadConflicts(catalog.RootElement).SetEquals([hash]), "only distinct valid conflict IDs");
+}
+
 async Task Test(string name, Func<int,HttpResponseMessage> respond, int calls = 1, string? error = null, bool old = false)
 {
     int sent = 0;

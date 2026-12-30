@@ -37,6 +37,7 @@ public class LocalModService : ILocalModService
             return new List<LocalMod>();
 
         var result = new List<LocalMod>();
+        var conflicts = ModDelivery.BetterMdConflicts;
 
         // --- 扫描正式 Mods 文件夹 ---
         foreach (var file in Directory.GetFiles(modsFolderPath))
@@ -44,7 +45,7 @@ public class LocalModService : ILocalModService
             var ext = Path.GetExtension(file).ToLowerInvariant();
             if (ext != ".dll" && ext != ".disabled") continue;
 
-            var localMod = ParseModFile(file);
+            var localMod = ParseModFile(file, conflicts);
             if (localMod != null)
             {
                 localMod.RemoteInfo = FindRemoteMatch(localMod.Name, localMod.Author, localMod.FilePath, remoteMods);
@@ -59,7 +60,7 @@ public class LocalModService : ILocalModService
 
             foreach (var file in Directory.GetFiles(stagingPath, "*.dll"))
             {
-                var localMod = ParseModFile(file);
+                var localMod = ParseModFile(file, conflicts);
                 if (installed.TryGetValue(Path.GetFileName(file), out var active))
                 {
                     // 已下载但尚未生效的版本也参与比较，保留当前运行版本的卡片。
@@ -195,7 +196,7 @@ public class LocalModService : ILocalModService
         return remoteWords.Any(w => localWords.Contains(w));
     }
 
-    internal static LocalMod? ParseModFile(string filePath)
+    internal static LocalMod? ParseModFile(string filePath, IReadOnlySet<string> conflicts)
     {
         try
         {
@@ -220,6 +221,9 @@ public class LocalModService : ILocalModService
                 mod.Name = Path.GetFileNameWithoutExtension(filePath);
             }
 
+            // 先匹配原始模组名和程序集名，不能拿本地化后的显示名或路径做模糊匹配。
+            mod.ConflictsWithBetterMd = BetterMdConflictService.Matches(conflicts, mod.Name)
+                || BetterMdConflictService.Matches(conflicts, module.Assembly?.Name?.ToString());
             if (LegacyChartSource.Matches(mod.Name)) mod.Name = LegacyChartSource.DisplayName;
             return mod;
         }

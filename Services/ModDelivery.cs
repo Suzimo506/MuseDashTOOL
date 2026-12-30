@@ -21,6 +21,22 @@ internal static class ModDelivery
     private sealed record Grant(string Sha256, int Size, string Url, long? DownloadCount = null, int Offset = 0);
     private sealed record CachedCatalog(EntityTagHeaderValue Tag, string Json);
     private static volatile CachedCatalog? _catalog;
+    private static volatile HashSet<string> _betterMdConflicts = [];
+    internal static IReadOnlySet<string> BetterMdConflicts => _betterMdConflicts;
+
+    internal static HashSet<string> ReadConflicts(JsonElement root)
+    {
+        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (root.TryGetProperty("betterMdConflicts", out var rules) &&
+            rules.ValueKind == JsonValueKind.Array && rules.GetArrayLength() <= 128)
+        {
+            foreach (var rule in rules.EnumerateArray())
+                if (rule.ValueKind == JsonValueKind.String && rule.GetString() is { Length: 64 } id &&
+                    id.All(char.IsAsciiHexDigit))
+                    result.Add(id);
+        }
+        return result;
+    }
     private static volatile Dictionary<string, Item> _files = new(StringComparer.OrdinalIgnoreCase);
     private static string Api => TimingZoneService.Website + "api/";
     private static InvalidDataException Invalid(string key = "Mods_InvalidDownload", int status = 0)
@@ -71,6 +87,7 @@ internal static class ModDelivery
             if (!files.TryGetValue(mod.GetProperty("fileName").GetString() ?? "", out var item)
                 || mod.GetProperty("sha256").GetString() != item.Sha256) throw Invalid();
         }
+        _betterMdConflicts = ReadConflicts(root);
         _files = files;
         _catalog = response.Headers.ETag is { } tag ? new(tag,json) : null;
         return json;

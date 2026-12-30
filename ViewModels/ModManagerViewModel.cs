@@ -276,13 +276,14 @@ public partial class ModManagerViewModel : ObservableObject
 
             // 标记本地列表的兼容性与检测配置文件
             var userDataPath = string.IsNullOrEmpty(gamePath) ? null : Path.Combine(gamePath, "UserData");
+            var betterMdActive = BetterMdConflictService.HasActiveBetterMd(_allLocalMods);
             foreach (var m in _allLocalMods)
             {
                 var gv = m.RemoteInfo?.GameVersion;
-                m.IsIncompatible = !string.IsNullOrEmpty(_gameVersion)
+                m.IsIncompatible = (betterMdActive && m.ConflictsWithBetterMd) || (!string.IsNullOrEmpty(_gameVersion)
                     && !string.IsNullOrEmpty(gv)
                     && gv != "*"
-                    && gv != _gameVersion;
+                    && gv != _gameVersion);
                 m.IsDeprecated = m.RemoteInfo?.Deprecated == true;
 
                 // 检测配置文件 (UserData/*.cfg 或 UserData/*.xml 或 UserData/[ModName]/)
